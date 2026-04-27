@@ -1,24 +1,10 @@
 # Rota Verde
 
-`SISTEMA DE INFORMAÇÃO`
-
-`Trabalho Interdisciplinar: Aplicações para Sustentabilidade`
-
-`2° Semestre de 2025`
-
 O objetivo do trabalho é integrar tecnologia e sustentabilidade para promover práticas ambientais mais eficientes. A solução proposta busca facilitar a comunicação entre as partes envolvidas, otimizar o processo de destinação correta dos resíduos e contribuir para o aumento dos índices de reciclagem no Brasil.
 
 ## Integrantes
 
-* Arthur Eduardo da Silva Marins
-* Igor Miranda Lio Santos
 * João Vitor de Matos Santos
-* Pedro Henrique de Barros Olegario
-* Pedro Henrique Ferreira Gonzaga
-
-## Orientador
-
-* Cleia Marcia Gomes Amaral
 
 ## Instruções de utilização
 
