@@ -1,0 +1,354 @@
+// =============================================================
+// API REAL - Conexão com o backend NestJS no Render
+// =============================================================
+const API_BASE_URL = 'https://rota-verde-api.onrender.com/api';
+
+const getAuthHeaders = () => {
+    const token = localStorage.getItem('authToken');
+    return {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    };
+};
+
+const handleResponse = async (response) => {
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+        const message = data?.message || `Erro ${response.status}`;
+        throw new Error(Array.isArray(message) ? message.join(', ') : message);
+    }
+    return data;
+};
+
+const fakeApi = {
+    // ==================== AUTH ====================
+    login: async (email, password) => {
+        const response = await fetch(`${API_BASE_URL}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, senha: password })
+        });
+        const data = await handleResponse(response);
+        // Mapear resposta do backend para o formato esperado pelo frontend
+        const user = {
+            id: data.user.id,
+            company_id: data.user.empresaId,
+            full_name: data.user.nomeCompleto,
+            email: data.user.email,
+            role: Array.isArray(data.user.roles) ? data.user.roles[0] : 'gerador',
+            cpf: data.user.cpf,
+            cnpj: data.user.cnpj,
+            address: data.user.endereco,
+            cep: data.user.cep,
+            number: data.user.numero,
+            latitude: data.user.latitude,
+            longitude: data.user.longitude,
+            sobre: data.user.sobre,
+            avatarUrl: data.user.avatarUrl,
+            fundada_em: data.user.fundadaEm,
+            no_app_desde: data.user.noAppDesde,
+            certificados: data.user.certificados || [],
+            documentos: data.user.documentos || []
+        };
+        return { token: data.access_token, user };
+    },
+
+    register: async (userData) => {
+        const body = {
+            nomeCompleto: userData.fullName,
+            email: userData.email,
+            senha: userData.password,
+            cpf: userData.userType === 'Pessoa Fisica' ? userData.cpf : undefined,
+            cnpj: userData.userType === 'Empresa' ? userData.cnpj : undefined,
+            endereco: userData.address,
+            cep: userData.cep,
+            numero: userData.number,
+            latitude: userData.latitude,
+            longitude: userData.longitude
+        };
+        const response = await fetch(`${API_BASE_URL}/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    requestPasswordReset: async (email) => {
+        const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+        return await handleResponse(response);
+    },
+
+    verifyRecoveryCode: async (email, code) => {
+        const response = await fetch(`${API_BASE_URL}/auth/verify-code`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, code })
+        });
+        return await handleResponse(response);
+    },
+
+    resetPassword: async (email, code, newPassword) => {
+        const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, code, novaSenha: newPassword })
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== COLETAS ====================
+    getColetas: async () => {
+        const response = await fetch(`${API_BASE_URL}/coletas`, {
+            headers: getAuthHeaders()
+        });
+        const data = await handleResponse(response);
+        // Mapear do formato backend para o formato esperado pelo frontend
+        return (data.data || data || []).map(c => ({
+            collection_id: c.id,
+            company_id: c.gerador?.empresaId || null,
+            user_id: c.geradorId,
+            status: mapStatus(c.status),
+            address: c.enderecoOrigem,
+            latitude: c.latOrigem,
+            longitude: c.lngOrigem,
+            notes: c.observacoes,
+            cliente: c.gerador?.nomeCompleto || 'Desconhecido',
+            empresa: c.gerador?.nomeCompleto || 'Desconhecido',
+            company_name: c.gerador?.nomeCompleto || 'Desconhecido',
+            materiais: (c.materiais || []).map(m => m.descricao),
+            quantidade: c.quantidadeEstimada || '',
+            observacoes: c.observacoes,
+            scheduled_date: c.agendadaPara ? c.agendadaPara.split('T')[0] : null
+        }));
+    },
+
+    createCollection: async (collectionData) => {
+        // Buscar dados do usuário do localStorage para o endereço
+        let userAddress = '';
+        let userLat = -19.9167;
+        let userLng = -43.9345;
+        try {
+            const storedUser = JSON.parse(localStorage.getItem('authUser'));
+            if (storedUser) {
+                userAddress = `${storedUser.address || ''}, ${storedUser.number || ''}`;
+                userLat = storedUser.latitude || -19.9167;
+                userLng = storedUser.longitude || -43.9345;
+            }
+        } catch(e) {}
+
+        const body = {
+            enderecoOrigem: collectionData.endereco || userAddress,
+            latOrigem: collectionData.latitude || userLat,
+            lngOrigem: collectionData.longitude || userLng,
+            observacoes: collectionData.observacoes,
+            quantidadeEstimada: collectionData.quantidade,
+            materiais: (collectionData.materiais || []).map(m => ({
+                categoria: mapCategoria(m),
+                descricao: m
+            }))
+        };
+        const response = await fetch(`${API_BASE_URL}/coletas`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        const data = await handleResponse(response);
+        const storedUser = JSON.parse(localStorage.getItem('authUser') || '{}');
+        return {
+            collection_id: data.id,
+            user_id: data.geradorId,
+            status: 'Pendente',
+            address: data.enderecoOrigem,
+            latitude: data.latOrigem,
+            longitude: data.lngOrigem,
+            observacoes: data.observacoes,
+            materiais: collectionData.materiais,
+            quantidade: collectionData.quantidade,
+            cliente: storedUser.full_name || '',
+            empresa: storedUser.full_name || ''
+        };
+    },
+
+    // ==================== USERS ====================
+    updateUser: async (userId, updatedData) => {
+        const body = {};
+        if (updatedData.full_name) body.nomeCompleto = updatedData.full_name;
+        if (updatedData.email) body.email = updatedData.email;
+        if (updatedData.address) body.endereco = updatedData.address;
+        if (updatedData.cep) body.cep = updatedData.cep;
+        if (updatedData.number) body.numero = updatedData.number;
+        if (updatedData.sobre !== undefined) body.sobre = updatedData.sobre;
+        if (updatedData.telefone) body.telefone = updatedData.telefone;
+
+        const response = await fetch(`${API_BASE_URL}/users/me`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        const data = await handleResponse(response);
+        return {
+            id: data.id,
+            company_id: data.empresaId,
+            full_name: data.nomeCompleto,
+            email: data.email,
+            role: Array.isArray(data.roles) ? data.roles[0] : 'gerador',
+            cpf: data.cpf,
+            cnpj: data.cnpj,
+            address: data.endereco,
+            cep: data.cep,
+            number: data.numero,
+            latitude: data.latitude,
+            longitude: data.longitude,
+            sobre: data.sobre,
+            avatarUrl: data.avatarUrl
+        };
+    },
+
+    // ==================== NOTIFICAÇÕES ====================
+    getNotifications: async () => {
+        try {
+            const response = await fetch(`${API_BASE_URL}/notificacoes`, {
+                headers: getAuthHeaders()
+            });
+            const data = await handleResponse(response);
+            return (data || []).map(n => ({
+                id: n.id,
+                type: n.tipo,
+                message: n.mensagem || n.titulo,
+                time: formatTimeAgo(n.criadoEm),
+                unread: !n.lida
+            }));
+        } catch (e) {
+            console.warn('Erro ao buscar notificações:', e.message);
+            return [];
+        }
+    },
+
+    markNotificationsAsRead: async () => {
+        try {
+            const response = await fetch(`${API_BASE_URL}/notificacoes/mark-read`, {
+                method: 'PATCH',
+                headers: getAuthHeaders()
+            });
+            const data = await handleResponse(response);
+            return (data || []).map(n => ({
+                id: n.id,
+                type: n.tipo,
+                message: n.mensagem || n.titulo,
+                time: formatTimeAgo(n.criadoEm),
+                unread: !n.lida
+            }));
+        } catch (e) {
+            console.warn('Erro ao marcar notificações:', e.message);
+            return [];
+        }
+    },
+
+    // ==================== MATERIAIS ====================
+    getMaterialTypes: async () => {
+        try {
+            const response = await fetch(`${API_BASE_URL}/materiais/tipos`);
+            const data = await handleResponse(response);
+            return (data.data || data || []).map(m => m.label || m);
+        } catch (e) {
+            // Fallback para tipos locais
+            return [
+                "Plástico (PET, Embalagens)",
+                "Papel (Jornal, Revista)",
+                "Papelão (Caixas)",
+                "Vidro (Garrafas, Potes)",
+                "Metal (Latas de Alumínio, Aço)",
+                "Óleo de Cozinha Usado",
+                "Eletrônicos (Pequeno porte)"
+            ];
+        }
+    },
+
+    // ==================== MENSAGENS ====================
+    getMessages: async (collectionId) => {
+        try {
+            const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}`, {
+                headers: getAuthHeaders()
+            });
+            const data = await handleResponse(response);
+            return (data || []).map(m => ({
+                id: m.id,
+                collection_id: m.coletaId,
+                sender_role: m.remetente?.nomeCompleto || 'Sistema',
+                text: m.texto,
+                timestamp: m.criadoEm
+            }));
+        } catch (e) {
+            console.warn('Erro ao buscar mensagens:', e.message);
+            return [];
+        }
+    },
+
+    sendMessage: async (collectionId, senderRole, text) => {
+        try {
+            const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}`, {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ texto: text })
+            });
+            const data = await handleResponse(response);
+            return {
+                id: data.id,
+                collection_id: data.coletaId,
+                sender_role: senderRole,
+                text: data.texto,
+                timestamp: data.criadoEm
+            };
+        } catch (e) {
+            console.warn('Erro ao enviar mensagem:', e.message);
+            return { id: Date.now(), collection_id: collectionId, sender_role: senderRole, text, timestamp: new Date().toISOString() };
+        }
+    }
+};
+
+// ==================== HELPERS ====================
+function mapStatus(backendStatus) {
+    const map = {
+        'disponivel': 'Pendente',
+        'negociando': 'Pendente',
+        'agendada': 'Agendada',
+        'em_transito': 'Em Trânsito',
+        'finalizada': 'Recolhida',
+        'cancelada': 'Cancelada'
+    };
+    return map[backendStatus] || backendStatus;
+}
+
+function mapCategoria(descricao) {
+    const desc = (descricao || '').toLowerCase();
+    if (desc.includes('plástico') || desc.includes('plastico') || desc.includes('pet')) return 'plastico';
+    if (desc.includes('papel') && !desc.includes('papelão')) return 'papel';
+    if (desc.includes('papelão') || desc.includes('papelao') || desc.includes('caixa')) return 'papelao';
+    if (desc.includes('vidro')) return 'vidro';
+    if (desc.includes('metal') || desc.includes('aço') || desc.includes('lata') || desc.includes('alumínio')) return 'metal';
+    if (desc.includes('óleo') || desc.includes('oleo')) return 'oleo';
+    if (desc.includes('eletrônico') || desc.includes('eletronico')) return 'eletronico';
+    if (desc.includes('orgânico') || desc.includes('organico')) return 'organico';
+    return 'outro';
+}
+
+function formatTimeAgo(dateStr) {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMin = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMin < 1) return 'Agora mesmo';
+    if (diffMin < 60) return `Há ${diffMin} min`;
+    if (diffHours < 24) return `Há ${diffHours} horas`;
+    if (diffDays === 1) return 'Ontem';
+    return `${diffDays} dias atrás`;
+}
