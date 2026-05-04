@@ -26,7 +26,7 @@ const fakeApi = {
         const response = await fetch(`${API_BASE_URL}/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, senha: password })
+            body: JSON.stringify({ email, password })
         });
         const data = await handleResponse(response);
         // Mapear resposta do backend para o formato esperado pelo frontend
@@ -57,12 +57,13 @@ const fakeApi = {
         const body = {
             nomeCompleto: userData.fullName,
             email: userData.email,
-            senha: userData.password,
+            password: userData.password,
             cpf: userData.userType === 'Pessoa Fisica' ? userData.cpf : undefined,
             cnpj: userData.userType === 'Empresa' ? userData.cnpj : undefined,
             endereco: userData.address,
             cep: userData.cep,
             numero: userData.number,
+            userType: userData.userType,
             latitude: userData.latitude,
             longitude: userData.longitude
         };
@@ -96,7 +97,7 @@ const fakeApi = {
         const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, code, novaSenha: newPassword })
+            body: JSON.stringify({ email, code, newPassword })
         });
         return await handleResponse(response);
     },
