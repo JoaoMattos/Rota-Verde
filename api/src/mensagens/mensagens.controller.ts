@@ -8,8 +8,8 @@ import {
   Req,
   ParseIntPipe,
 } from '@nestjs/common';
-import { MensagensService } from './mensagens.service.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { MensagensService } from './mensagens.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { Request } from 'express';
 
 @Controller('mensagens')

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { MensagensController } from './mensagens.controller.js';
-import { MensagensService } from './mensagens.service.js';
+import { MensagensController } from './mensagens.controller';
+import { MensagensService } from './mensagens.service';
 
 @Module({
   controllers: [MensagensController],
