@@ -136,24 +136,13 @@ const App = () => {
         });
         setColetas(updatedColetas);
 
-        const dbColeta = mockDatabase.collections.find(c => c.collection_id === collectionId);
-        if (dbColeta) {
-            dbColeta.status = 'Agendada';
-            dbColeta.scheduled_date = new Date().toISOString().split('T')[0];
-            dbColeta.assigned_to = auth.user.full_name;
-            dbColeta.company_id = auth.user.company_id;
-            dbColeta.empresa = auth.user.full_name;
-            dbColeta.company_name = auth.user.full_name;
-        }
-
         const newNotification = {
-            id: Math.max(0, ...mockDatabase.notifications.map(n => n.id)) + 1,
+            id: Date.now(),
             type: 'route_completed',
             message: `Coleta "${coleta.empresa}" agendada por você.`,
             time: 'Agora mesmo',
             unread: true
         };
-        mockDatabase.notifications.push(newNotification);
         setNotifications(prev => [newNotification, ...prev]);
 
         fakeApi.sendMessage(collectionId, 'Empresa', 'Olá! Sua coleta foi aprovada e já está na nossa rota. Estamos a caminho.')
@@ -175,17 +164,13 @@ const App = () => {
         });
         setColetas(updatedColetas);
 
-        const dbColeta = mockDatabase.collections.find(c => c.collection_id === collectionId);
-        if (dbColeta) { dbColeta.status = 'Recolhida'; }
-
         const newNotification = {
-            id: Math.max(0, ...mockDatabase.notifications.map(n => n.id)) + 1,
+            id: Date.now(),
             type: 'route_completed',
             message: `Coleta "${coleta.empresa}" foi finalizada.`,
             time: 'Agora mesmo',
             unread: true
         };
-        mockDatabase.notifications.push(newNotification);
         setNotifications(prev => [newNotification, ...prev]);
     };
 
