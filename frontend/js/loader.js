@@ -1,0 +1,53 @@
+// ===================================================================
+// LOADER - Carrega e compila os arquivos JSX em sequência
+// Usa XMLHttpRequest síncrono para funcionar com file:// e http://
+// ===================================================================
+(function () {
+    const { useState, useEffect, useRef } = React;
+
+    // Torna os hooks disponíveis globalmente para os componentes
+    window.useState = useState;
+    window.useEffect = useEffect;
+    window.useRef = useRef;
+
+    const jsxFiles = [
+        'js/components/common.jsx',
+        'js/components/LandingPage.jsx',
+        'js/components/AuthPage.jsx',
+        'js/components/EditProfileModal.jsx',
+        'js/components/DocumentViewer.jsx',
+        'js/components/UserProfileModal.jsx',
+        'js/components/ChatView.jsx',
+        'js/components/MapComponent.jsx',
+        'js/components/MapFilterBar.jsx',
+        'js/components/GestaoDeRotas.jsx',
+        'js/components/AppLayout.jsx',
+        'js/components/UserAppLayout.jsx',
+        'js/components/MinhaRota.jsx',
+        'js/components/Relatorios.jsx',
+        'js/components/CadastrarResiduo.jsx',
+        'js/components/MinhasColetasUsuario.jsx',
+        'js/App.jsx',
+        'js/main.jsx'
+    ];
+
+    for (var i = 0; i < jsxFiles.length; i++) {
+        try {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', jsxFiles[i], false); // síncrono
+            xhr.send(null);
+
+            if (xhr.status === 200 || xhr.status === 0) { // status 0 = file://
+                var code = xhr.responseText;
+                var compiled = Babel.transform(code, { presets: ['react'] }).code;
+                var script = document.createElement('script');
+                script.textContent = compiled;
+                document.body.appendChild(script);
+            } else {
+                console.error('Erro ao carregar ' + jsxFiles[i] + ': HTTP ' + xhr.status);
+            }
+        } catch (error) {
+            console.error('Erro ao carregar componente ' + jsxFiles[i] + ':', error);
+        }
+    }
+})();
