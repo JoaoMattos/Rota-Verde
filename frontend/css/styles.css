@@ -1,0 +1,64 @@
+/* ==============================================
+   Rota Verde - Estilos Globais
+   ============================================== */
+
+body,
+#root {
+    background-color: #f0f2f5;
+    min-height: 100vh;
+}
+
+.nav-link.active {
+    background-color: #e0f2fe;
+    color: #0c4a6e;
+    font-weight: bold;
+}
+
+/* CSS para o pop-up com imagem */
+.leaflet-popup-content-wrapper {
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.leaflet-popup-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+}
+
+.leaflet-popup-content p {
+    margin: 0.8em;
+}
+
+/* Ajuste para espaçamento no popup */
+.popup-section {
+    margin-bottom: 0.5rem;
+}
+
+/* Forçar controles do Leaflet abaixo do filtro */
+.leaflet-control-container {
+    z-index: 400 !important;
+}
+
+.leaflet-top,
+.leaflet-bottom {
+    z-index: 400 !important;
+}
+
+.popup-section:last-child {
+    margin-bottom: 0;
+}
+
+.popup-label {
+    font-size: 0.7rem;
+    font-weight: bold;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.1rem;
+}
+
+.popup-value {
+    font-size: 0.875rem;
+    color: #374151;
+}

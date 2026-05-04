@@ -98,7 +98,7 @@ Igor Miranda Lio Santos:
 ## 2.6 Restrições Arquiteturais
 
 - O sistema **deve** ser desenvolvido em **Node.js (back-end)** e **React (front-end)**.  
-- O aplicativo mobile **deve** ser multiplataforma utilizando **React Native**.  
+- O aplicativo mobile **deve** ser multiplataforma utilizando **Flutter (Dart)**.  
 - O banco de dados **deve** ser **PostgreSQL com ORM Prisma**.  
 - O sistema **deve** expor APIs **RESTful** para integração.  
 - Todo tráfego **deve** ser criptografado (HTTPS, TLS 1.2+).  

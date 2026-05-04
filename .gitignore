@@ -1,0 +1,32 @@
+# Dependências
+node_modules/
+dist/
+
+# Variáveis de ambiente (contém senhas)
+.env
+.env.local
+.env.production
+
+# Prisma
+api/prisma/migrations/
+
+# Build
+api/dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Deploy ZIPs
+deploy-*.zip
+
+# Temp
+deploy-temp/

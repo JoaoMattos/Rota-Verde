@@ -1,0 +1,91 @@
+// LAYOUT DA PESSOA FÍSICA
+const UserAppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEditProfile, onBackToSite }) => {
+    const navItems = [
+        { id: 'cadastrar', icon: 'fa-plus', label: 'Cadastrar Resíduo' },
+        { id: 'minhas-coletas', icon: 'fa-list-check', label: 'Minhas Coletas' },
+        { id: 'chat', icon: 'fa-comments', label: 'Chat' },
+    ];
+    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+    const profileMenuRef = useRef(null);
+    const profileTriggerRef = useRef(null);
+
+    useEffect(() => {
+        function handleClickOutside(event) {
+            if (isProfileMenuOpen && profileMenuRef.current && !profileMenuRef.current.contains(event.target) && profileTriggerRef.current && !profileTriggerRef.current.contains(event.target)) {
+                setIsProfileMenuOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => { document.removeEventListener("mousedown", handleClickOutside); };
+    }, [isProfileMenuOpen]);
+
+    const handleProfileClick = () => setIsProfileMenuOpen(!isProfileMenuOpen);
+
+    const handleNavClick = (viewId) => {
+        onNavigate(viewId);
+        setIsSidebarOpen(false);
+    };
+
+    return (
+        <div className="flex h-screen bg-gray-100">
+            {isSidebarOpen && (
+                <div
+                    className="fixed inset-0 bg-black bg-opacity-50 z-20 md:hidden"
+                    onClick={() => setIsSidebarOpen(false)}
+                ></div>
+            )}
+
+            <aside
+                className={`fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-lg flex flex-col transform ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+                    } transition-transform duration-300 ease-in-out md:relative md:translate-x-0 md:flex-shrink-0`}
+            >
+                <div className="text-2xl font-bold text-green-600 p-6 border-b flex items-center cursor-pointer hover:bg-gray-50 transition" onClick={onBackToSite} title="Voltar para a Landing Page"><i className="fas fa-seedling mr-3"></i>Rota Verde</div>
+                <nav className="flex-grow p-4 space-y-2">
+                    {navItems.map(item => (
+                        <a
+                            key={item.id}
+                            href="#"
+                            onClick={(e) => { e.preventDefault(); handleNavClick(item.id); }}
+                            className={`nav-link flex items-center p-3 rounded-lg text-gray-700 hover:bg-gray-100 ${currentView === item.id ? 'active' : ''}`}
+                        >
+                            <i className={`fas ${item.icon} w-6`}></i>{item.label}
+                        </a>
+                    ))}
+                </nav>
+                <div className="p-4 border-t relative">
+                    {isProfileMenuOpen && (
+                        <div ref={profileMenuRef} className="absolute bottom-full left-4 right-4 mb-2 bg-white shadow-xl rounded-lg border border-gray-200 py-2 z-10">
+                            <a href="#" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" onClick={(e) => { e.preventDefault(); setIsProfileMenuOpen(false); onOpenEditProfile(); }}><i className="fas fa-user-edit w-6 mr-1"></i>Editar Perfil</a>
+                        </div>
+                    )}
+                    <div ref={profileTriggerRef} className="flex items-center mb-4 cursor-pointer hover:bg-gray-50 p-2 rounded-lg" onClick={handleProfileClick}>
+                        <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center mr-3"><i className="fas fa-user text-gray-500"></i></div>
+                        <div><p className="font-semibold">{user.full_name || 'Usuário'}</p><p className="text-sm text-gray-500">{user.role || 'Não definido'}</p></div>
+                    </div>
+                    <button onClick={onLogout} className="w-full text-left text-sm text-gray-600 hover:text-red-500 p-2 rounded-lg hover:bg-red-50"><i className="fas fa-sign-out-alt mr-2"></i>Sair</button>
+                </div>
+            </aside>
+
+            <main className="flex-1 flex flex-col relative z-0 overflow-y-auto">
+                <header className="bg-white shadow-sm p-4 flex justify-between items-center sticky top-0 z-10">
+                    <button
+                        className="text-gray-500 text-xl md:hidden"
+                        onClick={() => setIsSidebarOpen(true)}
+                    >
+                        <i className="fas fa-bars"></i>
+                    </button>
+
+                    <h2 className="text-xl font-bold text-gray-700">
+                        {currentView === 'cadastrar' ? 'Cadastrar Novo Resíduo' : 'Minhas Coletas'}
+                    </h2>
+
+                    <div className="md:hidden w-6"></div>
+                </header>
+                <div className="flex-1 p-4 md:p-8 overflow-y-auto">{children}</div>
+            </main>
+        </div>
+    );
+};
