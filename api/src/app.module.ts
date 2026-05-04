@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { PrismaModule } from './prisma/prisma.module.js';
-import { AuthModule } from './auth/auth.module.js';
-import { UsersModule } from './users/users.module.js';
-import { ColetasModule } from './coletas/coletas.module.js';
-import { NotificacoesModule } from './notificacoes/notificacoes.module.js';
-import { MensagensModule } from './mensagens/mensagens.module.js';
-import { MateriaisModule } from './materiais/materiais.module.js';
+import { PrismaModule } from './prisma/prisma.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
+import { ColetasModule } from './coletas/coletas.module';
+import { NotificacoesModule } from './notificacoes/notificacoes.module';
+import { MensagensModule } from './mensagens/mensagens.module';
+import { MateriaisModule } from './materiais/materiais.module';
 
 @Module({
   imports: [

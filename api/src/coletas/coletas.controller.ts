@@ -10,8 +10,8 @@ import {
   Req,
   ParseIntPipe,
 } from '@nestjs/common';
-import { ColetasService } from './coletas.service.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { ColetasService } from './coletas.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { Request } from 'express';
 
 @Controller('coletas')

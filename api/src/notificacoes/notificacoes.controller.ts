@@ -5,8 +5,8 @@ import {
   UseGuards,
   Req,
 } from '@nestjs/common';
-import { NotificacoesService } from './notificacoes.service.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { NotificacoesService } from './notificacoes.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { Request } from 'express';
 
 @Controller('notificacoes')
