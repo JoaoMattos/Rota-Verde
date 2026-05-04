@@ -1,0 +1,14 @@
+# Rota Verde - DEV (Protegido com senha)
+AuthType Basic
+AuthName "Rota Verde - Ambiente de Desenvolvimento"
+AuthUserFile /home/.htpasswd
+Require valid-user
+
+# Impede listagem de diretórios
+Options -Indexes
+
+# Protege arquivos sensíveis
+<FilesMatch "\.(sql|prisma|env|log|md)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
