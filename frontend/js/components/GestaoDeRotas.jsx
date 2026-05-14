@@ -1,6 +1,8 @@
 // GESTÃO DE ROTAS (Mapa)
 const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta, filters }) => {
-    const [painelColeta, setPainelColeta] = useState(null);
+    const [selectedColeta, setSelectedColeta] = useState(null);
+    const [fluxoEtapa, setFluxoEtapa] = useState(null); // null = info, 'agendamento', 'entrega', 'aguardando', 'concluida'
+    const [isExpanded, setIsExpanded] = useState(false);
 
     const parseKg = (str) => {
         if (!str || typeof str !== 'string') return 0;
@@ -29,7 +31,22 @@ const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, onComprarC
 
     const handleCardClick = (collectionId) => {
         const coleta = coletas.find(c => c.collection_id === collectionId);
-        if (coleta) setPainelColeta(coleta);
+        if (coleta) {
+            setSelectedColeta(coleta);
+            setFluxoEtapa(null);
+            setIsExpanded(false);
+        }
+    };
+
+    const handleExpandir = (etapa) => {
+        setFluxoEtapa(etapa);
+        setIsExpanded(true);
+    };
+
+    const handleFechar = () => {
+        setSelectedColeta(null);
+        setFluxoEtapa(null);
+        setIsExpanded(false);
     };
 
     const user = JSON.parse(localStorage.getItem('authUser') || '{}');
@@ -37,19 +54,19 @@ const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, onComprarC
     return (
         <div className="h-full -m-4 md:-m-8 relative">
             <MapComponent coletas={coletasParaMapa} onApproveCollection={onApproveCollection} onViewProfile={onViewProfile} onComprarColeta={onComprarColeta} onCardClick={handleCardClick} />
-            <PainelCompra
-                isOpen={!!painelColeta}
-                coleta={painelColeta}
-                user={user}
-                onClose={() => setPainelColeta(null)}
-                onUpdate={() => {
-                    // Recarregar coletas
-                    fakeApi.getColetas().then(data => {
-                        const updated = coletas.find(c => c.collection_id === painelColeta?.collection_id);
-                        if (updated) setPainelColeta(updated);
-                    });
-                }}
-            />
+
+            {/* Card flutuante que expande */}
+            {selectedColeta && (
+                <CardFlutuanteCompra
+                    coleta={selectedColeta}
+                    user={user}
+                    fluxoEtapa={fluxoEtapa}
+                    isExpanded={isExpanded}
+                    onExpandir={handleExpandir}
+                    onFechar={handleFechar}
+                    onUpdate={() => fakeApi.getColetas()}
+                />
+            )}
         </div>
     );
 };

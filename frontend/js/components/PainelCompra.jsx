@@ -1,9 +1,7 @@
 // ===================================================================
-// PAINEL LATERAL DE COMPRA — Expande à direita do mapa
-// Contém todo o fluxo: info, proposta, agendamento, entrega, financeiro
+// CARD FLUTUANTE DE COMPRA — Flutua sobre o mapa e expande para o lado
 // ===================================================================
-const PainelCompra = ({ isOpen, coleta, user, onClose, onUpdate }) => {
-    const [etapaAtual, setEtapaAtual] = useState('info');
+const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir, onFechar, onUpdate }) => {
     const [notificacoes, setNotificacoes] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
@@ -21,354 +19,224 @@ const PainelCompra = ({ isOpen, coleta, user, onClose, onUpdate }) => {
     const [modeloPrecoTransporte, setModeloPrecoTransporte] = useState('fixo');
     const [valorFreteFixo, setValorFreteFixo] = useState('');
 
-    useEffect(() => {
-        if (isOpen && coleta) {
-            determinarEtapa();
-        }
-    }, [isOpen, coleta]);
+    const isMyColeta = coleta.user_id === user.id;
+    const isComprador = coleta.comprador_id === user.id;
 
-    const determinarEtapa = () => {
-        if (!coleta) return;
-        const isMyColeta = coleta.user_id === user.id;
-        const isComprador = coleta.comprador_id === user.id;
-
-        if (isMyColeta) {
-            setEtapaAtual('minha-coleta');
-        } else if (!coleta.comprador_id && coleta.status === 'Pendente') {
-            setEtapaAtual('info');
-        } else if (isComprador && coleta.status === 'Pendente') {
-            setEtapaAtual('aguardando-resposta');
-        } else if (isComprador && coleta.status === 'Agendada' && !coleta.tipo_logistica) {
-            setEtapaAtual('entrega');
-        } else if (isComprador && coleta.status === 'Agendada') {
-            setEtapaAtual('aguardando-entrega');
-        } else if (isComprador && coleta.status === 'Recolhida') {
-            setEtapaAtual('concluida');
-        } else {
-            setEtapaAtual('info');
-        }
-    };
-
-    const addNotificacao = (msg, type) => {
-        setNotificacoes(prev => [{ id: Date.now(), msg, type }, ...prev].slice(0, 5));
+    const addNotif = (msg, type) => {
+        setNotificacoes(prev => [{ id: Date.now(), msg, type }, ...prev].slice(0, 3));
     };
 
     // ==================== AÇÕES ====================
 
     const handleComprarFixo = async () => {
-        setIsLoading(true);
-        setError('');
+        setIsLoading(true); setError('');
         try {
             await fakeApi.aceitarPrecoFixo(coleta.collection_id);
-            addNotificacao('Compra aceita! Escolha a data.', 'success');
-            // Carregar disponibilidades
+            addNotif('Compra aceita! Escolha a data.', 'success');
             const disp = await fakeApi.getDisponibilidades(coleta.collection_id);
             setDisponibilidades(disp.data || []);
-            setEtapaAtual('agendamento');
-            if (onUpdate) onUpdate();
-        } catch (err) {
-            setError(err.message);
-            addNotificacao(err.message, 'error');
-        } finally {
-            setIsLoading(false);
-        }
+            onExpandir('agendamento');
+        } catch (err) { setError(err.message); addNotif(err.message, 'error'); }
+        finally { setIsLoading(false); }
     };
 
     const handleEnviarProposta = async () => {
-        if (!valorProposta || parseFloat(valorProposta) <= 0) {
-            setError('Informe um valor válido');
-            return;
-        }
-        setIsLoading(true);
-        setError('');
+        if (!valorProposta || parseFloat(valorProposta) <= 0) { setError('Informe um valor'); return; }
+        setIsLoading(true); setError('');
         try {
             await fakeApi.enviarProposta(coleta.collection_id, parseFloat(valorProposta), justificativa);
-            addNotificacao('Proposta enviada! Aguardando vendedor.', 'success');
-            setEtapaAtual('aguardando-resposta');
-            if (onUpdate) onUpdate();
-        } catch (err) {
-            setError(err.message);
-            addNotificacao(err.message, 'error');
-        } finally {
-            setIsLoading(false);
-        }
+            addNotif('Proposta enviada!', 'success');
+            onExpandir('aguardando');
+        } catch (err) { setError(err.message); addNotif(err.message, 'error'); }
+        finally { setIsLoading(false); }
     };
 
     const handleAgendar = async () => {
         if (!selectedSlot) return;
-        setIsLoading(true);
-        setError('');
+        setIsLoading(true); setError('');
         try {
             const result = await fakeApi.agendarColeta(coleta.collection_id, selectedSlot.id);
-            addNotificacao('Agendado com sucesso!', 'success');
-            const tiposLogistica = result.agendamento?.tiposLogistica || ['retirada'];
-            if (tiposLogistica.length === 1) {
-                // Tipo único, definir automaticamente
-                await fakeApi.definirLogistica(coleta.collection_id, tiposLogistica[0]);
-                setEtapaAtual('aguardando-entrega');
+            addNotif('Agendado!', 'success');
+            const tipos = result.agendamento?.tiposLogistica || ['retirada'];
+            if (tipos.length === 1) {
+                await fakeApi.definirLogistica(coleta.collection_id, tipos[0]);
+                onExpandir('aguardando-entrega');
             } else {
-                setEtapaAtual('entrega');
+                onExpandir('entrega');
             }
-            if (onUpdate) onUpdate();
-        } catch (err) {
-            setError(err.message);
-            addNotificacao(err.message, 'error');
-        } finally {
-            setIsLoading(false);
-        }
+        } catch (err) { setError(err.message); addNotif(err.message, 'error'); }
+        finally { setIsLoading(false); }
     };
 
     const handleDefinirEntrega = async () => {
         if (!selectedTipo) return;
-        setIsLoading(true);
-        setError('');
+        setIsLoading(true); setError('');
         try {
-            let modeloPT = undefined;
-            let valorFT = undefined;
+            let mpt = undefined, vf = undefined;
             if (selectedTipo === 'terceirizada') {
-                modeloPT = modeloPrecoTransporte;
+                mpt = modeloPrecoTransporte;
                 if (modeloPrecoTransporte === 'fixo') {
-                    if (!valorFreteFixo || parseFloat(valorFreteFixo) <= 0) {
-                        setError('Informe o valor do frete');
-                        setIsLoading(false);
-                        return;
-                    }
-                    valorFT = parseFloat(valorFreteFixo);
+                    if (!valorFreteFixo) { setError('Informe o valor'); setIsLoading(false); return; }
+                    vf = parseFloat(valorFreteFixo);
                 }
             }
-            await fakeApi.definirLogistica(coleta.collection_id, selectedTipo, modeloPT, valorFT);
-            addNotificacao('Tipo de entrega definido!', 'success');
-            setEtapaAtual('aguardando-entrega');
-            if (onUpdate) onUpdate();
-        } catch (err) {
-            setError(err.message);
-            addNotificacao(err.message, 'error');
-        } finally {
-            setIsLoading(false);
-        }
+            await fakeApi.definirLogistica(coleta.collection_id, selectedTipo, mpt, vf);
+            addNotif('Entrega definida!', 'success');
+            onExpandir('aguardando-entrega');
+        } catch (err) { setError(err.message); addNotif(err.message, 'error'); }
+        finally { setIsLoading(false); }
     };
 
     const handleFinalizar = async () => {
-        setIsLoading(true);
-        setError('');
+        setIsLoading(true); setError('');
         try {
             await fakeApi.finalizarEntrega(coleta.collection_id);
-            addNotificacao('Compra finalizada!', 'success');
-            setEtapaAtual('concluida');
-            if (onUpdate) onUpdate();
-        } catch (err) {
-            setError(err.message);
-            addNotificacao(err.message, 'error');
-        } finally {
-            setIsLoading(false);
-        }
+            addNotif('Compra finalizada!', 'success');
+            onExpandir('concluida');
+        } catch (err) { setError(err.message); addNotif(err.message, 'error'); }
+        finally { setIsLoading(false); }
     };
 
-    // ==================== HELPERS ====================
-
-    const formatDate = (dateStr) => {
-        const date = new Date(dateStr);
-        return date.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
-    };
-
-    const formatTime = (timeStr) => {
-        const date = new Date(timeStr);
-        return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    };
-
-    if (!isOpen || !coleta) return null;
+    const formatDate = (d) => new Date(d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+    const formatTime = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
     return (
-        <div className="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-white shadow-2xl z-[1000] flex flex-col overflow-hidden border-l border-gray-200 animate-slide-in">
-            {/* Header */}
-            <div className="bg-green-600 text-white px-4 py-3 flex justify-between items-center flex-shrink-0">
-                <h3 className="font-bold text-sm truncate">{coleta.empresa || 'Coleta'}</h3>
-                <button onClick={onClose} className="text-white hover:text-green-200 text-xl">&times;</button>
-            </div>
-
-            {/* Notificações do processo */}
+        <div className={`absolute top-4 left-4 z-[800] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden transition-all duration-300 ${isExpanded ? 'w-[680px] max-w-[90vw]' : 'w-[320px]'}`} style={{maxHeight: 'calc(100% - 32px)'}}>
+            {/* Notificações no topo */}
             {notificacoes.length > 0 && (
-                <div className="bg-gray-50 border-b px-3 py-2 flex-shrink-0 max-h-24 overflow-y-auto">
+                <div className="bg-gray-50 px-3 py-1.5 border-b">
                     {notificacoes.map(n => (
-                        <div key={n.id} className={`text-xs px-2 py-1 rounded mb-1 ${n.type === 'success' ? 'bg-green-100 text-green-700' : n.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}>
-                            {n.msg}
-                        </div>
+                        <div key={n.id} className={`text-xs px-2 py-0.5 rounded mb-0.5 ${n.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{n.msg}</div>
                     ))}
                 </div>
             )}
 
-            {/* Conteúdo scrollável */}
-            <div className="flex-1 overflow-y-auto p-4">
-                {error && <div className="bg-red-100 text-red-700 p-2 rounded text-xs mb-3">{error}</div>}
+            <div className={`flex ${isExpanded ? 'flex-row' : 'flex-col'} overflow-hidden`} style={{maxHeight: 'calc(100vh - 80px)'}}>
+                {/* LADO ESQUERDO — Info do card (sempre visível) */}
+                <div className={`${isExpanded ? 'w-[300px] border-r' : 'w-full'} overflow-y-auto p-4`}>
+                    <div className="flex justify-between items-start mb-3">
+                        <h3 className="font-bold text-green-700 text-sm">{coleta.empresa || coleta.company_name}</h3>
+                        <button onClick={onFechar} className="text-gray-400 hover:text-gray-600 text-lg leading-none">&times;</button>
+                    </div>
+                    <div className="space-y-2 text-xs text-gray-600">
+                        <p><span className="font-semibold text-gray-500 uppercase">Materiais</span><br/>{coleta.materiais ? coleta.materiais.join(', ') : 'N/D'}</p>
+                        <p><span className="font-semibold text-gray-500 uppercase">Quantidade</span><br/>{coleta.quantidade || 'N/D'}</p>
+                        <p><span className="font-semibold text-gray-500 uppercase">Endereço</span><br/>{coleta.address || 'N/D'}</p>
+                        {coleta.observacoes && <p><span className="font-semibold text-gray-500 uppercase">Obs</span><br/>{coleta.observacoes}</p>}
+                    </div>
 
-                {/* INFO — Detalhes do card + ações de compra */}
-                {etapaAtual === 'info' && (
-                    <div className="space-y-4">
-                        <div className="space-y-2 text-sm">
-                            <p className="text-gray-500 text-xs uppercase font-bold">Materiais</p>
-                            <p className="text-gray-800">{coleta.materiais ? coleta.materiais.join(', ') : 'N/D'}</p>
-                            <p className="text-gray-500 text-xs uppercase font-bold mt-3">Quantidade</p>
-                            <p className="text-gray-800">{coleta.quantidade || 'N/D'}</p>
-                            <p className="text-gray-500 text-xs uppercase font-bold mt-3">Endereço</p>
-                            <p className="text-gray-800">{coleta.address || 'N/D'}</p>
-                            {coleta.observacoes && (<><p className="text-gray-500 text-xs uppercase font-bold mt-3">Observações</p><p className="text-gray-800">{coleta.observacoes}</p></>)}
-                            {coleta.formas_pagamento && (<><p className="text-gray-500 text-xs uppercase font-bold mt-3">Pagamento aceito</p><p className="text-gray-800">{(Array.isArray(coleta.formas_pagamento) ? coleta.formas_pagamento : []).map(f => f.toUpperCase()).join(', ')}</p></>)}
-                        </div>
-
-                        {/* Preço e ações */}
-                        <div className="border-t pt-4">
+                    {/* Ações de compra (quando não expandido) */}
+                    {!isExpanded && !isMyColeta && (
+                        <div className="mt-4 pt-3 border-t">
+                            {error && <p className="text-xs text-red-600 mb-2">{error}</p>}
+                            {(coleta.modelo_preco === 'fixo' || coleta.modelo_preco === 'fixo_negociavel') && (
+                                <p className="text-xl font-bold text-green-700 mb-2">R$ {Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</p>
+                            )}
                             {coleta.modelo_preco === 'fixo' && (
-                                <div>
-                                    <p className="text-2xl font-bold text-green-700 mb-3">R$ {Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</p>
-                                    <button onClick={handleComprarFixo} disabled={isLoading} className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
-                                        {isLoading ? 'Processando...' : '🛒 Comprar'}
-                                    </button>
-                                </div>
+                                <button onClick={handleComprarFixo} disabled={isLoading} className="w-full py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                                    {isLoading ? '...' : '🛒 Comprar'}
+                                </button>
                             )}
                             {coleta.modelo_preco === 'fixo_negociavel' && (
-                                <div className="space-y-3">
-                                    <p className="text-2xl font-bold text-green-700">R$ {Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</p>
-                                    <p className="text-xs text-gray-500">Aceita outras propostas</p>
-                                    <button onClick={handleComprarFixo} disabled={isLoading} className="w-full py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400 text-sm">
-                                        {isLoading ? 'Processando...' : '🛒 Comprar pelo preço'}
-                                    </button>
-                                    <div className="border-t pt-3">
-                                        <p className="text-xs text-gray-500 mb-2">Ou faça uma proposta:</p>
-                                        <input type="number" min="0" step="0.01" placeholder="Valor (R$)" value={valorProposta} onChange={e => setValorProposta(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm mb-2" />
-                                        <input type="text" placeholder="Justificativa (opcional)" value={justificativa} onChange={e => setJustificativa(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm mb-2" />
-                                        <button onClick={handleEnviarProposta} disabled={isLoading} className="w-full py-2.5 border border-blue-500 text-blue-600 font-semibold rounded-lg hover:bg-blue-50 text-sm">
-                                            Enviar Proposta
-                                        </button>
-                                    </div>
+                                <div className="space-y-2">
+                                    <button onClick={handleComprarFixo} disabled={isLoading} className="w-full py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">🛒 Comprar</button>
+                                    <button onClick={() => onExpandir('proposta')} className="w-full py-2 border border-blue-500 text-blue-600 text-sm font-semibold rounded-lg hover:bg-blue-50">Fazer proposta</button>
                                 </div>
                             )}
                             {coleta.modelo_preco === 'negociavel' && (
-                                <div className="space-y-3">
-                                    <p className="text-blue-600 font-medium"><i className="fas fa-gavel mr-1"></i> Preço negociável</p>
-                                    <input type="number" min="0" step="0.01" placeholder="Sua proposta (R$)" value={valorProposta} onChange={e => setValorProposta(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" />
-                                    <input type="text" placeholder="Justificativa (opcional)" value={justificativa} onChange={e => setJustificativa(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" />
-                                    <button onClick={handleEnviarProposta} disabled={isLoading} className="w-full py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:bg-gray-400">
-                                        {isLoading ? 'Enviando...' : 'Enviar Proposta'}
-                                    </button>
-                                </div>
+                                <button onClick={() => onExpandir('proposta')} className="w-full py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700">Enviar Proposta</button>
                             )}
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
 
-                {/* AGUARDANDO RESPOSTA */}
-                {etapaAtual === 'aguardando-resposta' && (
-                    <div className="text-center py-8">
-                        <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <i className="fas fa-clock text-yellow-600 text-2xl"></i>
-                        </div>
-                        <h4 className="font-bold text-gray-800 mb-2">Proposta enviada</h4>
-                        <p className="text-sm text-gray-500">Aguardando resposta do vendedor</p>
-                    </div>
-                )}
+                {/* LADO DIREITO — Fluxo expandido */}
+                {isExpanded && (
+                    <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
+                        {error && <p className="text-xs text-red-600 mb-2 bg-red-50 p-2 rounded">{error}</p>}
 
-                {/* AGENDAMENTO */}
-                {etapaAtual === 'agendamento' && (
-                    <div className="space-y-4">
-                        <h4 className="font-bold text-gray-800">Escolha a data e horário</h4>
-                        {disponibilidades.length === 0 ? (
-                            <p className="text-sm text-gray-500 text-center py-4">Nenhum horário disponível ainda.</p>
-                        ) : (
-                            <div className="space-y-2">
-                                {disponibilidades.map(slot => {
-                                    const tipos = Array.isArray(slot.tiposLogistica) ? slot.tiposLogistica : JSON.parse(slot.tiposLogistica || '["retirada"]');
-                                    const isSelected = selectedSlot?.id === slot.id;
-                                    return (
-                                        <button key={slot.id} onClick={() => setSelectedSlot(slot)} className={`w-full p-3 border rounded-lg text-left text-sm ${isSelected ? 'border-green-500 bg-green-50' : 'hover:bg-gray-50'}`}>
-                                            <div className="flex justify-between items-center">
-                                                <span className="font-medium">{formatDate(slot.dia)} • {formatTime(slot.horaInicio)} - {formatTime(slot.horaFim)}</span>
-                                            </div>
-                                            <div className="flex gap-1 mt-1">
-                                                {tipos.map(t => (<span key={t} className="text-xs bg-gray-100 px-2 py-0.5 rounded-full">{t === 'retirada' ? '🚗' : t === 'entrega_gerador' ? '📦' : '🚚'} {t === 'retirada' ? 'Retirada' : t === 'entrega_gerador' ? 'Entrega' : 'Transp.'}</span>))}
-                                            </div>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-                        {selectedSlot && (
-                            <button onClick={handleAgendar} disabled={isLoading} className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
-                                {isLoading ? 'Agendando...' : 'Confirmar Agendamento'}
-                            </button>
-                        )}
-                    </div>
-                )}
-
-                {/* ESCOLHA DE ENTREGA */}
-                {etapaAtual === 'entrega' && (
-                    <div className="space-y-4">
-                        <h4 className="font-bold text-gray-800">Como deseja receber?</h4>
-                        <div className="space-y-2">
-                            {[{id: 'retirada', icon: '🚗', label: 'Retirada', desc: 'Eu busco'}, {id: 'entrega_gerador', icon: '📦', label: 'Vendedor entrega', desc: 'Ele traz'}, {id: 'terceirizada', icon: '🚚', label: 'Transportadora', desc: 'Terceiros'}].map(tipo => (
-                                <button key={tipo.id} onClick={() => setSelectedTipo(tipo.id)} className={`w-full p-3 border rounded-lg text-left ${selectedTipo === tipo.id ? 'border-green-500 bg-green-50' : 'hover:bg-gray-50'}`}>
-                                    <span className="text-lg mr-2">{tipo.icon}</span>
-                                    <span className="font-medium text-sm">{tipo.label}</span>
-                                    <span className="text-xs text-gray-500 ml-2">{tipo.desc}</span>
+                        {/* PROPOSTA */}
+                        {fluxoEtapa === 'proposta' && (
+                            <div className="space-y-3">
+                                <h4 className="font-bold text-gray-800 text-sm">Enviar Proposta</h4>
+                                <input type="number" min="0" step="0.01" placeholder="Valor (R$)" value={valorProposta} onChange={e => setValorProposta(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                                <input type="text" placeholder="Justificativa (opcional)" value={justificativa} onChange={e => setJustificativa(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                                <button onClick={handleEnviarProposta} disabled={isLoading} className="w-full py-2.5 bg-blue-600 text-white font-semibold rounded-lg text-sm hover:bg-blue-700 disabled:bg-gray-400">
+                                    {isLoading ? 'Enviando...' : 'Enviar Proposta'}
                                 </button>
-                            ))}
-                        </div>
-                        {selectedTipo === 'terceirizada' && (
-                            <div className="border-t pt-3 space-y-2">
-                                <label className="flex items-center gap-2 text-sm">
-                                    <input type="radio" name="modeloFrete" checked={modeloPrecoTransporte === 'fixo'} onChange={() => setModeloPrecoTransporte('fixo')} /> Preço fixo
-                                </label>
-                                <label className="flex items-center gap-2 text-sm">
-                                    <input type="radio" name="modeloFrete" checked={modeloPrecoTransporte === 'negociavel'} onChange={() => setModeloPrecoTransporte('negociavel')} /> Aceitar propostas
-                                </label>
-                                {modeloPrecoTransporte === 'fixo' && (
-                                    <input type="number" min="0" step="0.01" placeholder="Valor frete (R$)" value={valorFreteFixo} onChange={e => setValorFreteFixo(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                            </div>
+                        )}
+
+                        {/* AGUARDANDO */}
+                        {fluxoEtapa === 'aguardando' && (
+                            <div className="text-center py-8">
+                                <i className="fas fa-clock text-yellow-500 text-3xl mb-3"></i>
+                                <h4 className="font-bold text-gray-800">Aguardando vendedor</h4>
+                                <p className="text-xs text-gray-500 mt-1">Você será notificado quando responder.</p>
+                            </div>
+                        )}
+
+                        {/* AGENDAMENTO */}
+                        {fluxoEtapa === 'agendamento' && (
+                            <div className="space-y-3">
+                                <h4 className="font-bold text-gray-800 text-sm">Escolha data e horário</h4>
+                                {disponibilidades.length === 0 ? (
+                                    <p className="text-xs text-gray-500 text-center py-4">Nenhum horário disponível.</p>
+                                ) : (
+                                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                                        {disponibilidades.map(slot => {
+                                            const tipos = Array.isArray(slot.tiposLogistica) ? slot.tiposLogistica : JSON.parse(slot.tiposLogistica || '["retirada"]');
+                                            return (
+                                                <button key={slot.id} onClick={() => setSelectedSlot(slot)} className={`w-full p-2 border rounded-lg text-left text-xs ${selectedSlot?.id === slot.id ? 'border-green-500 bg-green-50' : 'hover:bg-white'}`}>
+                                                    <span className="font-medium">{formatDate(slot.dia)} • {formatTime(slot.horaInicio)}-{formatTime(slot.horaFim)}</span>
+                                                    <div className="flex gap-1 mt-1">{tipos.map(t => <span key={t} className="bg-white px-1.5 py-0.5 rounded text-[10px]">{t === 'retirada' ? '🚗' : t === 'entrega_gerador' ? '📦' : '🚚'}</span>)}</div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
                                 )}
+                                {selectedSlot && <button onClick={handleAgendar} disabled={isLoading} className="w-full py-2.5 bg-green-600 text-white font-semibold rounded-lg text-sm disabled:bg-gray-400">{isLoading ? '...' : 'Confirmar'}</button>}
                             </div>
                         )}
-                        {selectedTipo && (
-                            <button onClick={handleDefinirEntrega} disabled={isLoading} className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
-                                {isLoading ? 'Processando...' : 'Confirmar'}
-                            </button>
-                        )}
-                    </div>
-                )}
 
-                {/* AGUARDANDO ENTREGA */}
-                {etapaAtual === 'aguardando-entrega' && (
-                    <div className="space-y-4">
-                        <div className="text-center py-4">
-                            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                                <i className="fas fa-truck text-blue-600 text-xl"></i>
+                        {/* ENTREGA */}
+                        {fluxoEtapa === 'entrega' && (
+                            <div className="space-y-3">
+                                <h4 className="font-bold text-gray-800 text-sm">Tipo de entrega</h4>
+                                {[{id:'retirada',icon:'🚗',label:'Retirada'},{id:'entrega_gerador',icon:'📦',label:'Vendedor entrega'},{id:'terceirizada',icon:'🚚',label:'Transportadora'}].map(t => (
+                                    <button key={t.id} onClick={() => setSelectedTipo(t.id)} className={`w-full p-2.5 border rounded-lg text-left text-sm ${selectedTipo === t.id ? 'border-green-500 bg-green-50' : 'hover:bg-white'}`}>
+                                        {t.icon} {t.label}
+                                    </button>
+                                ))}
+                                {selectedTipo === 'terceirizada' && (
+                                    <div className="space-y-2 pl-2 border-l-2 border-green-200">
+                                        <label className="flex items-center gap-2 text-xs"><input type="radio" name="mft" checked={modeloPrecoTransporte==='fixo'} onChange={()=>setModeloPrecoTransporte('fixo')} /> Preço fixo</label>
+                                        <label className="flex items-center gap-2 text-xs"><input type="radio" name="mft" checked={modeloPrecoTransporte==='negociavel'} onChange={()=>setModeloPrecoTransporte('negociavel')} /> Aceitar propostas</label>
+                                        {modeloPrecoTransporte === 'fixo' && <input type="number" placeholder="Valor frete" value={valorFreteFixo} onChange={e=>setValorFreteFixo(e.target.value)} className="w-full px-2 py-1.5 border rounded text-xs" />}
+                                    </div>
+                                )}
+                                {selectedTipo && <button onClick={handleDefinirEntrega} disabled={isLoading} className="w-full py-2.5 bg-green-600 text-white font-semibold rounded-lg text-sm disabled:bg-gray-400">{isLoading ? '...' : 'Confirmar'}</button>}
                             </div>
-                            <h4 className="font-bold text-gray-800">Aguardando entrega</h4>
-                            <p className="text-sm text-gray-500 mt-1">O material está a caminho ou pronto para retirada.</p>
-                        </div>
-                        <button onClick={handleFinalizar} disabled={isLoading} className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
-                            {isLoading ? 'Finalizando...' : '✅ Confirmar Recebimento'}
-                        </button>
-                    </div>
-                )}
+                        )}
 
-                {/* CONCLUÍDA */}
-                {etapaAtual === 'concluida' && (
-                    <div className="text-center py-6">
-                        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <i className="fas fa-check-circle text-green-600 text-3xl"></i>
-                        </div>
-                        <h4 className="font-bold text-gray-800 mb-2">Compra Concluída!</h4>
-                        <p className="text-sm text-gray-500">Operação finalizada com sucesso.</p>
-                    </div>
-                )}
+                        {/* AGUARDANDO ENTREGA */}
+                        {fluxoEtapa === 'aguardando-entrega' && (
+                            <div className="text-center py-6 space-y-3">
+                                <i className="fas fa-truck text-blue-500 text-2xl"></i>
+                                <h4 className="font-bold text-gray-800 text-sm">Aguardando entrega</h4>
+                                <p className="text-xs text-gray-500">Material a caminho ou pronto para retirada.</p>
+                                <button onClick={handleFinalizar} disabled={isLoading} className="w-full py-2.5 bg-green-600 text-white font-semibold rounded-lg text-sm disabled:bg-gray-400">{isLoading ? '...' : '✅ Confirmar Recebimento'}</button>
+                            </div>
+                        )}
 
-                {/* MINHA COLETA (sou o vendedor) */}
-                {etapaAtual === 'minha-coleta' && (
-                    <div className="space-y-3 text-sm">
-                        <div className="bg-blue-50 p-3 rounded-lg text-center">
-                            <p className="text-blue-700 font-medium">Este é seu card de venda</p>
-                        </div>
-                        <p><strong>Materiais:</strong> {coleta.materiais ? coleta.materiais.join(', ') : 'N/D'}</p>
-                        <p><strong>Quantidade:</strong> {coleta.quantidade || 'N/D'}</p>
-                        <p><strong>Status:</strong> {coleta.status}</p>
+                        {/* CONCLUÍDA */}
+                        {fluxoEtapa === 'concluida' && (
+                            <div className="text-center py-6">
+                                <i className="fas fa-check-circle text-green-500 text-3xl mb-2"></i>
+                                <h4 className="font-bold text-gray-800">Compra Concluída!</h4>
+                                <p className="text-xs text-gray-500 mt-1">Operação finalizada.</p>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>
