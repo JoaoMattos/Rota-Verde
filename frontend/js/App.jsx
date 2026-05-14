@@ -31,7 +31,7 @@ const App = () => {
         setNotifications([]);
         setAppView('landing');
         if (showNotification) {
-            alert('Sessão expirada. Por favor, faça login novamente.');
+            window.showToast && window.showToast({ type: 'warning', title: 'Sessão expirada', message: 'Por favor, faça login novamente.' });
         }
     };
 
@@ -202,12 +202,12 @@ const App = () => {
         if (action === 'aceitar') {
             try {
                 await fakeApi.aceitarPrecoFixo(collectionId);
-                alert('Compra aceita! Agora escolha a data de agendamento.');
+                window.showToast && window.showToast({ type: 'success', title: 'Compra aceita!', message: 'Agora escolha a data de agendamento.' });
                 // Recarregar coletas
                 const updatedColetas = await fakeApi.getColetas();
                 setColetas(updatedColetas);
             } catch (err) {
-                alert('Erro: ' + err.message);
+                window.showToast && window.showToast({ type: 'error', title: 'Erro', message: err.message });
             }
         } else if (action === 'proposta') {
             const valor = prompt('Qual valor você propõe? (R$)');
@@ -215,11 +215,11 @@ const App = () => {
             const justificativa = prompt('Justificativa (opcional):') || '';
             try {
                 await fakeApi.enviarProposta(collectionId, parseFloat(valor), justificativa);
-                alert('Proposta enviada! Aguarde a resposta do vendedor.');
+                window.showToast && window.showToast({ type: 'success', title: 'Proposta enviada!', message: 'Aguarde a resposta do vendedor.' });
                 const updatedColetas = await fakeApi.getColetas();
                 setColetas(updatedColetas);
             } catch (err) {
-                alert('Erro: ' + err.message);
+                window.showToast && window.showToast({ type: 'error', title: 'Erro', message: err.message });
             }
         }
     };
@@ -229,11 +229,11 @@ const App = () => {
         if (!confirm('Confirma que o material foi recebido?')) return;
         try {
             await fakeApi.finalizarEntrega(collectionId);
-            alert('Entrega finalizada com sucesso!');
+            window.showToast && window.showToast({ type: 'success', title: 'Entrega finalizada!', message: 'Compra concluída com sucesso.' });
             const updatedColetas = await fakeApi.getColetas();
             setColetas(updatedColetas);
         } catch (err) {
-            alert('Erro: ' + err.message);
+            window.showToast && window.showToast({ type: 'error', title: 'Erro', message: err.message });
         }
     };
 

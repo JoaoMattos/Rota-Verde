@@ -158,7 +158,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                     latitude, longitude
                 };
                 const data = await fakeApi.register(userData);
-                alert('Cadastro realizado com sucesso! Faça o login para continuar.');
+                window.showToast && window.showToast({ type: 'success', title: 'Cadastro realizado!', message: 'Faça o login para continuar.' });
                 resetFormState();
                 setViewMode('login');
 
@@ -190,7 +190,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                 // *** RESETA COM EMAIL ***
                 await fakeApi.resetPassword(email, code, newPassword);
 
-                alert('Senha redefinida com sucesso! Pode fazer o login.');
+                window.showToast && window.showToast({ type: 'success', title: 'Senha redefinida!', message: 'Pode fazer o login.' });
                 resetFormState();
                 setViewMode('login');
             }
