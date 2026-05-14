@@ -31,6 +31,7 @@
         'js/components/AgendamentoModal.jsx',
         'js/components/EscolhaEntregaModal.jsx',
         'js/components/CompraConcluidaModal.jsx',
+        'js/components/PainelCompra.jsx',
         'js/components/Toast.jsx',
         'js/App.jsx',
         'js/main.jsx'
