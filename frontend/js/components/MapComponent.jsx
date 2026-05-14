@@ -2,7 +2,7 @@
 // COMPONENTE DO MAPA (Leaflet)
 // ===================================================================
 
-const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta }) => {
+const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta, onCardClick }) => {
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);
 
@@ -118,6 +118,11 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarCo
                 const marker = L.marker([coleta.latitude, coleta.longitude]).addTo(mapRef.current);
                 marker.bindPopup(popupContent);
 
+                // Clique no marcador abre o painel lateral
+                marker.on('click', () => {
+                    if (onCardClick) onCardClick(coleta.collection_id);
+                });
+
                 marker.on('popupopen', (e) => {
                     const popupElement = e.popup.getElement();
                     if (!popupElement) return;
@@ -170,7 +175,7 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarCo
             }
         });
         setTimeout(() => mapRef.current?.invalidateSize(), 0);
-    }, [coletas, onApproveCollection, onViewProfile, onComprarColeta]);
+    }, [coletas, onApproveCollection, onViewProfile, onComprarColeta, onCardClick]);
 
     return <div ref={mapContainerRef} style={{ height: '100%', width: '100%', borderRadius: '0.75rem' }} />;
 };

@@ -1,5 +1,7 @@
 // GESTÃO DE ROTAS (Mapa)
 const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta, filters }) => {
+    const [painelColeta, setPainelColeta] = useState(null);
+
     const parseKg = (str) => {
         if (!str || typeof str !== 'string') return 0;
         const m = str.match(/(\d+(\.\d+)?)/);
@@ -25,9 +27,29 @@ const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, onComprarC
         return visible;
     });
 
+    const handleCardClick = (collectionId) => {
+        const coleta = coletas.find(c => c.collection_id === collectionId);
+        if (coleta) setPainelColeta(coleta);
+    };
+
+    const user = JSON.parse(localStorage.getItem('authUser') || '{}');
+
     return (
-        <div className="h-full -m-4 md:-m-8">
-            <MapComponent coletas={coletasParaMapa} onApproveCollection={onApproveCollection} onViewProfile={onViewProfile} onComprarColeta={onComprarColeta} />
+        <div className="h-full -m-4 md:-m-8 relative">
+            <MapComponent coletas={coletasParaMapa} onApproveCollection={onApproveCollection} onViewProfile={onViewProfile} onComprarColeta={onComprarColeta} onCardClick={handleCardClick} />
+            <PainelCompra
+                isOpen={!!painelColeta}
+                coleta={painelColeta}
+                user={user}
+                onClose={() => setPainelColeta(null)}
+                onUpdate={() => {
+                    // Recarregar coletas
+                    fakeApi.getColetas().then(data => {
+                        const updated = coletas.find(c => c.collection_id === painelColeta?.collection_id);
+                        if (updated) setPainelColeta(updated);
+                    });
+                }}
+            />
         </div>
     );
 };
