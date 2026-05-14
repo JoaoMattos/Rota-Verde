@@ -16,9 +16,25 @@ const ChatView = ({ coletas, currentUser, onNavigate, initialCollectionId }) => 
         }
     }, [initialCollectionId]);
 
-    const validColetas = currentUser.role === 'Pessoa Fisica'
-        ? coletas.filter(c => c.user_id === currentUser.id && (c.status === 'Agendada' || c.status === 'Recolhida'))
-        : coletas.filter(c => (c.status === 'Agendada' || c.status === 'Recolhida') && (c.company_id === currentUser.company_id || c.company_id === null));
+    const validColetas = (() => {
+        // Coletas onde o usuário participa (como gerador, comprador, ou cooperativa)
+        let result = [];
+
+        if (currentUser.role === 'Pessoa Fisica') {
+            // Coletas do próprio usuário (como gerador) que estão em andamento
+            result = coletas.filter(c =>
+                (c.user_id === currentUser.id || c.comprador_id === currentUser.id) &&
+                (c.status === 'Agendada' || c.status === 'Recolhida' || c.status === 'Em Trânsito')
+            );
+        } else {
+            result = coletas.filter(c =>
+                (c.status === 'Agendada' || c.status === 'Recolhida' || c.status === 'Em Trânsito') &&
+                (c.company_id === currentUser.company_id || c.company_id === null || c.comprador_id === currentUser.id)
+            );
+        }
+
+        return result;
+    })();
 
     useEffect(() => {
         if (selectedCollectionId) {
@@ -73,8 +89,14 @@ const ChatView = ({ coletas, currentUser, onNavigate, initialCollectionId }) => 
                                 onClick={() => setSelectedCollectionId(c.collection_id)}
                                 className={`p-4 border-b cursor-pointer hover:bg-gray-100 ${selectedCollectionId === c.collection_id ? 'bg-green-50 border-l-4 border-l-green-500' : ''}`}
                             >
-                                <div className="font-semibold text-gray-800">
+                                <div className="font-semibold text-gray-800 flex items-center gap-2">
                                     {currentUser.role === 'Pessoa Fisica' ? c.empresa || c.company_name : c.cliente}
+                                    {c.comprador_id === currentUser.id && (
+                                        <span className="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded text-[10px] font-bold">COMPRADOR</span>
+                                    )}
+                                    {c.comprador_id && c.comprador_id !== currentUser.id && c.user_id === currentUser.id && (
+                                        <span className="bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded text-[10px] font-bold">VENDA</span>
+                                    )}
                                 </div>
                                 <div className="text-xs text-gray-500 flex justify-between mt-1">
                                     <span>Coleta #{c.collection_id}</span>

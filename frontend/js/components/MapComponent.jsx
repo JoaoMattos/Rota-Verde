@@ -2,7 +2,7 @@
 // COMPONENTE DO MAPA (Leaflet)
 // ===================================================================
 
-const MapComponent = ({ coletas, onApproveCollection, onViewProfile }) => {
+const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta }) => {
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);
 
@@ -14,8 +14,73 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile }) => {
         }
         mapRef.current.eachLayer(layer => { if (layer instanceof L.Marker) mapRef.current.removeLayer(layer); });
 
+        const currentUser = JSON.parse(localStorage.getItem('authUser') || '{}');
+
         coletas.filter(c => c.status.toLowerCase() === 'pendente').forEach(coleta => {
             if (coleta.latitude && coleta.longitude) {
+
+                const isOwnColeta = coleta.user_id === currentUser.id;
+                const hasMyProposal = coleta.comprador_id === currentUser.id;
+
+                // Determinar cor do marcador baseado no estado
+                let markerColor = '';
+                if (hasMyProposal) {
+                    markerColor = 'border: 3px solid #f59e0b;'; // amarelo - proposta pendente
+                }
+
+                // Botões de ação baseados no contexto
+                let actionButtons = '';
+
+                if (isOwnColeta) {
+                    // É minha coleta - mostrar botão de aprovar (fluxo antigo)
+                    actionButtons = `
+                        <button 
+                            class="approve-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" 
+                            data-collection-id="${coleta.collection_id}"
+                        >
+                            <i class="fas fa-check-circle mr-2"></i> Aprovar Coleta
+                        </button>
+                    `;
+                } else if (hasMyProposal) {
+                    // Já tenho proposta nessa coleta
+                    actionButtons = `
+                        <div class="text-center py-2 px-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                            <p class="text-sm text-yellow-700 font-medium"><i class="fas fa-clock mr-1"></i> Proposta enviada</p>
+                            <p class="text-xs text-yellow-600 mt-1">Aguardando resposta do vendedor</p>
+                        </div>
+                    `;
+                } else {
+                    // Posso comprar
+                    const precoInfo = coleta.modelo_preco === 'fixo'
+                        ? `<p class="text-lg font-bold text-green-700 mb-2">R$ ${Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</p>`
+                        : coleta.modelo_preco === 'fixo_negociavel'
+                            ? `<p class="text-lg font-bold text-green-700 mb-1">R$ ${Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</p><p class="text-xs text-gray-500 mb-2">Aceita outras propostas</p>`
+                            : `<p class="text-sm text-blue-600 font-medium mb-2"><i class="fas fa-gavel mr-1"></i> Preço negociável</p>`;
+
+                    const comprarBtn = coleta.modelo_preco === 'fixo'
+                        ? `<button class="buy-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700 mb-2" data-collection-id="${coleta.collection_id}" data-action="aceitar"><i class="fas fa-shopping-cart mr-2"></i> Comprar</button>`
+                        : coleta.modelo_preco === 'fixo_negociavel'
+                            ? `<button class="buy-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700 mb-2" data-collection-id="${coleta.collection_id}" data-action="aceitar"><i class="fas fa-shopping-cart mr-2"></i> Comprar por R$ ${Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</button>
+                               <button class="buy-button w-full px-4 py-2 border border-blue-500 text-blue-600 font-semibold rounded-lg text-sm hover:bg-blue-50" data-collection-id="${coleta.collection_id}" data-action="proposta"><i class="fas fa-hand-holding-usd mr-2"></i> Fazer outra proposta</button>`
+                            : `<button class="buy-button w-full px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg text-sm hover:bg-blue-700" data-collection-id="${coleta.collection_id}" data-action="proposta"><i class="fas fa-hand-holding-usd mr-2"></i> Enviar Proposta</button>`;
+
+                    actionButtons = precoInfo + comprarBtn;
+                }
+
+                // Formas de pagamento
+                let formasPagamentoHtml = '';
+                if (coleta.formas_pagamento && !isOwnColeta) {
+                    const formas = Array.isArray(coleta.formas_pagamento) ? coleta.formas_pagamento : JSON.parse(coleta.formas_pagamento || '[]');
+                    if (formas.length > 0) {
+                        const labels = { pix: 'PIX', transferencia: 'Transferência', boleto: 'Boleto', dinheiro: 'Dinheiro', cartao: 'Cartão' };
+                        formasPagamentoHtml = `
+                            <div class="popup-section">
+                                <p class="popup-label">Pagamento aceito</p>
+                                <p class="popup-value">${formas.map(f => labels[f] || f).join(', ')}</p>
+                            </div>
+                        `;
+                    }
+                }
 
                 const popupContent = `
                     <div class="w-64 font-sans">
@@ -41,14 +106,10 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile }) => {
                                 <p class="popup-label">Observações</p>
                                 <p class="popup-value">${coleta.observacoes}</p>
                             </div>` : ''}
+                            ${formasPagamentoHtml}
                             
                             <div class="border-t border-gray-200 mt-3 pt-3">
-                                <button 
-                                    class="approve-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" 
-                                    data-collection-id="${coleta.collection_id}"
-                                >
-                                    <i class="fas fa-check-circle mr-2"></i> Aprovar Coleta
-                                </button>
+                                ${actionButtons}
                             </div>
                         </div>
                     </div>
@@ -74,11 +135,11 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile }) => {
                         });
                     }
 
+                    // Approve button (fluxo antigo)
                     const approveButton = popupElement.querySelector('.approve-button');
                     if (approveButton) {
                         const newButton = approveButton.cloneNode(true);
                         approveButton.parentNode.replaceChild(newButton, approveButton);
-
                         newButton.addEventListener('click', () => {
                             const collectionId = newButton.dataset.collectionId;
                             if (collectionId && onApproveCollection) {
@@ -87,6 +148,21 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile }) => {
                             }
                         });
                     }
+
+                    // Buy buttons (novo fluxo de compra)
+                    const buyButtons = popupElement.querySelectorAll('.buy-button');
+                    buyButtons.forEach(btn => {
+                        const newBtn = btn.cloneNode(true);
+                        btn.parentNode.replaceChild(newBtn, btn);
+                        newBtn.addEventListener('click', () => {
+                            const collectionId = parseInt(newBtn.dataset.collectionId, 10);
+                            const action = newBtn.dataset.action;
+                            if (collectionId && onComprarColeta) {
+                                onComprarColeta(collectionId, action);
+                                mapRef.current.closePopup();
+                            }
+                        });
+                    });
                 });
 
             } else {
@@ -94,7 +170,7 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile }) => {
             }
         });
         setTimeout(() => mapRef.current?.invalidateSize(), 0);
-    }, [coletas, onApproveCollection, onViewProfile]);
+    }, [coletas, onApproveCollection, onViewProfile, onComprarColeta]);
 
     return <div ref={mapContainerRef} style={{ height: '100%', width: '100%', borderRadius: '0.75rem' }} />;
 };

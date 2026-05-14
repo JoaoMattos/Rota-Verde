@@ -110,6 +110,39 @@ export class ColetasService {
       throw new NotFoundException('Coleta não encontrada');
     }
 
+    // Verificar expiração em tempo de request (proteção contra cron inativo)
+    if (coleta.expiraEm && new Date() > coleta.expiraEm) {
+      // Só expira se não for terceirizada (ou se tiver limite definido)
+      const temLimiteTransporte = coleta.tipoLogistica !== 'terceirizada';
+      if (temLimiteTransporte && ['negociando', 'agendada'].includes(coleta.status)) {
+        await this.prisma.coleta.update({
+          where: { id },
+          data: {
+            status: 'disponivel',
+            compradorId: null,
+            precoFinal: null,
+            expiraEm: null,
+            tipoLogistica: null,
+          },
+        });
+
+        if (coleta.compradorId) {
+          await this.prisma.notificacao.create({
+            data: {
+              usuarioId: coleta.compradorId,
+              tipo: 'coleta_expirada',
+              titulo: 'Compra expirada',
+              mensagem: 'Sua compra expirou por tempo limite. A coleta voltou a ficar disponível.',
+              dados: { coletaId: id },
+            },
+          });
+        }
+
+        // Retornar coleta atualizada
+        return this.findById(id);
+      }
+    }
+
     return coleta;
   }
 
@@ -120,6 +153,7 @@ export class ColetasService {
       data: {
         ...coletaData,
         geradorId: userId,
+        formasPagamento: coletaData.formasPagamento || '["pix"]',
         materiais: materiais?.length
           ? {
               create: materiais.map((m: any) => ({
@@ -137,6 +171,7 @@ export class ColetasService {
                 dia: new Date(d.dia),
                 horaInicio: new Date(`1970-01-01T${d.horaInicio}`),
                 horaFim: new Date(`1970-01-01T${d.horaFim}`),
+                tiposLogistica: d.tiposLogistica || '["retirada"]',
               })),
             }
           : undefined,
@@ -236,5 +271,81 @@ export class ColetasService {
     });
 
     return updated;
+  }
+
+  // ============================================================
+  // DISPONIBILIDADES (Sprint 2)
+  // ============================================================
+
+  async listarDisponibilidades(coletaId: number) {
+    const coleta = await this.prisma.coleta.findUnique({
+      where: { id: coletaId },
+    });
+
+    if (!coleta || !coleta.ativo) {
+      throw new NotFoundException('Coleta não encontrada');
+    }
+
+    const disponibilidades = await this.prisma.disponibilidade.findMany({
+      where: {
+        coletaId,
+        reservado: false,
+      },
+      orderBy: [{ dia: 'asc' }, { horaInicio: 'asc' }],
+    });
+
+    return { data: disponibilidades };
+  }
+
+  async cadastrarDisponibilidades(
+    coletaId: number,
+    userId: number,
+    disponibilidades: Array<{
+      dia: string;
+      horaInicio: string;
+      horaFim: string;
+      tiposLogistica?: string[];
+    }>,
+  ) {
+    const coleta = await this.prisma.coleta.findUnique({
+      where: { id: coletaId },
+    });
+
+    if (!coleta || !coleta.ativo) {
+      throw new NotFoundException('Coleta não encontrada');
+    }
+
+    // Só o gerador (dono da coleta) pode cadastrar disponibilidades
+    if (coleta.geradorId !== userId) {
+      throw new ForbiddenException('Apenas o dono da coleta pode cadastrar disponibilidades');
+    }
+
+    if (!disponibilidades || disponibilidades.length === 0) {
+      throw new BadRequestException('Informe pelo menos uma disponibilidade');
+    }
+
+    // Validar e criar disponibilidades
+    const criadas = await Promise.all(
+      disponibilidades.map(async (d) => {
+        if (!d.dia || !d.horaInicio || !d.horaFim) {
+          throw new BadRequestException('Cada disponibilidade precisa de dia, horaInicio e horaFim');
+        }
+
+        return this.prisma.disponibilidade.create({
+          data: {
+            coletaId,
+            dia: new Date(d.dia),
+            horaInicio: new Date(`1970-01-01T${d.horaInicio}`),
+            horaFim: new Date(`1970-01-01T${d.horaFim}`),
+            tiposLogistica: d.tiposLogistica || ['retirada'],
+          },
+        });
+      }),
+    );
+
+    return {
+      message: `${criadas.length} disponibilidade(s) cadastrada(s)`,
+      data: criadas,
+    };
   }
 }
