@@ -153,7 +153,7 @@ export class ColetasService {
       data: {
         ...coletaData,
         geradorId: userId,
-        formasPagamento: coletaData.formasPagamento || '["pix"]',
+        formasPagamento: coletaData.formasPagamento || undefined,
         materiais: materiais?.length
           ? {
               create: materiais.map((m: any) => ({
@@ -171,7 +171,7 @@ export class ColetasService {
                 dia: new Date(d.dia),
                 horaInicio: new Date(`1970-01-01T${d.horaInicio}`),
                 horaFim: new Date(`1970-01-01T${d.horaFim}`),
-                tiposLogistica: d.tiposLogistica || '["retirada"]',
+                tiposLogistica: d.tiposLogistica || ['retirada'],
               })),
             }
           : undefined,
