@@ -225,7 +225,8 @@ const fakeApi = {
                 headers: getAuthHeaders()
             });
             const data = await handleResponse(response);
-            return (data || []).map(n => ({
+            const items = data.data || data || [];
+            return (Array.isArray(items) ? items : []).map(n => ({
                 id: n.id,
                 type: n.tipo,
                 message: n.mensagem || n.titulo,
@@ -245,7 +246,8 @@ const fakeApi = {
                 headers: getAuthHeaders()
             });
             const data = await handleResponse(response);
-            return (data || []).map(n => ({
+            const items = data.data || data || [];
+            return (Array.isArray(items) ? items : []).map(n => ({
                 id: n.id,
                 type: n.tipo,
                 message: n.mensagem || n.titulo,
@@ -445,7 +447,8 @@ const fakeApi = {
                 headers: getAuthHeaders()
             });
             const data = await handleResponse(response);
-            return (data || []).map(m => ({
+            const items = data.data || data || [];
+            return (Array.isArray(items) ? items : []).map(m => ({
                 id: m.id,
                 collection_id: m.coletaId,
                 sender_role: m.remetente?.nomeCompleto || 'Sistema',

@@ -84,7 +84,7 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarCo
 
                 const popupContent = `
                     <div class="w-64 font-sans">
-                        <img src="./img/aço_img.png" alt="Foto do local de coleta" class="w-full h-24 object-cover rounded-t-lg" />
+                        <div class="w-full h-24 bg-gradient-to-r from-green-100 to-green-200 rounded-t-lg flex items-center justify-center"><i class="fas fa-recycle text-green-500 text-3xl"></i></div>
                         <div class="p-3">
                             <h3 class="profile-link inline-flex items-center gap-1.5 text-base font-bold text-green-700 mb-2 cursor-pointer rounded-md px-1.5 py-0.5 -ml-1.5 transition-all duration-200 hover:bg-green-50 hover:text-green-800" style="text-decoration:none;" data-user-id="${coleta.user_id}"><span>${coleta.empresa || coleta.company_name}</span><i class="fas fa-arrow-up-right-from-square text-xs opacity-60"></i></h3>
                             <p class="text-sm text-gray-600 mb-3">Contato: ${coleta.cliente}</p>
