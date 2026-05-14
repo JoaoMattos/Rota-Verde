@@ -113,7 +113,14 @@ const fakeApi = {
             collection_id: c.id,
             company_id: c.gerador?.empresaId || null,
             user_id: c.geradorId,
+            comprador_id: c.compradorId || null,
+            transportadora_id: c.transportadoraId || null,
             status: mapStatus(c.status),
+            modelo_preco: c.modeloPreco || 'fixo',
+            preco_sugerido: c.precoSugerido || null,
+            preco_final: c.precoFinal || null,
+            tipo_logistica: c.tipoLogistica || null,
+            formas_pagamento: c.formasPagamento || null,
             address: c.enderecoOrigem,
             latitude: c.latOrigem,
             longitude: c.lngOrigem,
@@ -124,7 +131,8 @@ const fakeApi = {
             materiais: (c.materiais || []).map(m => m.descricao),
             quantidade: c.quantidadeEstimada || '',
             observacoes: c.observacoes,
-            scheduled_date: c.agendadaPara ? c.agendadaPara.split('T')[0] : null
+            scheduled_date: c.agendadaPara ? c.agendadaPara.split('T')[0] : null,
+            expira_em: c.expiraEm || null
         }));
     },
 
@@ -268,6 +276,166 @@ const fakeApi = {
                 "Eletrônicos (Pequeno porte)"
             ];
         }
+    },
+
+    // ==================== COMPRAS ====================
+    aceitarPrecoFixo: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/aceitar`, {
+            method: 'POST',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    enviarProposta: async (coletaId, valorProposto, justificativa, negociacaoPaiId) => {
+        const body = { valorProposto, justificativa };
+        if (negociacaoPaiId) body.negociacaoPaiId = negociacaoPaiId;
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/proposta`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    aceitarNegociacao: async (negociacaoId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/negociacao/${negociacaoId}/aceitar`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    recusarNegociacao: async (negociacaoId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/negociacao/${negociacaoId}/recusar`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getMinhasPropostas: async () => {
+        const response = await fetch(`${API_BASE_URL}/compras/minhas-propostas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getPropostasRecebidas: async () => {
+        const response = await fetch(`${API_BASE_URL}/compras/propostas-recebidas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== AGENDAMENTO ====================
+    getDisponibilidades: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/coletas/${coletaId}/disponibilidades`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    cadastrarDisponibilidades: async (coletaId, disponibilidades) => {
+        const response = await fetch(`${API_BASE_URL}/coletas/${coletaId}/disponibilidades`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ disponibilidades })
+        });
+        return await handleResponse(response);
+    },
+
+    agendarColeta: async (coletaId, disponibilidadeId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/agendar`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ disponibilidadeId })
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== LOGÍSTICA / TRANSPORTE ====================
+    definirLogistica: async (coletaId, tipoLogistica, modeloPrecoTransporte, valorFreteFixo) => {
+        const body = { tipoLogistica };
+        if (modeloPrecoTransporte) body.modeloPrecoTransporte = modeloPrecoTransporte;
+        if (valorFreteFixo) body.valorFreteFixo = valorFreteFixo;
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/logistica`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    getTransportesDisponiveis: async () => {
+        const response = await fetch(`${API_BASE_URL}/transporte/disponiveis`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    aceitarTransporteFixo: async (propostaId) => {
+        const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/aceitar-fixo`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    enviarPropostaFrete: async (propostaId, valorFrete, prazoEstimado, observacoes) => {
+        const body = { valorFrete };
+        if (prazoEstimado) body.prazoEstimado = prazoEstimado;
+        if (observacoes) body.observacoes = observacoes;
+        const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/proposta-preco`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    aceitarPropostaFrete: async (propostaId) => {
+        const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/aceitar-proposta`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    recusarPropostaFrete: async (propostaId) => {
+        const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/recusar-proposta`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getMinhasPropostasTransporte: async () => {
+        const response = await fetch(`${API_BASE_URL}/transporte/minhas-propostas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== FINALIZAÇÃO E PAGAMENTO ====================
+    finalizarEntrega: async (coletaId, quantidadeRealKg, observacoes, fotos) => {
+        const body = {};
+        if (quantidadeRealKg) body.quantidadeRealKg = quantidadeRealKg;
+        if (observacoes) body.observacoes = observacoes;
+        if (fotos) body.fotos = fotos;
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/finalizar-entrega`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    getTransacao: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/transacao`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
     },
 
     // ==================== MENSAGENS ====================

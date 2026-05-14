@@ -38,6 +38,7 @@ enum ColetaStatus {
 
 enum ModeloPreco {
   fixo
+  fixo_negociavel
   negociavel
 }
 
@@ -87,10 +88,15 @@ enum NotificacaoTipo {
   coleta_em_transito
   coleta_finalizada
   coleta_cancelada
+  coleta_expirada
   nova_negociacao
   negociacao_aceita
   negociacao_recusada
   proposta_transporte
+  transporte_aceito
+  transporte_recusado
+  compra_aceita
+  compra_finalizada
   rota_atribuida
   rota_concluida
   mensagem_chat
@@ -241,6 +247,8 @@ model Coleta {
   observacoes         String?       @db.Text
   fotos               Json?         @default("[]")
   quantidadeEstimada  String?       @map("quantidade_estimada") @db.VarChar(100)
+  formasPagamento     Json?         @default("[\"pix\"]") @map("formas_pagamento")
+  expiraEm            DateTime?     @map("expira_em") @db.DateTime(0)
   agendadaPara        DateTime?     @map("agendada_para") @db.DateTime(0)
   finalizadaEm        DateTime?     @map("finalizada_em") @db.DateTime(0)
   canceladaEm         DateTime?     @map("cancelada_em") @db.DateTime(0)
@@ -301,17 +309,18 @@ model Material {
 // =============================================================
 
 model Disponibilidade {
-  id            Int       @id @default(autoincrement())
-  coletaId      Int       @map("coleta_id")
-  dia           DateTime  @db.Date
-  horaInicio    DateTime  @map("hora_inicio") @db.Time(0)
-  horaFim       DateTime  @map("hora_fim") @db.Time(0)
-  reservado     Boolean   @default(false)
-  reservadoPor  Int?      @map("reservado_por")
-  reservadoEm   DateTime? @map("reservado_em") @db.DateTime(0)
-  confirmado    Boolean   @default(false)
-  criadoEm      DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm  DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id              Int       @id @default(autoincrement())
+  coletaId        Int       @map("coleta_id")
+  dia             DateTime  @db.Date
+  horaInicio      DateTime  @map("hora_inicio") @db.Time(0)
+  horaFim         DateTime  @map("hora_fim") @db.Time(0)
+  tiposLogistica  Json      @default("[\"retirada\"]") @map("tipos_logistica")
+  reservado       Boolean   @default(false)
+  reservadoPor    Int?      @map("reservado_por")
+  reservadoEm     DateTime? @map("reservado_em") @db.DateTime(0)
+  confirmado      Boolean   @default(false)
+  criadoEm        DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
   coleta        Coleta    @relation(fields: [coletaId], references: [id], onDelete: Cascade)
@@ -357,20 +366,23 @@ model Negociacao {
 // =============================================================
 
 model PropostaTransporte {
-  id                Int                      @id @default(autoincrement())
-  coletaId          Int                      @map("coleta_id")
-  transportadoraId  Int                      @map("transportadora_id")
-  valorFrete        Decimal                  @map("valor_frete") @db.Decimal(12, 2)
-  prazoEstimado     String?                  @map("prazo_estimado") @db.VarChar(100)
-  observacoes       String?                  @db.Text
-  status            PropostaTransporteStatus @default(pendente)
-  respondidaEm      DateTime?                @map("respondida_em") @db.DateTime(0)
-  criadoEm          DateTime                 @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm      DateTime                 @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id                    Int                      @id @default(autoincrement())
+  coletaId              Int                      @map("coleta_id")
+  transportadoraId      Int?                     @map("transportadora_id")
+  solicitanteId         Int                      @map("solicitante_id")
+  modeloPrecoTransporte String                   @default("fixo") @map("modelo_preco_transporte") @db.VarChar(20)
+  valorFrete            Decimal?                 @map("valor_frete") @db.Decimal(12, 2)
+  valorFretePropostos   Decimal?                 @map("valor_frete_proposto") @db.Decimal(12, 2)
+  prazoEstimado         String?                  @map("prazo_estimado") @db.VarChar(100)
+  observacoes           String?                  @db.Text
+  status                PropostaTransporteStatus @default(pendente)
+  respondidaEm          DateTime?                @map("respondida_em") @db.DateTime(0)
+  criadoEm              DateTime                 @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm          DateTime                 @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
   coleta            Coleta                   @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  transportadora    Usuario                  @relation(fields: [transportadoraId], references: [id], onDelete: Cascade)
+  transportadora    Usuario?                 @relation(fields: [transportadoraId], references: [id], onDelete: SetNull)
 
   @@index([coletaId], map: "idx_proposta_transporte_coleta")
   @@index([transportadoraId], map: "idx_proposta_transporte_transportadora")
@@ -610,4 +622,28 @@ model Sessao {
   @@index([expiraEm], map: "idx_sessao_expiracao")
   @@index([tokenHash], map: "idx_sessao_token")
   @@map("sessao")
+}
+
+// =============================================================
+// 2.17 TRANSACAO (Comissões da plataforma)
+// =============================================================
+
+model Transacao {
+  id                  Int       @id @default(autoincrement())
+  coletaId            Int       @unique @map("coleta_id")
+  compradorId         Int       @map("comprador_id")
+  vendedorId          Int       @map("vendedor_id")
+  transportadoraId    Int?      @map("transportadora_id")
+  valorCompra         Decimal   @map("valor_compra") @db.Decimal(12, 2)
+  comissaoComprador   Decimal   @map("comissao_comprador") @db.Decimal(12, 2)
+  comissaoVendedor    Decimal   @map("comissao_vendedor") @db.Decimal(12, 2)
+  valorFrete          Decimal?  @map("valor_frete") @db.Decimal(12, 2)
+  comissaoTransporte  Decimal?  @map("comissao_transporte") @db.Decimal(12, 2)
+  totalPlataforma     Decimal   @map("total_plataforma") @db.Decimal(12, 2)
+  criadoEm            DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+
+  @@index([compradorId], map: "idx_transacao_comprador")
+  @@index([vendedorId], map: "idx_transacao_vendedor")
+  @@index([criadoEm], map: "idx_transacao_criado_em")
+  @@map("transacao")
 }

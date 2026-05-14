@@ -17,6 +17,9 @@ const App = () => {
     const [profileUserId, setProfileUserId] = useState(null);
     const [mapFilters, setMapFilters] = useState(null);
 
+    // Estado para fluxo de compra
+    const [compraModal, setCompraModal] = useState({ open: false, coletaId: null, action: null });
+
     // ================== FUNÇÃO DE LOGOUT ==================
     const handleLogout = (showNotification = true) => {
         localStorage.removeItem('authToken');
@@ -194,14 +197,55 @@ const App = () => {
 
     const minhasColetas = coletas.filter(c => c.user_id === auth.user.id);
 
+    // ================== HANDLER DE COMPRA (do mapa) ==================
+    const handleComprarColeta = async (collectionId, action) => {
+        if (action === 'aceitar') {
+            try {
+                await fakeApi.aceitarPrecoFixo(collectionId);
+                alert('Compra aceita! Agora escolha a data de agendamento.');
+                // Recarregar coletas
+                const updatedColetas = await fakeApi.getColetas();
+                setColetas(updatedColetas);
+            } catch (err) {
+                alert('Erro: ' + err.message);
+            }
+        } else if (action === 'proposta') {
+            const valor = prompt('Qual valor você propõe? (R$)');
+            if (!valor || isNaN(parseFloat(valor))) return;
+            const justificativa = prompt('Justificativa (opcional):') || '';
+            try {
+                await fakeApi.enviarProposta(collectionId, parseFloat(valor), justificativa);
+                alert('Proposta enviada! Aguarde a resposta do vendedor.');
+                const updatedColetas = await fakeApi.getColetas();
+                setColetas(updatedColetas);
+            } catch (err) {
+                alert('Erro: ' + err.message);
+            }
+        }
+    };
+
+    // ================== HANDLER FINALIZAR ENTREGA ==================
+    const handleFinalizarEntrega = async (collectionId) => {
+        if (!confirm('Confirma que o material foi recebido?')) return;
+        try {
+            await fakeApi.finalizarEntrega(collectionId);
+            alert('Entrega finalizada com sucesso!');
+            const updatedColetas = await fakeApi.getColetas();
+            setColetas(updatedColetas);
+        } catch (err) {
+            alert('Erro: ' + err.message);
+        }
+    };
+
     const renderView = () => {
         if (isLoading) return <div className="flex items-center justify-center p-8">Carregando dados...</div>;
 
         switch (currentView) {
             case 'cadastrar': return <CadastrarResiduo user={auth.user} onColetaCriada={handleColetaCriada} />;
             case 'minhas-coletas': return <MinhasColetasUsuario coletas={minhasColetas} />;
-            case 'gestao': return <GestaoDeRotas coletas={coletas} onApproveCollection={handleApproveCollection} onViewProfile={setProfileUserId} filters={mapFilters} />;
+            case 'gestao': return <GestaoDeRotas coletas={coletas} onApproveCollection={handleApproveCollection} onViewProfile={setProfileUserId} onComprarColeta={handleComprarColeta} filters={mapFilters} />;
             case 'minha-rota': return <MinhaRota coletas={coletas} onCompleteCollection={handleCompleteCollection} />;
+            case 'minhas-compras': return <MinhasCompras coletas={coletas} user={auth.user} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} onFinalizarEntrega={handleFinalizarEntrega} />;
             case 'relatorios': return <Relatorios coletas={coletas} />;
             case 'chat': return (
                 <div className="h-full flex flex-col">

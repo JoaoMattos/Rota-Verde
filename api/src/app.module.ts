@@ -7,6 +7,8 @@ import { ColetasModule } from './coletas/coletas.module';
 import { NotificacoesModule } from './notificacoes/notificacoes.module';
 import { MensagensModule } from './mensagens/mensagens.module';
 import { MateriaisModule } from './materiais/materiais.module';
+import { ComprasModule } from './compras/compras.module';
+import { TransporteModule } from './transporte/transporte.module';
 
 @Module({
   imports: [
@@ -18,6 +20,8 @@ import { MateriaisModule } from './materiais/materiais.module';
     NotificacoesModule,
     MensagensModule,
     MateriaisModule,
+    ComprasModule,
+    TransporteModule,
   ],
 })
 export class AppModule {}

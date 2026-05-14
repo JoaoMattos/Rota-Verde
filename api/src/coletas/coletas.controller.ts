@@ -55,4 +55,29 @@ export class ColetasController {
     const user = req.user as any;
     return this.coletasService.updateStatus(id, user.id, body.action, body);
   }
+
+  // ============================================================
+  // DISPONIBILIDADES (Sprint 2)
+  // ============================================================
+
+  @Get(':id/disponibilidades')
+  async listarDisponibilidades(@Param('id', ParseIntPipe) id: number) {
+    return this.coletasService.listarDisponibilidades(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/disponibilidades')
+  async cadastrarDisponibilidades(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+    @Body() body: { disponibilidades: Array<{
+      dia: string;
+      horaInicio: string;
+      horaFim: string;
+      tiposLogistica?: string[];
+    }> },
+  ) {
+    const user = req.user as any;
+    return this.coletasService.cadastrarDisponibilidades(id, user.id, body.disponibilidades);
+  }
 }

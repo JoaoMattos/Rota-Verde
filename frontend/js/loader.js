@@ -27,6 +27,10 @@
         'js/components/Relatorios.jsx',
         'js/components/CadastrarResiduo.jsx',
         'js/components/MinhasColetasUsuario.jsx',
+        'js/components/MinhasCompras.jsx',
+        'js/components/AgendamentoModal.jsx',
+        'js/components/EscolhaEntregaModal.jsx',
+        'js/components/CompraConcluidaModal.jsx',
         'js/App.jsx',
         'js/main.jsx'
     ];

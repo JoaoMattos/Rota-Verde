@@ -5,6 +5,7 @@ const AppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEd
         { id: 'minha-rota', icon: 'fa-route', label: 'A Minha Rota' },
         { id: 'cadastrar', icon: 'fa-plus', label: 'Cadastrar Resíduo' },
         { id: 'minhas-coletas', icon: 'fa-list-check', label: 'Minhas Coletas' },
+        { id: 'minhas-compras', icon: 'fa-shopping-bag', label: 'Minhas Compras' },
         { id: 'relatorios', icon: 'fa-chart-pie', label: 'Relatórios' },
         { id: 'chat', icon: 'fa-comments', label: 'Chat' },
     ];

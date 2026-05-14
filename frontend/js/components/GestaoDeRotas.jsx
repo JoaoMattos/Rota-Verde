@@ -1,5 +1,5 @@
 // GESTÃO DE ROTAS (Mapa)
-const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, filters }) => {
+const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta, filters }) => {
     const parseKg = (str) => {
         if (!str || typeof str !== 'string') return 0;
         const m = str.match(/(\d+(\.\d+)?)/);
@@ -27,7 +27,7 @@ const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, filters })
 
     return (
         <div className="h-full -m-4 md:-m-8">
-            <MapComponent coletas={coletasParaMapa} onApproveCollection={onApproveCollection} onViewProfile={onViewProfile} />
+            <MapComponent coletas={coletasParaMapa} onApproveCollection={onApproveCollection} onViewProfile={onViewProfile} onComprarColeta={onComprarColeta} />
         </div>
     );
 };
