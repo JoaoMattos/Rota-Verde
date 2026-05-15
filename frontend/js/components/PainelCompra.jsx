@@ -127,7 +127,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     const formatTime = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
     return (
-        <div className={`absolute top-4 left-4 z-[800] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden transition-all duration-300 ${isExpanded ? 'w-[680px] max-w-[90vw]' : 'w-[320px]'}`} style={{maxHeight: 'calc(100% - 32px)'}}>
+        <div className={`absolute z-[800] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden transition-all duration-300 ${isExpanded ? 'w-[680px] max-w-[90vw]' : 'w-[320px]'}`} style={{top: '50%', left: '16px', transform: 'translateY(-50%)', maxHeight: 'calc(100% - 32px)'}}>
             {/* Notificações no topo */}
             {notificacoes.length > 0 && (
                 <div className="bg-gray-50 px-3 py-1.5 border-b">
