@@ -1,6 +1,8 @@
+// ===================================================================
 // GESTÃO DE ROTAS (Mapa)
-// Popup do mapa mostra info da coleta (estilo QAS)
-// Ao clicar "Comprar Coleta" no popup, abre o CardFlutuanteCompra que expande para o lado
+// Clique no marcador → abre CardFlutuanteCompra centralizado
+// Dentro do card: botões de ação → expande para o lado com animação
+// ===================================================================
 const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
     const [selectedColeta, setSelectedColeta] = useState(null);
     const [fluxoEtapa, setFluxoEtapa] = useState(null);
@@ -32,7 +34,7 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
         return visible;
     });
 
-    // Chamado quando o usuário clica "Comprar Coleta" no popup do mapa
+    // Clique no marcador abre o card
     const handleCardClick = (collectionId) => {
         const coleta = coletas.find(c => c.collection_id === collectionId);
         if (coleta) {
@@ -53,13 +55,24 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
         setIsExpanded(false);
     };
 
+    // Após ação de compra, atualizar coletas
+    const handleUpdate = async () => {
+        try {
+            const updatedColetas = await fakeApi.getColetas();
+            // Não temos acesso ao setColetas do App, mas podemos fechar o card
+            handleFechar();
+            // Forçar re-render recarregando a página de forma leve
+            window.location.hash = '#';
+        } catch (e) {}
+    };
+
     const user = JSON.parse(localStorage.getItem('authUser') || '{}');
 
     return (
         <div className="h-full -m-4 md:-m-8 relative">
             <MapComponent coletas={coletasParaMapa} onViewProfile={onViewProfile} onCardClick={handleCardClick} />
 
-            {/* Card flutuante que aparece ao clicar "Comprar" e expande para o lado */}
+            {/* Card flutuante — aparece centralizado, expande para o lado */}
             {selectedColeta && (
                 <CardFlutuanteCompra
                     coleta={selectedColeta}
@@ -68,7 +81,7 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
                     isExpanded={isExpanded}
                     onExpandir={handleExpandir}
                     onFechar={handleFechar}
-                    onUpdate={() => fakeApi.getColetas()}
+                    onUpdate={handleUpdate}
                 />
             )}
         </div>
