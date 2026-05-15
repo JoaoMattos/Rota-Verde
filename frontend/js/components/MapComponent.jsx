@@ -1,5 +1,7 @@
 // ===================================================================
 // COMPONENTE DO MAPA (Leaflet)
+// Popup estilo QAS: card limpo com info + botão de ação
+// Ao clicar em "Comprar", abre o CardFlutuanteCompra expandindo para o lado
 // ===================================================================
 
 const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta, onCardClick }) => {
@@ -22,18 +24,11 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarCo
                 const isOwnColeta = coleta.user_id === currentUser.id;
                 const hasMyProposal = coleta.comprador_id === currentUser.id;
 
-                // Determinar cor do marcador baseado no estado
-                let markerColor = '';
-                if (hasMyProposal) {
-                    markerColor = 'border: 3px solid #f59e0b;'; // amarelo - proposta pendente
-                }
-
-                // Botões de ação baseados no contexto
-                let actionButtons = '';
+                // Botão de ação baseado no contexto
+                let actionButton = '';
 
                 if (isOwnColeta) {
-                    // É minha coleta - mostrar botão de aprovar (fluxo antigo)
-                    actionButtons = `
+                    actionButton = `
                         <button 
                             class="approve-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" 
                             data-collection-id="${coleta.collection_id}"
@@ -42,86 +37,69 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarCo
                         </button>
                     `;
                 } else if (hasMyProposal) {
-                    // Já tenho proposta nessa coleta
-                    actionButtons = `
+                    actionButton = `
                         <div class="text-center py-2 px-4 bg-yellow-50 border border-yellow-200 rounded-lg">
                             <p class="text-sm text-yellow-700 font-medium"><i class="fas fa-clock mr-1"></i> Proposta enviada</p>
                             <p class="text-xs text-yellow-600 mt-1">Aguardando resposta do vendedor</p>
                         </div>
                     `;
                 } else {
-                    // Posso comprar
-                    const precoInfo = coleta.modelo_preco === 'fixo'
-                        ? `<p class="text-lg font-bold text-green-700 mb-2">R$ ${Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</p>`
-                        : coleta.modelo_preco === 'fixo_negociavel'
-                            ? `<p class="text-lg font-bold text-green-700 mb-1">R$ ${Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</p><p class="text-xs text-gray-500 mb-2">Aceita outras propostas</p>`
-                            : `<p class="text-sm text-blue-600 font-medium mb-2"><i class="fas fa-gavel mr-1"></i> Preço negociável</p>`;
-
-                    const comprarBtn = coleta.modelo_preco === 'fixo'
-                        ? `<button class="buy-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700 mb-2" data-collection-id="${coleta.collection_id}" data-action="aceitar"><i class="fas fa-shopping-cart mr-2"></i> Comprar</button>`
-                        : coleta.modelo_preco === 'fixo_negociavel'
-                            ? `<button class="buy-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700 mb-2" data-collection-id="${coleta.collection_id}" data-action="aceitar"><i class="fas fa-shopping-cart mr-2"></i> Comprar por R$ ${Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</button>
-                               <button class="buy-button w-full px-4 py-2 border border-blue-500 text-blue-600 font-semibold rounded-lg text-sm hover:bg-blue-50" data-collection-id="${coleta.collection_id}" data-action="proposta"><i class="fas fa-hand-holding-usd mr-2"></i> Fazer outra proposta</button>`
-                            : `<button class="buy-button w-full px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg text-sm hover:bg-blue-700" data-collection-id="${coleta.collection_id}" data-action="proposta"><i class="fas fa-hand-holding-usd mr-2"></i> Enviar Proposta</button>`;
-
-                    actionButtons = precoInfo + comprarBtn;
-                }
-
-                // Formas de pagamento
-                let formasPagamentoHtml = '';
-                if (coleta.formas_pagamento && !isOwnColeta) {
-                    const formas = Array.isArray(coleta.formas_pagamento) ? coleta.formas_pagamento : JSON.parse(coleta.formas_pagamento || '[]');
-                    if (formas.length > 0) {
-                        const labels = { pix: 'PIX', transferencia: 'Transferência', boleto: 'Boleto', dinheiro: 'Dinheiro', cartao: 'Cartão' };
-                        formasPagamentoHtml = `
-                            <div class="popup-section">
-                                <p class="popup-label">Pagamento aceito</p>
-                                <p class="popup-value">${formas.map(f => labels[f] || f).join(', ')}</p>
-                            </div>
+                    // Botão único "Comprar" ou "Enviar Proposta" que abre o card expandível
+                    if (coleta.modelo_preco === 'fixo' || coleta.modelo_preco === 'fixo_negociavel') {
+                        actionButton = `
+                            <button class="open-compra-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" data-collection-id="${coleta.collection_id}">
+                                <i class="fas fa-shopping-cart mr-2"></i> Comprar Coleta
+                            </button>
+                        `;
+                    } else {
+                        actionButton = `
+                            <button class="open-compra-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" data-collection-id="${coleta.collection_id}">
+                                <i class="fas fa-shopping-cart mr-2"></i> Comprar Coleta
+                            </button>
                         `;
                     }
                 }
 
+                // Popup estilo QAS — limpo, com foto placeholder, info e botão
                 const popupContent = `
                     <div class="w-64 font-sans">
-                        <div class="w-full h-24 bg-gradient-to-r from-green-100 to-green-200 rounded-t-lg flex items-center justify-center"><i class="fas fa-recycle text-green-500 text-3xl"></i></div>
+                        <div class="w-full h-20 bg-gradient-to-r from-green-50 to-green-100 flex items-center justify-center">
+                            <i class="fas fa-recycle text-green-400 text-2xl"></i>
+                            <span class="ml-2 text-xs text-green-600">Foto do local da coleta</span>
+                        </div>
                         <div class="p-3">
-                            <h3 class="profile-link inline-flex items-center gap-1.5 text-base font-bold text-green-700 mb-2 cursor-pointer rounded-md px-1.5 py-0.5 -ml-1.5 transition-all duration-200 hover:bg-green-50 hover:text-green-800" style="text-decoration:none;" data-user-id="${coleta.user_id}"><span>${coleta.empresa || coleta.company_name}</span><i class="fas fa-arrow-up-right-from-square text-xs opacity-60"></i></h3>
+                            <h3 class="profile-link inline-flex items-center gap-1.5 text-base font-bold text-green-700 mb-1 cursor-pointer rounded-md px-1 py-0.5 -ml-1 transition-all duration-200 hover:bg-green-50 hover:text-green-800" style="text-decoration:none;" data-user-id="${coleta.user_id}">
+                                <span>${coleta.empresa || coleta.company_name}</span>
+                                <i class="fas fa-arrow-up-right-from-square text-xs opacity-60"></i>
+                            </h3>
                             <p class="text-sm text-gray-600 mb-3">Contato: ${coleta.cliente}</p>
-                            <div class="border-t border-gray-200 mb-3"></div>
                             <div class="popup-section">
-                                <p class="popup-label">Materiais</p>
+                                <p class="popup-label">MATERIAIS</p>
                                 <p class="popup-value">${coleta.materiais ? coleta.materiais.join(', ') : 'N/D'}</p>
                             </div>
                             <div class="popup-section">
-                                <p class="popup-label">Quantidade Aproximada</p>
+                                <p class="popup-label">QUANTIDADE APROXIMADA</p>
                                 <p class="popup-value">${coleta.quantidade || 'N/D'}</p>
                             </div>
                             <div class="popup-section">
-                                <p class="popup-label">Endereço</p>
+                                <p class="popup-label">ENDEREÇO</p>
                                 <p class="popup-value">${coleta.address || 'N/D'}</p>
                             </div>
                             ${coleta.observacoes ? `
                             <div class="popup-section">
-                                <p class="popup-label">Observações</p>
+                                <p class="popup-label">OBSERVAÇÕES</p>
                                 <p class="popup-value">${coleta.observacoes}</p>
                             </div>` : ''}
-                            ${formasPagamentoHtml}
                             
-                            <div class="border-t border-gray-200 mt-3 pt-3">
-                                ${actionButtons}
+                            <div class="mt-3 pt-3 border-t border-gray-200">
+                                ${actionButton}
                             </div>
                         </div>
                     </div>
                 `;
 
                 const marker = L.marker([coleta.latitude, coleta.longitude]).addTo(mapRef.current);
-                marker.bindPopup(popupContent);
-
-                // Clique no marcador abre o painel lateral
-                marker.on('click', () => {
-                    if (onCardClick) onCardClick(coleta.collection_id);
-                });
+                marker.bindPopup(popupContent, { maxWidth: 280 });
 
                 marker.on('popupopen', (e) => {
                     const popupElement = e.popup.getElement();
@@ -140,7 +118,7 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarCo
                         });
                     }
 
-                    // Approve button (fluxo antigo)
+                    // Approve button (fluxo do gerador)
                     const approveButton = popupElement.querySelector('.approve-button');
                     if (approveButton) {
                         const newButton = approveButton.cloneNode(true);
@@ -154,20 +132,19 @@ const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarCo
                         });
                     }
 
-                    // Buy buttons (novo fluxo de compra)
-                    const buyButtons = popupElement.querySelectorAll('.buy-button');
-                    buyButtons.forEach(btn => {
-                        const newBtn = btn.cloneNode(true);
-                        btn.parentNode.replaceChild(newBtn, btn);
+                    // Botão "Comprar Coleta" — abre o card flutuante expandível
+                    const openCompraBtn = popupElement.querySelector('.open-compra-button');
+                    if (openCompraBtn) {
+                        const newBtn = openCompraBtn.cloneNode(true);
+                        openCompraBtn.parentNode.replaceChild(newBtn, openCompraBtn);
                         newBtn.addEventListener('click', () => {
                             const collectionId = parseInt(newBtn.dataset.collectionId, 10);
-                            const action = newBtn.dataset.action;
-                            if (collectionId && onComprarColeta) {
-                                onComprarColeta(collectionId, action);
+                            if (collectionId && onCardClick) {
+                                onCardClick(collectionId);
                                 mapRef.current.closePopup();
                             }
                         });
-                    });
+                    }
                 });
 
             } else {

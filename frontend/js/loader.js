@@ -20,6 +20,7 @@
         'js/components/ChatView.jsx',
         'js/components/MapComponent.jsx',
         'js/components/MapFilterBar.jsx',
+        'js/components/PainelCompra.jsx',
         'js/components/GestaoDeRotas.jsx',
         'js/components/AppLayout.jsx',
         'js/components/UserAppLayout.jsx',
@@ -31,7 +32,6 @@
         'js/components/AgendamentoModal.jsx',
         'js/components/EscolhaEntregaModal.jsx',
         'js/components/CompraConcluidaModal.jsx',
-        'js/components/PainelCompra.jsx',
         'js/components/Toast.jsx',
         'js/App.jsx',
         'js/main.jsx'
