@@ -2,11 +2,9 @@
 // COMPONENTE DO MAPA (Leaflet)
 // Popup estilo QAS: card limpo com info + botão de ação
 // Ao clicar em "Comprar", abre o CardFlutuanteCompra expandindo para o lado
-// O dono do card NÃO vê botão de ação (apenas visualização/revisão)
-// Múltiplos compradores podem enviar propostas (não bloqueia)
 // ===================================================================
 
-const MapComponent = ({ coletas, onViewProfile, onCardClick }) => {
+const MapComponent = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta, onCardClick }) => {
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);
 
@@ -20,29 +18,46 @@ const MapComponent = ({ coletas, onViewProfile, onCardClick }) => {
 
         const currentUser = JSON.parse(localStorage.getItem('authUser') || '{}');
 
-        coletas.filter(c => c.status.toLowerCase() === 'pendente' || c.status.toLowerCase() === 'negociando').forEach(coleta => {
+        coletas.filter(c => c.status.toLowerCase() === 'pendente').forEach(coleta => {
             if (coleta.latitude && coleta.longitude) {
 
                 const isOwnColeta = coleta.user_id === currentUser.id;
+                const hasMyProposal = coleta.comprador_id === currentUser.id;
 
                 // Botão de ação baseado no contexto
                 let actionButton = '';
 
                 if (isOwnColeta) {
-                    // Dono do card: apenas visualização, sem ação
                     actionButton = `
-                        <div class="text-center py-2 px-4 bg-gray-50 border border-gray-200 rounded-lg">
-                            <p class="text-sm text-gray-600 font-medium"><i class="fas fa-eye mr-1"></i> Sua coleta</p>
-                            <p class="text-xs text-gray-400 mt-1">Visível para compradores no mapa</p>
+                        <button 
+                            class="approve-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" 
+                            data-collection-id="${coleta.collection_id}"
+                        >
+                            <i class="fas fa-check-circle mr-2"></i> Aprovar Coleta
+                        </button>
+                    `;
+                } else if (hasMyProposal) {
+                    actionButton = `
+                        <div class="text-center py-2 px-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                            <p class="text-sm text-yellow-700 font-medium"><i class="fas fa-clock mr-1"></i> Proposta enviada</p>
+                            <p class="text-xs text-yellow-600 mt-1">Aguardando resposta do vendedor</p>
                         </div>
                     `;
                 } else {
-                    // Qualquer outro usuário pode clicar em comprar (abre o card flutuante)
-                    actionButton = `
-                        <button class="open-compra-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" data-collection-id="${coleta.collection_id}">
-                            <i class="fas fa-shopping-cart mr-2"></i> Comprar Coleta
-                        </button>
-                    `;
+                    // Botão único "Comprar" ou "Enviar Proposta" que abre o card expandível
+                    if (coleta.modelo_preco === 'fixo' || coleta.modelo_preco === 'fixo_negociavel') {
+                        actionButton = `
+                            <button class="open-compra-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" data-collection-id="${coleta.collection_id}">
+                                <i class="fas fa-shopping-cart mr-2"></i> Comprar Coleta
+                            </button>
+                        `;
+                    } else {
+                        actionButton = `
+                            <button class="open-compra-button w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg text-sm hover:bg-green-700" data-collection-id="${coleta.collection_id}">
+                                <i class="fas fa-shopping-cart mr-2"></i> Comprar Coleta
+                            </button>
+                        `;
+                    }
                 }
 
                 // Popup estilo QAS — limpo, com foto placeholder, info e botão
@@ -103,6 +118,20 @@ const MapComponent = ({ coletas, onViewProfile, onCardClick }) => {
                         });
                     }
 
+                    // Approve button (fluxo do gerador)
+                    const approveButton = popupElement.querySelector('.approve-button');
+                    if (approveButton) {
+                        const newButton = approveButton.cloneNode(true);
+                        approveButton.parentNode.replaceChild(newButton, approveButton);
+                        newButton.addEventListener('click', () => {
+                            const collectionId = newButton.dataset.collectionId;
+                            if (collectionId && onApproveCollection) {
+                                onApproveCollection(parseInt(collectionId, 10));
+                                mapRef.current.closePopup();
+                            }
+                        });
+                    }
+
                     // Botão "Comprar Coleta" — abre o card flutuante expandível
                     const openCompraBtn = popupElement.querySelector('.open-compra-button');
                     if (openCompraBtn) {
@@ -123,7 +152,7 @@ const MapComponent = ({ coletas, onViewProfile, onCardClick }) => {
             }
         });
         setTimeout(() => mapRef.current?.invalidateSize(), 0);
-    }, [coletas, onViewProfile, onCardClick]);
+    }, [coletas, onApproveCollection, onViewProfile, onComprarColeta, onCardClick]);
 
     return <div ref={mapContainerRef} style={{ height: '100%', width: '100%', borderRadius: '0.75rem' }} />;
 };
