@@ -1,7 +1,7 @@
 // GESTÃO DE ROTAS (Mapa)
 // Popup do mapa mostra info da coleta (estilo QAS)
 // Ao clicar "Comprar Coleta" no popup, abre o CardFlutuanteCompra que expande para o lado
-const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
+const GestaoDeRotas = ({ coletas, onApproveCollection, onViewProfile, onComprarColeta, filters }) => {
     const [selectedColeta, setSelectedColeta] = useState(null);
     const [fluxoEtapa, setFluxoEtapa] = useState(null);
     const [isExpanded, setIsExpanded] = useState(false);
@@ -13,8 +13,7 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
     };
 
     const coletasParaMapa = coletas.filter(c => {
-        const statusLower = c.status.toLowerCase();
-        if (statusLower !== 'pendente' && statusLower !== 'negociando') return false;
+        if (c.status.toLowerCase() !== 'pendente') return true;
         if (!filters) return true;
 
         let visible = true;
@@ -57,7 +56,7 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
 
     return (
         <div className="h-full -m-4 md:-m-8 relative">
-            <MapComponent coletas={coletasParaMapa} onViewProfile={onViewProfile} onCardClick={handleCardClick} />
+            <MapComponent coletas={coletasParaMapa} onApproveCollection={onApproveCollection} onViewProfile={onViewProfile} onComprarColeta={onComprarColeta} onCardClick={handleCardClick} />
 
             {/* Card flutuante que aparece ao clicar "Comprar" e expande para o lado */}
             {selectedColeta && (

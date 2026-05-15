@@ -1,7 +1,6 @@
 // ===================================================================
 // CARD FLUTUANTE DE COMPRA — Flutua sobre o mapa e expande para o lado
 // Estilo: card limpo igual ao QAS, com expansão lateral para fluxo de compra
-// Posição: centralizado verticalmente no lado esquerdo do mapa
 // ===================================================================
 const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir, onFechar, onUpdate }) => {
     const [notificacoes, setNotificacoes] = useState([]);
@@ -128,7 +127,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     const formatTime = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
     return (
-        <div className={`absolute top-1/2 left-4 -translate-y-1/2 z-[800] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden transition-all duration-300 ${isExpanded ? 'w-[680px] max-w-[90vw]' : 'w-[320px]'}`} style={{maxHeight: 'calc(100% - 32px)'}}>
+        <div className={`absolute top-4 left-4 z-[800] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden transition-all duration-300 ${isExpanded ? 'w-[680px] max-w-[90vw]' : 'w-[320px]'}`} style={{maxHeight: 'calc(100% - 32px)'}}>
             {/* Notificações no topo */}
             {notificacoes.length > 0 && (
                 <div className="bg-gray-50 px-3 py-1.5 border-b">
@@ -175,7 +174,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                         )}
                     </div>
 
-                    {/* Ações de compra (quando não expandido e NÃO é minha coleta) */}
+                    {/* Ações de compra (quando não expandido) */}
                     {!isExpanded && !isMyColeta && (
                         <div className="mt-4 pt-3 border-t">
                             {error && <p className="text-xs text-red-600 mb-2 bg-red-50 p-2 rounded">{error}</p>}
@@ -213,16 +212,6 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                     🛒 Comprar Coleta
                                 </button>
                             )}
-                        </div>
-                    )}
-
-                    {/* Se é minha coleta, mostrar mensagem de revisão */}
-                    {!isExpanded && isMyColeta && (
-                        <div className="mt-4 pt-3 border-t">
-                            <div className="text-center py-2 px-4 bg-gray-50 border border-gray-200 rounded-lg">
-                                <p className="text-sm text-gray-600 font-medium"><i className="fas fa-eye mr-1"></i> Sua coleta</p>
-                                <p className="text-xs text-gray-400 mt-1">Você pode revisar as informações aqui</p>
-                            </div>
                         </div>
                     )}
                 </div>

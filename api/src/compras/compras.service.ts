@@ -832,17 +832,17 @@ export class ComprasService {
       throw new ForbiddenException('Você não pode comprar sua própria coleta');
     }
 
-    // Permite compra se disponível ou negociando (propostas em andamento não bloqueiam)
+    // Permitir compra se está disponível ou negociando (propostas em andamento não bloqueiam compra direta)
     if (!['disponivel', 'negociando'].includes(coleta.status)) {
       throw new BadRequestException(
         `Coleta não está disponível para compra (status: ${coleta.status})`,
       );
     }
 
-    // Se já tem comprador definido (compra direta já aceita por outro), bloquear apenas compra direta
-    if (coleta.compradorId && coleta.compradorId !== compradorId && coleta.status === 'negociando') {
+    // Se já tem um comprador definido (compra direta já aceita), bloquear
+    if (coleta.compradorId && coleta.compradorId !== compradorId) {
       throw new BadRequestException(
-        'Esta coleta já foi aceita por outro comprador e está em processo de agendamento.',
+        'Esta coleta já está em processo de compra por outro usuário',
       );
     }
 
