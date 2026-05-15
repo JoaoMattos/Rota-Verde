@@ -1,0 +1,83 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Param,
+  Body,
+  Query,
+  UseGuards,
+  Req,
+  ParseIntPipe,
+} from '@nestjs/common';
+import { ColetasService } from './coletas.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import type { Request } from 'express';
+
+@Controller('coletas')
+export class ColetasController {
+  constructor(private readonly coletasService: ColetasService) {}
+
+  @Get()
+  async findAll(
+    @Query('status') status?: string,
+    @Query('gerador_id') geradorId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.coletasService.findAll({
+      status: status as any,
+      gerador_id: geradorId ? parseInt(geradorId, 10) : undefined,
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 20,
+    });
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post()
+  async create(@Req() req: Request, @Body() data: any) {
+    const user = req.user as any;
+    return this.coletasService.create(user.id, data);
+  }
+
+  @Get(':id')
+  async findById(@Param('id', ParseIntPipe) id: number) {
+    return this.coletasService.findById(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/status')
+  async updateStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+    @Body() body: { action: string; motivo?: string; compradorId?: number; precoFinal?: number },
+  ) {
+    const user = req.user as any;
+    return this.coletasService.updateStatus(id, user.id, body.action, body);
+  }
+
+  // ============================================================
+  // DISPONIBILIDADES (Sprint 2)
+  // ============================================================
+
+  @Get(':id/disponibilidades')
+  async listarDisponibilidades(@Param('id', ParseIntPipe) id: number) {
+    return this.coletasService.listarDisponibilidades(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/disponibilidades')
+  async cadastrarDisponibilidades(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+    @Body() body: { disponibilidades: Array<{
+      dia: string;
+      horaInicio: string;
+      horaFim: string;
+      tiposLogistica?: string[];
+    }> },
+  ) {
+    const user = req.user as any;
+    return this.coletasService.cadastrarDisponibilidades(id, user.id, body.disponibilidades);
+  }
+}

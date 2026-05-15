@@ -1,0 +1,22 @@
+# Rota Verde - PRD
+# Redireciona HTTP para HTTPS
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Impede listagem de diretórios
+Options -Indexes
+
+# Protege arquivos sensíveis
+<FilesMatch "\.(sql|prisma|env|log|md)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
+
+# Cache de assets estáticos (1 semana)
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/png "access plus 1 week"
+    ExpiresByType text/css "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+</IfModule>

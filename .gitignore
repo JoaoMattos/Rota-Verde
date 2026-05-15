@@ -1,0 +1,36 @@
+# Dependências
+node_modules/
+dist/
+
+# Variáveis de ambiente (contém senhas)
+.env
+.env.local
+.env.production
+
+# Prisma
+api/prisma/migrations/
+
+# Build
+api/dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Deploy ZIPs
+deploy-*.zip
+
+# Temp
+deploy-temp/
+
+# Pastas duplicadas/referência (não commitar)
+Rota-Verde/
+Rota-Verde-92f9fb2600c3dd6aa92f2ca22db87548db647757/
