@@ -204,7 +204,8 @@ model Usuario {
   coletasComoTransportadora Coleta[]             @relation("ColetaTransportadora")
   disponibilidadesReservadas Disponibilidade[]
   negociacoes               Negociacao[]
-  propostasTransporte       PropostaTransporte[]
+  propostasTransporte       PropostaTransporte[] @relation("PropostaTransportadora")
+  propostasSolicitadas      PropostaTransporte[] @relation("PropostaSolicitante")
   rotasComoCooperado        Rota[]               @relation("RotaCooperado")
   rotasComoCoordenador      Rota[]               @relation("RotaCoordenador")
   relatoriosEsg             RelatorioEsg[]
@@ -215,6 +216,8 @@ model Usuario {
   consentimentosLgpd        ConsentimentoLgpd[]
   logsAuditoria             LogAuditoria[]
   sessoes                   Sessao[]
+  transacoesComoComprador   Transacao[]          @relation("TransacaoComprador")
+  transacoesComoVendedor    Transacao[]          @relation("TransacaoVendedor")
 
   @@index([empresaId], map: "idx_usuario_empresa_id")
   @@index([email], map: "idx_usuario_email")
@@ -269,6 +272,7 @@ model Coleta {
   rotaColetas         RotaColeta[]
   mensagens           Mensagem[]
   avaliacoes          Avaliacao[]
+  transacao           Transacao?
 
   @@index([geradorId, status], map: "idx_coleta_gerador_status")
   @@index([compradorId], map: "idx_coleta_comprador")
@@ -382,10 +386,12 @@ model PropostaTransporte {
 
   // Relationships
   coleta            Coleta                   @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  transportadora    Usuario?                 @relation(fields: [transportadoraId], references: [id], onDelete: SetNull)
+  transportadora    Usuario?                 @relation("PropostaTransportadora", fields: [transportadoraId], references: [id], onDelete: SetNull)
+  solicitante       Usuario                  @relation("PropostaSolicitante", fields: [solicitanteId], references: [id], onDelete: Cascade)
 
   @@index([coletaId], map: "idx_proposta_transporte_coleta")
   @@index([transportadoraId], map: "idx_proposta_transporte_transportadora")
+  @@index([solicitanteId], map: "idx_proposta_transporte_solicitante")
   @@index([status], map: "idx_proposta_transporte_status")
   @@map("proposta_transporte")
 }
@@ -641,6 +647,11 @@ model Transacao {
   comissaoTransporte  Decimal?  @map("comissao_transporte") @db.Decimal(12, 2)
   totalPlataforma     Decimal   @map("total_plataforma") @db.Decimal(12, 2)
   criadoEm            DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+
+  // Relationships
+  coleta              Coleta    @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  comprador           Usuario   @relation("TransacaoComprador", fields: [compradorId], references: [id], onDelete: Cascade)
+  vendedor            Usuario   @relation("TransacaoVendedor", fields: [vendedorId], references: [id], onDelete: Cascade)
 
   @@index([compradorId], map: "idx_transacao_comprador")
   @@index([vendedorId], map: "idx_transacao_vendedor")

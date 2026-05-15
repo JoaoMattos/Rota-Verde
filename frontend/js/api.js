@@ -487,7 +487,7 @@ const fakeApi = {
 function mapStatus(backendStatus) {
     const map = {
         'disponivel': 'Pendente',
-        'negociando': 'Pendente',
+        'negociando': 'Negociando',
         'agendada': 'Agendada',
         'em_transito': 'Em Trânsito',
         'finalizada': 'Recolhida',
