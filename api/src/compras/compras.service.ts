@@ -839,10 +839,10 @@ export class ComprasService {
       );
     }
 
-    // Se já tem um comprador definido (compra direta já aceita), bloquear
-    if (coleta.compradorId && coleta.compradorId !== compradorId) {
+    // Se já tem comprador com compra confirmada (agendada+), bloquear
+    if (coleta.compradorId && coleta.compradorId !== compradorId && !['disponivel', 'negociando'].includes(coleta.status)) {
       throw new BadRequestException(
-        'Esta coleta já está em processo de compra por outro usuário',
+        'Esta coleta já foi confirmada por outro comprador.',
       );
     }
 

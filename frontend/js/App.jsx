@@ -15,6 +15,9 @@ const App = () => {
 
     const [activeChatId, setActiveChatId] = useState(null);
     const [profileUserId, setProfileUserId] = useState(null);
+
+    // Expor setProfileUserId globalmente para o CardFlutuanteCompra poder abrir perfil
+    window.__setProfileUserId = setProfileUserId;
     const [mapFilters, setMapFilters] = useState(null);
 
     // Estado para fluxo de compra
