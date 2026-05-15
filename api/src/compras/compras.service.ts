@@ -25,7 +25,7 @@ export class ComprasService {
   async aceitarPrecoFixo(coletaId: number, compradorId: number) {
     const coleta = await this.getColetaValidaParaCompra(coletaId, compradorId);
 
-    if (coleta.modeloPreco !== 'fixo') {
+    if (!['fixo', 'fixo_negociavel'].includes(coleta.modeloPreco)) {
       throw new BadRequestException(
         'Esta coleta não tem preço fixo. Use o endpoint de proposta.',
       );
@@ -832,9 +832,17 @@ export class ComprasService {
       throw new ForbiddenException('Você não pode comprar sua própria coleta');
     }
 
-    if (coleta.status !== 'disponivel') {
+    // Permite compra se disponível ou negociando (propostas em andamento não bloqueiam)
+    if (!['disponivel', 'negociando'].includes(coleta.status)) {
       throw new BadRequestException(
         `Coleta não está disponível para compra (status: ${coleta.status})`,
+      );
+    }
+
+    // Se já tem comprador definido (compra direta já aceita por outro), bloquear apenas compra direta
+    if (coleta.compradorId && coleta.compradorId !== compradorId && coleta.status === 'negociando') {
+      throw new BadRequestException(
+        'Esta coleta já foi aceita por outro comprador e está em processo de agendamento.',
       );
     }
 

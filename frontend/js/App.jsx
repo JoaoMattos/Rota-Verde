@@ -37,7 +37,7 @@ const App = () => {
 
     // ================== FUNÇÃO DE LOGIN ==================
     const handleLoginSuccess = (token, user) => {
-        const expiryTime = new Date().getTime() + (0.10 * 60 * 60 * 1000);
+        const expiryTime = new Date().getTime() + (2 * 60 * 60 * 1000);
         localStorage.setItem('authToken', token);
         localStorage.setItem('authUser', JSON.stringify(user));
         localStorage.setItem('sessionExpiry', expiryTime);
@@ -88,6 +88,17 @@ const App = () => {
             }
         }
     }, [auth.token]);
+
+    // ================== Polling de notificações (a cada 10s) ==================
+    useEffect(() => {
+        if (!auth.token || !auth.user) return;
+        const interval = setInterval(() => {
+            fakeApi.getNotifications()
+                .then(setNotifications)
+                .catch(err => console.warn("Polling notificações:", err.message));
+        }, 10000);
+        return () => clearInterval(interval);
+    }, [auth.token, auth.user]);
 
     // ================== FUNÇÕES DE PERFIL E AÇÕES ==================
     const handleOpenEditModal = () => setIsEditModalOpen(true);
@@ -198,31 +209,8 @@ const App = () => {
     const minhasColetas = coletas.filter(c => c.user_id === auth.user.id);
 
     // ================== HANDLER DE COMPRA (do mapa) ==================
-    const handleComprarColeta = async (collectionId, action) => {
-        if (action === 'aceitar') {
-            try {
-                await fakeApi.aceitarPrecoFixo(collectionId);
-                window.showToast && window.showToast({ type: 'success', title: 'Compra aceita!', message: 'Agora escolha a data de agendamento.' });
-                // Recarregar coletas
-                const updatedColetas = await fakeApi.getColetas();
-                setColetas(updatedColetas);
-            } catch (err) {
-                window.showToast && window.showToast({ type: 'error', title: 'Erro', message: err.message });
-            }
-        } else if (action === 'proposta') {
-            const valor = prompt('Qual valor você propõe? (R$)');
-            if (!valor || isNaN(parseFloat(valor))) return;
-            const justificativa = prompt('Justificativa (opcional):') || '';
-            try {
-                await fakeApi.enviarProposta(collectionId, parseFloat(valor), justificativa);
-                window.showToast && window.showToast({ type: 'success', title: 'Proposta enviada!', message: 'Aguarde a resposta do vendedor.' });
-                const updatedColetas = await fakeApi.getColetas();
-                setColetas(updatedColetas);
-            } catch (err) {
-                window.showToast && window.showToast({ type: 'error', title: 'Erro', message: err.message });
-            }
-        }
-    };
+    // Agora o fluxo de compra é feito inteiramente pelo CardFlutuanteCompra
+    // Não precisamos mais de handlers aqui para o mapa
 
     // ================== HANDLER FINALIZAR ENTREGA ==================
     const handleFinalizarEntrega = async (collectionId) => {
@@ -243,9 +231,10 @@ const App = () => {
         switch (currentView) {
             case 'cadastrar': return <CadastrarResiduo user={auth.user} onColetaCriada={handleColetaCriada} />;
             case 'minhas-coletas': return <MinhasColetasUsuario coletas={minhasColetas} />;
-            case 'gestao': return <GestaoDeRotas coletas={coletas} onApproveCollection={handleApproveCollection} onViewProfile={setProfileUserId} onComprarColeta={handleComprarColeta} filters={mapFilters} />;
+            case 'gestao': return <GestaoDeRotas coletas={coletas} onViewProfile={setProfileUserId} filters={mapFilters} />;
             case 'minha-rota': return <MinhaRota coletas={coletas} onCompleteCollection={handleCompleteCollection} />;
             case 'minhas-compras': return <MinhasCompras coletas={coletas} user={auth.user} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} onFinalizarEntrega={handleFinalizarEntrega} />;
+            case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} />;
             case 'relatorios': return <Relatorios coletas={coletas} />;
             case 'chat': return (
                 <div className="h-full flex flex-col">

@@ -10,7 +10,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onFinalizarEntrega }) =>
         ? minhasCompras
         : minhasCompras.filter(c => {
             const statusMap = {
-                'negociando': 'Pendente',
+                'negociando': 'Negociando',
                 'agendada': 'Agendada',
                 'em_transito': 'Em Trânsito',
                 'finalizada': 'Recolhida',
@@ -22,6 +22,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onFinalizarEntrega }) =>
     const getStatusColor = (status) => {
         const colors = {
             'Pendente': 'bg-yellow-100 text-yellow-800',
+            'Negociando': 'bg-yellow-100 text-yellow-800',
             'Agendada': 'bg-blue-100 text-blue-800',
             'Em Trânsito': 'bg-purple-100 text-purple-800',
             'Recolhida': 'bg-green-100 text-green-800',
@@ -31,7 +32,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onFinalizarEntrega }) =>
     };
 
     const getEtapaAtual = (compra) => {
-        if (compra.status === 'Pendente') return { label: 'Negociação', step: 1 };
+        if (compra.status === 'Pendente' || compra.status === 'Negociando') return { label: 'Negociação', step: 1 };
         if (compra.status === 'Agendada' && !compra.tipo_logistica) return { label: 'Escolher entrega', step: 3 };
         if (compra.status === 'Agendada') return { label: 'Aguardando entrega', step: 4 };
         if (compra.status === 'Em Trânsito') return { label: 'Em trânsito', step: 4 };
@@ -42,7 +43,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onFinalizarEntrega }) =>
 
     const contadores = {
         todos: minhasCompras.length,
-        negociando: minhasCompras.filter(c => c.status === 'Pendente').length,
+        negociando: minhasCompras.filter(c => c.status === 'Pendente' || c.status === 'Negociando').length,
         agendada: minhasCompras.filter(c => c.status === 'Agendada').length,
         em_transito: minhasCompras.filter(c => c.status === 'Em Trânsito').length,
         finalizada: minhasCompras.filter(c => c.status === 'Recolhida').length,

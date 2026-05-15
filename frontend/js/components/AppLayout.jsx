@@ -5,14 +5,17 @@ const AppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEd
         { id: 'minha-rota', icon: 'fa-route', label: 'A Minha Rota' },
         { id: 'cadastrar', icon: 'fa-plus', label: 'Cadastrar Resíduo' },
         { id: 'minhas-coletas', icon: 'fa-list-check', label: 'Minhas Coletas' },
+        { id: 'propostas-recebidas', icon: 'fa-hand-holding-usd', label: 'Propostas Recebidas' },
         { id: 'minhas-compras', icon: 'fa-shopping-bag', label: 'Minhas Compras' },
         { id: 'relatorios', icon: 'fa-chart-pie', label: 'Relatórios' },
         { id: 'chat', icon: 'fa-comments', label: 'Chat' },
     ];
     const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
     const [isNotifyMenuOpen, setIsNotifyMenuOpen] = useState(false);
-
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+    // Contar notificações não lidas de propostas para badge
+    const unreadPropostas = notifications.filter(n => n.unread && (n.type === 'nova_negociacao' || n.type === 'compra_aceita')).length;
 
     const profileMenuRef = useRef(null);
     const profileTriggerRef = useRef(null);
@@ -42,6 +45,18 @@ const AppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEd
     const hasUnreadNotifications = notifications.some(n => n.unread);
     const getNotificationIcon = (type) => {
         switch (type) {
+            case 'nova_negociacao': return 'fa-hand-holding-usd text-blue-500';
+            case 'negociacao_aceita': return 'fa-check-circle text-green-500';
+            case 'negociacao_recusada': return 'fa-times-circle text-red-500';
+            case 'compra_aceita': return 'fa-shopping-cart text-green-500';
+            case 'compra_finalizada': return 'fa-check-double text-green-600';
+            case 'coleta_agendada': return 'fa-calendar-check text-blue-500';
+            case 'coleta_finalizada': return 'fa-check-circle text-green-500';
+            case 'coleta_expirada': return 'fa-clock text-orange-500';
+            case 'proposta_transporte': return 'fa-truck text-purple-500';
+            case 'transporte_aceito': return 'fa-truck text-green-500';
+            case 'transporte_recusado': return 'fa-truck text-red-500';
+            case 'mensagem_chat': return 'fa-comment text-blue-500';
             case 'new_collection': return 'fa-truck-pickup text-blue-500';
             case 'route_completed': return 'fa-check-circle text-green-500';
             case 'system_alert': return 'fa-exclamation-triangle text-yellow-500';
@@ -79,6 +94,9 @@ const AppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEd
                             className={`nav-link flex items-center p-3 rounded-lg text-gray-700 hover:bg-gray-100 ${currentView === item.id ? 'active' : ''}`}
                         >
                             <i className={`fas ${item.icon} w-6`}></i>{item.label}
+                            {item.id === 'propostas-recebidas' && unreadPropostas > 0 && (
+                                <span className="ml-auto bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">{unreadPropostas}</span>
+                            )}
                         </a>
                     ))}
                 </nav>
@@ -121,7 +139,20 @@ const AppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEd
                                 <div className="max-h-96 overflow-y-auto">
                                     {notifications.length > 0 ? (
                                         notifications.map(n => (
-                                            <a key={n.id} href="#" className="flex items-start p-3 hover:bg-gray-100 border-b last:border-b-0">
+                                            <a key={n.id} href="#" className="flex items-start p-3 hover:bg-gray-100 border-b last:border-b-0" onClick={(e) => {
+                                                e.preventDefault();
+                                                setIsNotifyMenuOpen(false);
+                                                // Navegar para a tela relevante baseado no tipo de notificação
+                                                if (n.type === 'nova_negociacao' || n.type === 'compra_aceita') {
+                                                    onNavigate('propostas-recebidas');
+                                                } else if (n.type === 'negociacao_aceita' || n.type === 'negociacao_recusada' || n.type === 'compra_finalizada') {
+                                                    onNavigate('minhas-compras');
+                                                } else if (n.type === 'coleta_agendada' || n.type === 'coleta_finalizada') {
+                                                    onNavigate('minhas-coletas');
+                                                } else if (n.type === 'mensagem_chat') {
+                                                    onNavigate('chat');
+                                                }
+                                            }}>
                                                 <div className={`pt-1 ${n.unread ? '' : 'opacity-60'}`}><i className={`fas ${getNotificationIcon(n.type)} w-6`}></i></div>
                                                 <div className="ml-3"><p className={`text-sm ${n.unread ? 'text-gray-800 font-medium' : 'text-gray-600'}`}>{n.message}</p><p className={`text-xs ${n.unread ? 'text-blue-600' : 'text-gray-500'}`}>{n.time}</p></div>
                                             </a>

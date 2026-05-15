@@ -1,0 +1,223 @@
+// ===================================================================
+// PROPOSTAS RECEBIDAS — Tela para o dono da coleta aceitar/recusar propostas
+// O gerador vê todas as propostas que recebeu nas suas coletas
+// Pode aceitar (define comprador) ou recusar (libera para outros)
+// ===================================================================
+const PropostasRecebidas = ({ user, onNavigateChat }) => {
+    const [propostas, setPropostas] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [actionLoading, setActionLoading] = useState(null);
+    const [error, setError] = useState('');
+
+    const carregarPropostas = async () => {
+        setIsLoading(true);
+        try {
+            const result = await fakeApi.getPropostasRecebidas();
+            setPropostas(result.data || result || []);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        carregarPropostas();
+    }, []);
+
+    const handleAceitar = async (negociacaoId) => {
+        if (!confirm('Aceitar esta proposta? As demais propostas pendentes serão recusadas automaticamente.')) return;
+        setActionLoading(negociacaoId);
+        setError('');
+        try {
+            await fakeApi.aceitarNegociacao(negociacaoId);
+            window.showToast && window.showToast({ type: 'success', title: 'Proposta aceita!', message: 'O comprador será notificado para agendar.' });
+            await carregarPropostas();
+        } catch (err) {
+            setError(err.message);
+            window.showToast && window.showToast({ type: 'error', title: 'Erro', message: err.message });
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const handleRecusar = async (negociacaoId) => {
+        if (!confirm('Recusar esta proposta?')) return;
+        setActionLoading(negociacaoId);
+        setError('');
+        try {
+            await fakeApi.recusarNegociacao(negociacaoId);
+            window.showToast && window.showToast({ type: 'warning', title: 'Proposta recusada', message: 'O comprador poderá enviar uma nova proposta.' });
+            await carregarPropostas();
+        } catch (err) {
+            setError(err.message);
+            window.showToast && window.showToast({ type: 'error', title: 'Erro', message: err.message });
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const getStatusColor = (status) => {
+        const colors = {
+            'pendente': 'bg-yellow-100 text-yellow-800',
+            'aceita': 'bg-green-100 text-green-800',
+            'recusada': 'bg-red-100 text-red-800',
+            'expirada': 'bg-gray-100 text-gray-800',
+            'contra_proposta': 'bg-blue-100 text-blue-800'
+        };
+        return colors[status] || 'bg-gray-100 text-gray-800';
+    };
+
+    const getStatusLabel = (status) => {
+        const labels = {
+            'pendente': 'Pendente',
+            'aceita': 'Aceita',
+            'recusada': 'Recusada',
+            'expirada': 'Expirada',
+            'contra_proposta': 'Contra-proposta'
+        };
+        return labels[status] || status;
+    };
+
+    const formatDate = (dateStr) => {
+        if (!dateStr) return '';
+        return new Date(dateStr).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    };
+
+    // Separar em pendentes e histórico
+    const pendentes = propostas.filter(p => p.status === 'pendente');
+    const historico = propostas.filter(p => p.status !== 'pendente');
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center p-8">
+                <div className="text-gray-500">Carregando propostas...</div>
+            </div>
+        );
+    }
+
+    return (
+        <div>
+            <h2 className="text-3xl font-bold mb-2">Propostas Recebidas</h2>
+            <p className="text-gray-500 text-sm mb-6">Gerencie as propostas de compra que você recebeu nas suas coletas.</p>
+
+            {error && <p className="bg-red-100 text-red-700 p-3 rounded-lg mb-4 text-sm">{error}</p>}
+
+            {/* PENDENTES */}
+            {pendentes.length > 0 && (
+                <div className="mb-8">
+                    <h3 className="text-lg font-semibold text-yellow-700 mb-3 flex items-center gap-2">
+                        <i className="fas fa-clock"></i>
+                        Aguardando sua resposta ({pendentes.length})
+                    </h3>
+                    <div className="space-y-4">
+                        {pendentes.map(proposta => (
+                            <Card key={proposta.id} className="border-l-4 border-l-yellow-400">
+                                <div className="flex justify-between items-start">
+                                    <div className="flex-1">
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <span className="text-lg font-bold text-green-700">
+                                                R$ {Number(proposta.valorProposto).toFixed(2).replace('.', ',')}
+                                            </span>
+                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(proposta.status)}`}>
+                                                {getStatusLabel(proposta.status)}
+                                            </span>
+                                            {proposta.rodada > 1 && (
+                                                <span className="text-xs text-gray-400">Rodada {proposta.rodada}/5</span>
+                                            )}
+                                        </div>
+                                        <p className="text-sm text-gray-700 font-medium">
+                                            <i className="fas fa-user mr-1 text-gray-400"></i>
+                                            {proposta.proponente?.nomeCompleto || 'Comprador'}
+                                            {proposta.proponente?.cidade && (
+                                                <span className="text-gray-400 ml-1">— {proposta.proponente.cidade}/{proposta.proponente.estado}</span>
+                                            )}
+                                        </p>
+                                        {proposta.justificativa && (
+                                            <p className="text-xs text-gray-500 mt-1 italic">"{proposta.justificativa}"</p>
+                                        )}
+                                    </div>
+                                    <div className="text-right text-xs text-gray-400">
+                                        {formatDate(proposta.criadoEm)}
+                                    </div>
+                                </div>
+
+                                {/* Info da coleta */}
+                                <div className="mt-3 pt-3 border-t text-xs text-gray-500">
+                                    <p><strong>Coleta:</strong> {proposta.coleta?.enderecoOrigem || 'N/D'}</p>
+                                    {proposta.coleta?.materiais && (
+                                        <p><strong>Materiais:</strong> {proposta.coleta.materiais.map(m => m.descricao).join(', ')}</p>
+                                    )}
+                                    {proposta.coleta?.quantidadeEstimada && (
+                                        <p><strong>Quantidade:</strong> {proposta.coleta.quantidadeEstimada}</p>
+                                    )}
+                                </div>
+
+                                {/* Botões de ação */}
+                                <div className="mt-3 pt-3 border-t flex gap-2">
+                                    <button
+                                        onClick={() => handleAceitar(proposta.id)}
+                                        disabled={actionLoading === proposta.id}
+                                        className="flex-1 px-4 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors"
+                                    >
+                                        {actionLoading === proposta.id ? 'Processando...' : '✓ Aceitar Proposta'}
+                                    </button>
+                                    <button
+                                        onClick={() => handleRecusar(proposta.id)}
+                                        disabled={actionLoading === proposta.id}
+                                        className="flex-1 px-4 py-2.5 border border-red-300 text-red-600 text-sm font-semibold rounded-lg hover:bg-red-50 disabled:bg-gray-100 transition-colors"
+                                    >
+                                        {actionLoading === proposta.id ? '...' : '✕ Recusar'}
+                                    </button>
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* HISTÓRICO */}
+            {historico.length > 0 && (
+                <div>
+                    <h3 className="text-lg font-semibold text-gray-600 mb-3 flex items-center gap-2">
+                        <i className="fas fa-history"></i>
+                        Histórico ({historico.length})
+                    </h3>
+                    <div className="space-y-3">
+                        {historico.map(proposta => (
+                            <Card key={proposta.id} className="opacity-75">
+                                <div className="flex justify-between items-center">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-base font-bold text-gray-700">
+                                                R$ {Number(proposta.valorProposto).toFixed(2).replace('.', ',')}
+                                            </span>
+                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(proposta.status)}`}>
+                                                {getStatusLabel(proposta.status)}
+                                            </span>
+                                        </div>
+                                        <p className="text-sm text-gray-500 mt-0.5">
+                                            {proposta.proponente?.nomeCompleto || 'Comprador'}
+                                        </p>
+                                    </div>
+                                    <div className="text-xs text-gray-400">
+                                        {formatDate(proposta.respondidaEm || proposta.criadoEm)}
+                                    </div>
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* VAZIO */}
+            {propostas.length === 0 && (
+                <Card className="text-center text-gray-500 py-8">
+                    <i className="fas fa-inbox text-4xl mb-3 text-gray-300"></i>
+                    <p>Nenhuma proposta recebida ainda.</p>
+                    <p className="text-sm mt-1">Quando compradores enviarem propostas para suas coletas, elas aparecerão aqui.</p>
+                </Card>
+            )}
+        </div>
+    );
+};
