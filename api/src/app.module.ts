@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
+import { GeocodingModule } from './geocoding/geocoding.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { ColetasModule } from './coletas/coletas.module';
@@ -14,6 +15,7 @@ import { TransporteModule } from './transporte/transporte.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    GeocodingModule,
     AuthModule,
     UsersModule,
     ColetasModule,

@@ -8,6 +8,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { GeocodingService } from '../geocoding/geocoding.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
@@ -18,6 +19,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly geocoding: GeocodingService,
   ) {}
 
   async login(dto: LoginDto) {
@@ -78,6 +80,14 @@ export class AuthService {
     const roles =
       dto.userType === 'Empresa' ? ['empresa', 'gerador'] : ['gerador'];
 
+    // Melhor-esforço: endereço que não resolve deixa a conta sem coordenadas,
+    // e o cadastro segue. O backfill (npm run geocode:backfill) recupera depois.
+    const coords = await this.geocoding.geocodificar({
+      endereco: dto.endereco,
+      numero: dto.numero,
+      cep: dto.cep,
+    });
+
     const user = await this.prisma.usuario.create({
       data: {
         nomeCompleto: dto.nomeCompleto,
@@ -88,6 +98,8 @@ export class AuthService {
         endereco: dto.endereco,
         cep: dto.cep,
         numero: dto.numero,
+        latitude: coords?.latitude ?? null,
+        longitude: coords?.longitude ?? null,
         roles: JSON.stringify(roles),
       },
     });
