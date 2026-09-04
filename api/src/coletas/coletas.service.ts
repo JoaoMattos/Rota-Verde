@@ -5,11 +5,15 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { GeocodingService } from '../geocoding/geocoding.service';
 import type { ColetaStatus } from '@prisma/client';
 
 @Injectable()
 export class ColetasService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly geocoding: GeocodingService,
+  ) {}
 
   async findAll(filters: {
     status?: ColetaStatus;
@@ -146,8 +150,79 @@ export class ColetasService {
     return coleta;
   }
 
+  /**
+   * Determina as coordenadas de origem da coleta.
+   *
+   * `latOrigem` e `lngOrigem` são obrigatórios no modelo, então a criação
+   * precisa de um valor confiável. A ordem de tentativa é:
+   *
+   * 1. coordenadas enviadas explicitamente, quando válidas;
+   * 2. geocodificação do endereço informado na coleta;
+   * 3. coordenadas do próprio gerador, gravadas no cadastro.
+   *
+   * Esgotadas as três, a criação é recusada — antes o cliente preenchia com um
+   * ponto fixo de Belo Horizonte, o que jogava toda coleta no mesmo lugar do
+   * mapa e tornava a busca por proximidade inútil.
+   */
+  private async resolverOrigem(
+    userId: number,
+    coletaData: any,
+  ): Promise<{ latitude: number; longitude: number }> {
+    const informada = this.coordenadaValida(
+      coletaData.latOrigem,
+      coletaData.lngOrigem,
+    );
+    if (informada) return informada;
+
+    const geocodificada = await this.geocoding.geocodificar({
+      endereco: coletaData.enderecoOrigem,
+      cep: coletaData.cepOrigem,
+      cidade: coletaData.cidadeOrigem,
+      estado: coletaData.estadoOrigem,
+    });
+    if (geocodificada) return geocodificada;
+
+    const gerador = await this.prisma.usuario.findUnique({
+      where: { id: userId },
+      select: { latitude: true, longitude: true },
+    });
+    const doGerador = this.coordenadaValida(
+      gerador?.latitude,
+      gerador?.longitude,
+    );
+    if (doGerador) return doGerador;
+
+    throw new BadRequestException(
+      'Não foi possível determinar a localização do endereço informado. ' +
+        'Revise o endereço da coleta ou atualize o endereço do seu perfil.',
+    );
+  }
+
+  /**
+   * Aceita apenas coordenadas numéricas dentro dos limites geográficos e fora
+   * da origem exata, que costuma indicar valor não preenchido.
+   */
+  private coordenadaValida(
+    lat: unknown,
+    lng: unknown,
+  ): { latitude: number; longitude: number } | null {
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    if (latitude === 0 && longitude === 0) return null;
+    if (latitude < -90 || latitude > 90) return null;
+    if (longitude < -180 || longitude > 180) return null;
+
+    return { latitude, longitude };
+  }
+
   async create(userId: number, data: any) {
     const { materiais, disponibilidades, ...coletaData } = data;
+
+    const origem = await this.resolverOrigem(userId, coletaData);
+    coletaData.latOrigem = origem.latitude;
+    coletaData.lngOrigem = origem.longitude;
 
     const coleta = await this.prisma.coleta.create({
       data: {
