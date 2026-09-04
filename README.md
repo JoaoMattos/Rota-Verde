@@ -56,6 +56,9 @@ Suba as pastas `frontend/` e `backend/` para a `public_html/` do servidor. O `fr
 7. [Apêndices](docs/7-Apêndices.md)
 8. [Diagramas de Processos](docs/8-Diagramas-de-Processos.md)
 9. [Arquitetura Recomendada](docs/9-Arquitetura-Recomendada.md)
+10. [Requisitos Funcionais](docs/10-Requisitos-Funcionais.md)
+11. [Requisitos Não Funcionais](docs/11-Requisitos-Nao-Funcionais.md)
+12. [Casos de Uso](docs/12-Casos-de-Uso.md)
 
 ## Banco de Dados
 
