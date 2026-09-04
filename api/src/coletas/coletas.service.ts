@@ -206,6 +206,21 @@ export class ColetasService {
       throw new NotFoundException('Coleta não encontrada');
     }
 
+    // Só quem participa da operação pode mover o seu status. Sem esta
+    // verificação, qualquer autenticado aprovava, cancelava ou finalizava
+    // coleta alheia, e ainda contornava todo o fluxo de compra.
+    const participantes = [
+      coleta.geradorId,
+      coleta.compradorId,
+      coleta.transportadoraId,
+    ].filter((p): p is number => p !== null);
+
+    if (!participantes.includes(userId)) {
+      throw new ForbiddenException(
+        'Apenas os participantes da coleta podem alterar o seu status',
+      );
+    }
+
     const statusTransitions: Record<string, { from: ColetaStatus[]; to: ColetaStatus }> = {
       approve: {
         from: ['disponivel', 'negociando'],
