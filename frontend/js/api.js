@@ -137,23 +137,25 @@ const fakeApi = {
     },
 
     createCollection: async (collectionData) => {
-        // Buscar dados do usuário do localStorage para o endereço
+        // O endereço vem do perfil; as coordenadas, quando o perfil já as tem.
+        // Sem elas, o servidor geocodifica o endereço da coleta. Não há mais
+        // fallback fixo: um ponto padrão jogava toda coleta no mesmo lugar.
         let userAddress = '';
-        let userLat = -19.9167;
-        let userLng = -43.9345;
+        let userLat = null;
+        let userLng = null;
         try {
             const storedUser = JSON.parse(localStorage.getItem('authUser'));
             if (storedUser) {
                 userAddress = `${storedUser.address || ''}, ${storedUser.number || ''}`;
-                userLat = storedUser.latitude || -19.9167;
-                userLng = storedUser.longitude || -43.9345;
+                userLat = storedUser.latitude ?? null;
+                userLng = storedUser.longitude ?? null;
             }
         } catch(e) {}
 
         const body = {
             enderecoOrigem: collectionData.endereco || userAddress,
-            latOrigem: collectionData.latitude || userLat,
-            lngOrigem: collectionData.longitude || userLng,
+            latOrigem: collectionData.latitude ?? userLat ?? undefined,
+            lngOrigem: collectionData.longitude ?? userLng ?? undefined,
             observacoes: collectionData.observacoes,
             quantidadeEstimada: collectionData.quantidade,
             materiais: (collectionData.materiais || []).map(m => ({

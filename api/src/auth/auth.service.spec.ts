@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { BadRequestException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { GeocodingService } from '../geocoding/geocoding.service';
 
 /**
  * Cobre a resolução de perfis e papéis no cadastro, e o vínculo com a empresa
@@ -55,6 +56,8 @@ describe('AuthService — cadastro por perfil de atuação', () => {
         AuthService,
         { provide: PrismaService, useValue: prisma },
         { provide: JwtService, useValue: { sign: () => 'token' } },
+        // Sem coordenada resolvida: o cadastro deve seguir mesmo assim
+        { provide: GeocodingService, useValue: { geocodificar: jest.fn(async () => null) } },
       ],
     }).compile();
 
