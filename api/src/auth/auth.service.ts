@@ -7,9 +7,16 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { Prisma, EmpresaTipo } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
+import {
+  RegisterDto,
+  PerfilOperacao,
+  PERFIS_OPERACAO,
+  ROLES_POR_PERFIL,
+  PERFIL_PADRAO,
+} from './dto/register.dto';
 
 @Injectable()
 export class AuthService {
@@ -72,24 +79,33 @@ export class AuthService {
       }
     }
 
+    const perfis = this.resolverPerfis(dto.perfis);
+    const roles = this.montarRoles(perfis, dto.userType);
+
     const saltRounds = 10;
     const senhaHash = await bcrypt.hash(dto.password, saltRounds);
 
-    const roles =
-      dto.userType === 'Empresa' ? ['empresa', 'gerador'] : ['gerador'];
+    // Empresa e usuário são gravados juntos: um cadastro de pessoa jurídica que
+    // falhe pela metade deixaria uma empresa órfã, sem nenhum usuário associado.
+    const user = await this.prisma.$transaction(async (tx) => {
+      const empresaId = await this.resolverEmpresa(tx, dto, perfis);
 
-    const user = await this.prisma.usuario.create({
-      data: {
-        nomeCompleto: dto.nomeCompleto,
-        email: dto.email,
-        senhaHash,
-        cpf: dto.cpf || null,
-        cnpj: dto.cnpj || null,
-        endereco: dto.endereco,
-        cep: dto.cep,
-        numero: dto.numero,
-        roles: JSON.stringify(roles),
-      },
+      return tx.usuario.create({
+        data: {
+          empresaId,
+          nomeCompleto: dto.nomeCompleto,
+          email: dto.email,
+          senhaHash,
+          cpf: dto.cpf || null,
+          cnpj: dto.cnpj || null,
+          telefone: dto.telefone || null,
+          endereco: dto.endereco,
+          cep: dto.cep,
+          numero: dto.numero,
+          roles: JSON.stringify(roles),
+        },
+        include: { empresa: true },
+      });
     });
 
     const { senhaHash: _, ...userWithoutPassword } = user;
@@ -101,6 +117,84 @@ export class AuthService {
       access_token: token,
       user: userWithoutPassword,
     };
+  }
+
+  /**
+   * Valida os perfis informados no cadastro e aplica o padrão quando ausentes.
+   *
+   * Cadastros anteriores à introdução do campo não enviam `perfis`; nesse caso
+   * o participante entra como gerador, que era o comportamento único.
+   */
+  private resolverPerfis(perfis?: PerfilOperacao[]): PerfilOperacao[] {
+    if (!perfis || perfis.length === 0) {
+      return [PERFIL_PADRAO];
+    }
+
+    const invalidos = perfis.filter((p) => !PERFIS_OPERACAO.includes(p));
+    if (invalidos.length > 0) {
+      throw new BadRequestException(
+        `Perfil inválido: ${invalidos.join(', ')}. Valores aceitos: ${PERFIS_OPERACAO.join(', ')}`,
+      );
+    }
+
+    return [...new Set(perfis)];
+  }
+
+  /**
+   * Converte os perfis de atuação nos papéis usados para autorização.
+   */
+  private montarRoles(
+    perfis: PerfilOperacao[],
+    userType: RegisterDto['userType'],
+  ): string[] {
+    const roles = perfis.flatMap((p) => ROLES_POR_PERFIL[p]);
+
+    if (userType === 'Empresa') {
+      roles.push('empresa');
+    }
+
+    return [...new Set(roles)];
+  }
+
+  /**
+   * Cria ou reaproveita a empresa vinculada ao cadastro de pessoa jurídica.
+   *
+   * Retorna `null` para pessoa física ou quando o CNPJ não foi informado, caso
+   * em que o usuário fica sem empresa associada.
+   */
+  private async resolverEmpresa(
+    tx: Prisma.TransactionClient,
+    dto: RegisterDto,
+    perfis: PerfilOperacao[],
+  ): Promise<number | null> {
+    if (dto.userType !== 'Empresa' || !dto.cnpj) {
+      return null;
+    }
+
+    const existente = await tx.empresa.findUnique({
+      where: { cnpj: dto.cnpj },
+    });
+
+    if (existente) {
+      return existente.id;
+    }
+
+    // O primeiro perfil define o tipo da empresa. Os nomes dos perfis coincidem
+    // com os valores de EmpresaTipo, então a conversão é direta.
+    const empresa = await tx.empresa.create({
+      data: {
+        razaoSocial: dto.razaoSocial || dto.nomeCompleto,
+        cnpj: dto.cnpj,
+        tipo: perfis[0] as EmpresaTipo,
+        email: dto.email,
+        telefone: dto.telefone || null,
+        endereco: dto.endereco,
+        cep: dto.cep,
+        numero: dto.numero,
+      },
+    });
+
+    return empresa.id;
   }
 
   async forgotPassword(email: string) {
