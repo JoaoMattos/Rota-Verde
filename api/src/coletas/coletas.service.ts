@@ -151,6 +151,29 @@ export class ColetasService {
   }
 
   /**
+   * Regra condicional do diagrama de venda: os modelos com preço exigem o
+   * valor; o modelo somente-propostas não admite preço nenhum.
+   *
+   * Fica no serviço, e não no DTO, porque depende da relação entre dois campos.
+   */
+  private validarPreco(coletaData: any): void {
+    const comPreco = ['fixo', 'fixo_negociavel'].includes(coletaData.modeloPreco);
+    const preco = coletaData.precoSugerido;
+
+    if (comPreco && (preco === null || preco === undefined)) {
+      throw new BadRequestException(
+        `O modelo de preço '${coletaData.modeloPreco}' exige que você informe o valor.`,
+      );
+    }
+
+    if (!comPreco && preco !== null && preco !== undefined) {
+      throw new BadRequestException(
+        'O modelo somente-propostas não aceita preço definido. Remova o valor ou troque o modelo.',
+      );
+    }
+  }
+
+  /**
    * Determina as coordenadas de origem da coleta.
    *
    * `latOrigem` e `lngOrigem` são obrigatórios no modelo, então a criação
@@ -220,6 +243,7 @@ export class ColetasService {
   async create(userId: number, data: any) {
     const { materiais, disponibilidades, ...coletaData } = data;
 
+    this.validarPreco(coletaData);
     const origem = await this.resolverOrigem(userId, coletaData);
     coletaData.latOrigem = origem.latitude;
     coletaData.lngOrigem = origem.longitude;
