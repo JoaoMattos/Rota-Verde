@@ -146,8 +146,33 @@ export class ColetasService {
     return coleta;
   }
 
+  /**
+   * Regra condicional do diagrama de venda: os modelos com preço exigem o
+   * valor; o modelo somente-propostas não admite preço nenhum.
+   *
+   * Fica no serviço, e não no DTO, porque depende da relação entre dois campos.
+   */
+  private validarPreco(coletaData: any): void {
+    const comPreco = ['fixo', 'fixo_negociavel'].includes(coletaData.modeloPreco);
+    const preco = coletaData.precoSugerido;
+
+    if (comPreco && (preco === null || preco === undefined)) {
+      throw new BadRequestException(
+        `O modelo de preço '${coletaData.modeloPreco}' exige que você informe o valor.`,
+      );
+    }
+
+    if (!comPreco && preco !== null && preco !== undefined) {
+      throw new BadRequestException(
+        'O modelo somente-propostas não aceita preço definido. Remova o valor ou troque o modelo.',
+      );
+    }
+  }
+
   async create(userId: number, data: any) {
     const { materiais, disponibilidades, ...coletaData } = data;
+
+    this.validarPreco(coletaData);
 
     const coleta = await this.prisma.coleta.create({
       data: {
