@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ForbiddenException, BadRequestException } from '@nestjs/common';
 import { ColetasService } from './coletas.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { GeocodingService } from '../geocoding/geocoding.service';
 
 /**
  * `updateStatus` recebia `userId` e nunca o utilizava, de modo que qualquer
@@ -36,7 +37,12 @@ describe('ColetasService — updateStatus restrito aos participantes', () => {
     };
 
     const mod = await Test.createTestingModule({
-      providers: [ColetasService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        ColetasService,
+        { provide: PrismaService, useValue: prisma },
+        // updateStatus não geocodifica; o dublê existe só para satisfazer a injeção
+        { provide: GeocodingService, useValue: { geocodificar: jest.fn() } },
+      ],
     }).compile();
 
     service = mod.get(ColetasService);
