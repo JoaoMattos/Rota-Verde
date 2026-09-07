@@ -1,6 +1,50 @@
-import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength, Matches } from 'class-validator';
+import { IsArray, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength, Matches } from 'class-validator';
 
 export const USER_TYPES = ['Pessoa Fisica', 'Empresa'] as const;
+/**
+ * Natureza jurídica do cadastro.
+ */
+export type UserType = 'Pessoa Fisica' | 'Empresa';
+
+/**
+ * Perfil de atuação do participante no marketplace.
+ *
+ * Os valores espelham o enum `EmpresaTipo` do schema Prisma, de modo que o
+ * perfil escolhido no cadastro possa ser gravado diretamente em `Empresa.tipo`.
+ */
+export type PerfilOperacao =
+  | 'geradora'
+  | 'compradora'
+  | 'transportadora'
+  | 'cooperativa';
+
+export const PERFIS_OPERACAO: PerfilOperacao[] = [
+  'geradora',
+  'compradora',
+  'transportadora',
+  'cooperativa',
+];
+
+/**
+ * Papéis concedidos por perfil de atuação.
+ *
+ * A cooperativa recebe os papéis de compra e de transporte porque, segundo a
+ * premissa do produto, ela participa do marketplace nessas duas posições.
+ */
+export const ROLES_POR_PERFIL: Record<PerfilOperacao, string[]> = {
+  geradora: ['gerador'],
+  compradora: ['comprador'],
+  transportadora: ['transportadora'],
+  cooperativa: ['cooperativa', 'comprador', 'transportadora'],
+};
+
+/**
+ * Perfil assumido quando o cadastro não informa nenhum.
+ *
+ * Preserva o comportamento anterior à introdução do campo `perfis`, em que todo
+ * cadastro resultava no papel de gerador.
+ */
+export const PERFIL_PADRAO: PerfilOperacao = 'geradora';
 
 export class RegisterDto {
   @IsString({ message: 'nome completo é obrigatório' })
@@ -47,5 +91,34 @@ export class RegisterDto {
   numero: string;
 
   @IsIn(USER_TYPES, { message: `userType deve ser um de: ${USER_TYPES.join(', ')}` })
-  userType: 'Pessoa Fisica' | 'Empresa';
+  userType: UserType;
+
+  /**
+   * Perfis de atuação do participante. Opcional: quando ausente ou vazio,
+   * assume-se `geradora`.
+   *
+   * A validação contra o catálogo também acontece no serviço, que precisa dela
+   * para montar os papéis; aqui ela impede que valor inválido chegue lá.
+   */
+  @IsOptional()
+  @IsArray()
+  @IsIn(PERFIS_OPERACAO, {
+    each: true,
+    message: `perfis aceita: ${PERFIS_OPERACAO.join(', ')}`,
+  })
+  perfis?: PerfilOperacao[];
+
+  /**
+   * Razão social da empresa. Aplicável apenas quando `userType` é `Empresa`.
+   * Ausente, usa-se `nomeCompleto`.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  razaoSocial?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  telefone?: string;
 }

@@ -18,8 +18,12 @@ export class MensagensController {
   constructor(private readonly mensagensService: MensagensService) {}
 
   @Get(':coletaId')
-  async findByColeta(@Param('coletaId', ParseIntPipe) coletaId: number) {
-    return this.mensagensService.findByColeta(coletaId);
+  async findByColeta(
+    @Param('coletaId', ParseIntPipe) coletaId: number,
+    @Req() req: Request,
+  ) {
+    const user = req.user as any;
+    return this.mensagensService.findByColeta(coletaId, user.id);
   }
 
   @Post(':coletaId')
