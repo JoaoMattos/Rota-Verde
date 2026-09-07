@@ -11,10 +11,11 @@ import {
 } from '@nestjs/common';
 import { TransporteService } from './transporte.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles, RolesGuard } from '../auth/roles';
 import type { Request } from 'express';
 
 @Controller('transporte')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class TransporteController {
   constructor(private readonly transporteService: TransporteService) {}
 
@@ -22,6 +23,7 @@ export class TransporteController {
   // TRANSPORTADORA: Listar cards de transporte disponíveis
   // ============================================================
 
+  @Roles('transportadora')
   @Get('disponiveis')
   async listarDisponiveis(@Req() req: Request) {
     const user = req.user as any;
@@ -32,6 +34,7 @@ export class TransporteController {
   // TRANSPORTADORA: Aceitar card com preço fixo
   // ============================================================
 
+  @Roles('transportadora')
   @Patch(':propostaId/aceitar-fixo')
   async aceitarFixo(
     @Param('propostaId', ParseIntPipe) propostaId: number,
@@ -45,6 +48,7 @@ export class TransporteController {
   // TRANSPORTADORA: Enviar proposta de preço (modelo negociável)
   // ============================================================
 
+  @Roles('transportadora')
   @Post(':propostaId/proposta-preco')
   async enviarPropostaPreco(
     @Param('propostaId', ParseIntPipe) propostaId: number,
@@ -81,6 +85,7 @@ export class TransporteController {
   // MINHAS PROPOSTAS DE TRANSPORTE (visão transportadora)
   // ============================================================
 
+  @Roles('transportadora')
   @Get('minhas-propostas')
   async minhasPropostas(@Req() req: Request) {
     const user = req.user as any;
