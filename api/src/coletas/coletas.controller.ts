@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ColetasService } from './coletas.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreateColetaDto } from './dto/create-coleta.dto';
 import type { Request } from 'express';
 
 @Controller('coletas')
@@ -35,7 +36,7 @@ export class ColetasController {
 
   @UseGuards(JwtAuthGuard)
   @Post()
-  async create(@Req() req: Request, @Body() data: any) {
+  async create(@Req() req: Request, @Body() data: CreateColetaDto) {
     const user = req.user as any;
     return this.coletasService.create(user.id, data);
   }
