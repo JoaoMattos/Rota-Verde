@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -9,7 +10,13 @@ import { PrismaService } from '../prisma/prisma.service';
 export class MensagensService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByColeta(coletaId: number) {
+  /**
+   * Carrega a coleta garantindo que o usuário participa dela.
+   *
+   * O chat trata de negociação comercial entre partes identificadas. Sem esta
+   * verificação, qualquer autenticado lia e escrevia em qualquer conversa.
+   */
+  private async coletaDoParticipante(coletaId: number, usuarioId: number) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
     });
@@ -17,6 +24,24 @@ export class MensagensService {
     if (!coleta) {
       throw new NotFoundException('Coleta não encontrada');
     }
+
+    const participantes = [
+      coleta.geradorId,
+      coleta.compradorId,
+      coleta.transportadoraId,
+    ].filter((p): p is number => p !== null);
+
+    if (!participantes.includes(usuarioId)) {
+      throw new ForbiddenException(
+        'Apenas os participantes da coleta têm acesso a esta conversa',
+      );
+    }
+
+    return coleta;
+  }
+
+  async findByColeta(coletaId: number, usuarioId: number) {
+    await this.coletaDoParticipante(coletaId, usuarioId);
 
     const mensagens = await this.prisma.mensagem.findMany({
       where: { coletaId },
@@ -40,13 +65,7 @@ export class MensagensService {
       throw new BadRequestException('Texto da mensagem é obrigatório');
     }
 
-    const coleta = await this.prisma.coleta.findUnique({
-      where: { id: coletaId },
-    });
-
-    if (!coleta) {
-      throw new NotFoundException('Coleta não encontrada');
-    }
+    await this.coletaDoParticipante(coletaId, remetenteId);
 
     const mensagem = await this.prisma.mensagem.create({
       data: {

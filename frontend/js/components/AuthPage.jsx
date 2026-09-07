@@ -23,8 +23,8 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
     const [cep, setCep] = useState('');
     const [number, setNumber] = useState('');
     const [userType, setUserType] = useState('Pessoa Fisica');
-    const latitude = null;
-    const longitude = null;
+    // As coordenadas são resolvidas pelo servidor, que geocodifica o endereço
+    // no cadastro. Antes eram constantes nulas enviadas ao backend.
 
     const [passwordValidation, setPasswordValidation] = useState({ minLength: false, hasUpper: false, hasSpecial: false, hasNumber: false });
 
@@ -155,7 +155,6 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                     cpf: userType === 'Pessoa Fisica' ? cpf : '',
                     cnpj: userType === 'Empresa' ? cnpj : '',
                     address, cep, number, userType,
-                    latitude, longitude
                 };
                 const data = await fakeApi.register(userData);
                 window.showToast && window.showToast({ type: 'success', title: 'Cadastro realizado!', message: 'Faça o login para continuar.' });
