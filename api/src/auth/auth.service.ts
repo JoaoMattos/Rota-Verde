@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Prisma, EmpresaTipo } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { GeocodingService } from '../geocoding/geocoding.service';
 import { LoginDto } from './dto/login.dto';
 import {
   RegisterDto,
@@ -25,6 +26,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly geocoding: GeocodingService,
   ) {}
 
   async login(dto: LoginDto) {
@@ -85,6 +87,18 @@ export class AuthService {
     const saltRounds = 10;
     const senhaHash = await bcrypt.hash(dto.password, saltRounds);
 
+    // Geocodificação fica fora da transação: é chamada de rede com timeout de
+    // segundos, e mantê-la dentro prenderia uma conexão do banco à espera de um
+    // serviço externo.
+    //
+    // Melhor-esforço: endereço que não resolve deixa a conta sem coordenadas, e
+    // o cadastro segue. O backfill (npm run geocode:backfill) recupera depois.
+    const coords = await this.geocoding.geocodificar({
+      endereco: dto.endereco,
+      numero: dto.numero,
+      cep: dto.cep,
+    });
+
     // Empresa e usuário são gravados juntos: um cadastro de pessoa jurídica que
     // falhe pela metade deixaria uma empresa órfã, sem nenhum usuário associado.
     const user = await this.prisma.$transaction(async (tx) => {
@@ -102,6 +116,8 @@ export class AuthService {
           endereco: dto.endereco,
           cep: dto.cep,
           numero: dto.numero,
+          latitude: coords?.latitude ?? null,
+          longitude: coords?.longitude ?? null,
           roles: JSON.stringify(roles),
         },
         include: { empresa: true },
