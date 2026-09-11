@@ -111,6 +111,22 @@ export class CreateColetaDto {
   @IsLongitude({ message: 'lngOrigem inválida' })
   lngOrigem?: number;
 
+  /**
+   * CEP do endereço da coleta, usado só para geocodificar.
+   *
+   * Não é coluna da tabela: entra, resolve a coordenada e é descartado antes da
+   * gravação. Sem ele a resolução recai no texto livre, que o Nominatim não
+   * resolve para logradouro brasileiro — era por isso que toda coleta acabava
+   * no mesmo ponto do mapa.
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{5}-?\d{3}$/, {
+    message: 'cepOrigem deve ter o formato 00000-000',
+  })
+  @Aparar()
+  cepOrigem?: string;
+
   @IsIn(MODELOS_PRECO, {
     message: `modeloPreco deve ser um de: ${MODELOS_PRECO.join(', ')}`,
   })

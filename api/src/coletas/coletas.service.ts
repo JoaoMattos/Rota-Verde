@@ -241,10 +241,15 @@ export class ColetasService {
   }
 
   async create(userId: number, data: any) {
-    const { materiais, disponibilidades, ...coletaData } = data;
+    // `cepOrigem` sai junto porque não é coluna da tabela: serve só para
+    // geocodificar. Deixá-lo em `coletaData` faria o Prisma recusar a gravação.
+    const { materiais, disponibilidades, cepOrigem, ...coletaData } = data;
 
     this.validarPreco(coletaData);
-    const origem = await this.resolverOrigem(userId, coletaData);
+    const origem = await this.resolverOrigem(userId, {
+      ...coletaData,
+      cepOrigem,
+    });
     coletaData.latOrigem = origem.latitude;
     coletaData.lngOrigem = origem.longitude;
 
