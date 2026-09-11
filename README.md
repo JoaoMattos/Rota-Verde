@@ -5,6 +5,7 @@ O objetivo do trabalho é integrar tecnologia e sustentabilidade para promover p
 ## Integrantes
 
 * João Vitor de Matos Santos
+* Pedro Henrique Ferreira Gonzaga
 
 ## Estrutura do Projeto
 
