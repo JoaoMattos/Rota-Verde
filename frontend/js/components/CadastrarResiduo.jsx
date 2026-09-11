@@ -14,6 +14,29 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
     const [observacoes, setObservacoes] = useState('');
     const [endereco, setEndereco] = useState(user.address || '');
     const [numero, setNumero] = useState(user.number || '');
+    // O CEP é o que permite localizar a coleta no mapa. Vem preenchido com o do
+    // perfil, mas precisa ser editável: quem anuncia resíduo de outro endereço
+    // tem CEP diferente, e sem isso a oferta cairia no lugar errado.
+    const [cep, setCep] = useState(user.cep || '');
+    const [buscandoCep, setBuscandoCep] = useState(false);
+
+    // Preenche o endereço a partir do CEP, como já acontece no cadastro.
+    const buscarCep = async (valor) => {
+        const digitos = (valor || '').replace(/\D/g, '');
+        if (digitos.length !== 8) return;
+        setBuscandoCep(true);
+        try {
+            const r = await fetch(`https://viacep.com.br/ws/${digitos}/json/`);
+            const d = await r.json();
+            if (!d.erro) {
+                setEndereco(`${d.logradouro}, ${d.bairro}, ${d.localidade} - ${d.uf}`);
+            }
+        } catch (e) {
+            // Falha aqui não impede o cadastro: o endereço continua editável.
+        } finally {
+            setBuscandoCep(false);
+        }
+    };
 
     // Etapa 2: Preço
     const [modeloPreco, setModeloPreco] = useState('fixo');
@@ -104,6 +127,9 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         try {
             const body = {
                 enderecoOrigem: `${endereco}, ${numero}`,
+                // É o CEP que o servidor usa para achar a coordenada. Sem ele a
+                // busca recai no texto do endereço, que o Nominatim não resolve.
+                cepOrigem: cep || undefined,
                 // Sem latOrigem/lngOrigem de propósito. O servidor geocodifica o
                 // endereço desta coleta e, só se isso falhar, recorre ao endereço
                 // do perfil. Enviar a coordenada do perfil aqui fazia toda coleta
@@ -209,6 +235,14 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                     </div>
                     <div>
                         <label className="block text-base font-medium text-gray-700 mb-2">Endereço *</label>
+                        <div className="flex gap-2 mb-2">
+                            <input type="text" className="w-40 px-4 py-3 border rounded-lg" placeholder="CEP" value={cep}
+                                onChange={e => setCep(e.target.value)}
+                                onBlur={e => buscarCep(e.target.value)} />
+                            <span className="self-center text-xs text-gray-500">
+                                {buscandoCep ? 'Buscando endereço...' : 'O CEP define a posição no mapa.'}
+                            </span>
+                        </div>
                         <div className="flex gap-2">
                             <input type="text" className="flex-1 px-4 py-3 border rounded-lg" placeholder="Rua, Bairro, Cidade" value={endereco} onChange={e => setEndereco(e.target.value)} />
                             <input type="text" className="w-24 px-4 py-3 border rounded-lg" placeholder="Nº" value={numero} onChange={e => setNumero(e.target.value)} />
