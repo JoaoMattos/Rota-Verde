@@ -58,6 +58,7 @@ Suba as pastas `frontend/` e `backend/` para a `public_html/` do servidor. O `fr
 8. [Diagramas de Processos](docs/8-Diagramas-de-Processos.md)
 9. [Arquitetura Recomendada](docs/9-Arquitetura-Recomendada.md)
 
+
 ## Banco de Dados
 
 - [Schema SQL (PostgreSQL + PostGIS)](backend/db/rota-verde-schema.sql)
