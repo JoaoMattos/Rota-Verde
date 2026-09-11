@@ -46,7 +46,7 @@
 
             if (xhr.status === 200 || xhr.status === 0) { // status 0 = file://
                 var code = xhr.responseText;
-                var compiled = Babel.transform(code, { presets: ['react'] }).code;
+                var compiled = Babel.transform(code, { presets: [['react', { runtime: 'classic' }]] }).code;
                 var script = document.createElement('script');
                 script.textContent = compiled;
                 document.body.appendChild(script);
