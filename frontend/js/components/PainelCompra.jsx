@@ -16,12 +16,36 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
 
     // Agendamento
     const [disponibilidades, setDisponibilidades] = useState([]);
+    const [carregandoJanelas, setCarregandoJanelas] = useState(false);
+    const [erroJanelas, setErroJanelas] = useState('');
     const [selectedSlot, setSelectedSlot] = useState(null);
 
     // Entrega
     const [selectedTipo, setSelectedTipo] = useState(null);
     const [modeloPrecoTransporte, setModeloPrecoTransporte] = useState('fixo');
     const [valorFreteFixo, setValorFreteFixo] = useState('');
+
+    // Carrega as janelas sempre que a etapa de agendamento estiver ativa.
+    //
+    // Antes isso só acontecia dentro do clique de compra. Bastava recarregar a
+    // página, ou reabrir uma coleta já em negociação, para a lista vir vazia e a
+    // tela afirmar que o vendedor não cadastrou horários — mesmo havendo.
+    useEffect(() => {
+        if (fluxoEtapa !== 'agendamento' || !coleta.collection_id) return;
+        let cancelado = false;
+        setCarregandoJanelas(true);
+        setErroJanelas('');
+        fakeApi.getDisponibilidades(coleta.collection_id)
+            .then(resp => { if (!cancelado) setDisponibilidades(resp.data || []); })
+            .catch(err => {
+                if (cancelado) return;
+                // Falha de rede não pode se disfarçar de "vendedor não cadastrou".
+                setErroJanelas(err.message || 'Não foi possível carregar os horários.');
+                setDisponibilidades([]);
+            })
+            .finally(() => { if (!cancelado) setCarregandoJanelas(false); });
+        return () => { cancelado = true; };
+    }, [fluxoEtapa, coleta.collection_id]);
 
     const isMyColeta = coleta.user_id === user.id;
 
@@ -36,10 +60,6 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         try {
             await fakeApi.aceitarPrecoFixo(coleta.collection_id);
             addNotif('Compra aceita! Escolha a data.', 'success');
-            try {
-                const disp = await fakeApi.getDisponibilidades(coleta.collection_id);
-                setDisponibilidades(disp.data || disp || []);
-            } catch (e) { setDisponibilidades([]); }
             onExpandir('agendamento');
         } catch (err) {
             setError(err.message || 'Erro ao comprar');
@@ -260,7 +280,18 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                             {fluxoEtapa === 'agendamento' && (
                                 <div className="space-y-4">
                                     <h4 className="font-bold text-gray-800">Escolha data e horário</h4>
-                                    {disponibilidades.length === 0 ? (
+                                    {carregandoJanelas ? (
+                                        <div className="text-center py-8">
+                                            <i className="fas fa-spinner fa-spin text-gray-300 text-3xl mb-3"></i>
+                                            <p className="text-sm text-gray-500">Carregando horários...</p>
+                                        </div>
+                                    ) : erroJanelas ? (
+                                        <div className="text-center py-8">
+                                            <i className="fas fa-triangle-exclamation text-red-300 text-3xl mb-3"></i>
+                                            <p className="text-sm text-red-600">{erroJanelas}</p>
+                                            <p className="text-xs text-gray-400 mt-1">Tente novamente em instantes.</p>
+                                        </div>
+                                    ) : disponibilidades.length === 0 ? (
                                         <div className="text-center py-8">
                                             <i className="fas fa-calendar-times text-gray-300 text-3xl mb-3"></i>
                                             <p className="text-sm text-gray-500">Nenhum horário disponível.</p>

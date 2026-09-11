@@ -104,8 +104,10 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         try {
             const body = {
                 enderecoOrigem: `${endereco}, ${numero}`,
-                latOrigem: user.latitude || -19.9167,
-                lngOrigem: user.longitude || -43.9345,
+                // Sem latOrigem/lngOrigem de propósito. O servidor geocodifica o
+                // endereço desta coleta e, só se isso falhar, recorre ao endereço
+                // do perfil. Enviar a coordenada do perfil aqui fazia toda coleta
+                // cair no mesmo ponto, porque o servidor aceita o que vem pronto.
                 modeloPreco: modeloPreco,
                 precoSugerido: (modeloPreco === 'fixo' || modeloPreco === 'fixo_negociavel') ? parseFloat(precoSugerido) : null,
                 quantidadeEstimada: quantidade,
