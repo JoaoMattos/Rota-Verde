@@ -38,10 +38,24 @@
         'js/main.jsx'
     ];
 
+    // Versão herdada da própria tag <script> em index.html.
+    //
+    // Sem isso as correções não chegavam ao usuário: o .htaccess do servidor
+    // manda guardar javascript por uma semana, e o navegador servia o arquivo
+    // antigo sem sequer revalidar. Basta trocar o ?v= no index.html para que
+    // todos os .jsx passem a ser buscados de novo.
+    var VERSAO = (function () {
+        var tag = document.currentScript ||
+                  document.querySelector('script[src*="loader.js"]');
+        var achado = tag && tag.src && tag.src.match(/[?&]v=([^&]+)/);
+        return achado ? achado[1] : '';
+    })();
+
     for (var i = 0; i < jsxFiles.length; i++) {
         try {
+            var endereco = jsxFiles[i] + (VERSAO ? '?v=' + VERSAO : '');
             var xhr = new XMLHttpRequest();
-            xhr.open('GET', jsxFiles[i], false); // síncrono
+            xhr.open('GET', endereco, false); // síncrono
             xhr.send(null);
 
             if (xhr.status === 200 || xhr.status === 0) { // status 0 = file://
@@ -51,7 +65,7 @@
                 script.textContent = compiled;
                 document.body.appendChild(script);
             } else {
-                console.error('Erro ao carregar ' + jsxFiles[i] + ': HTTP ' + xhr.status);
+                console.error('Erro ao carregar ' + endereco + ': HTTP ' + xhr.status);
             }
         } catch (error) {
             console.error('Erro ao carregar componente ' + jsxFiles[i] + ':', error);
