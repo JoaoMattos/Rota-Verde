@@ -3,7 +3,13 @@
 // O gerador vê todas as propostas que recebeu nas suas coletas
 // Pode aceitar (define comprador) ou recusar (libera para outros)
 // ===================================================================
-const PropostasRecebidas = ({ user, onNavigateChat }) => {
+const PropostasRecebidas = ({ user, onNavigateChat, coletas = [] }) => {
+    // Compra por preco fixo nao gera negociacao: pelo diagrama, o aceite e
+    // direto e o vendedor so recebe notificacao. Sem listar essas compras aqui,
+    // o contador do menu marcava 1 e a tela aparecia vazia.
+    const comprasDiretas = coletas.filter(c =>
+        c.user_id === user.id && c.comprador_id && c.status !== 'Pendente'
+    );
     const [propostas, setPropostas] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(null);
@@ -210,8 +216,44 @@ const PropostasRecebidas = ({ user, onNavigateChat }) => {
                 </div>
             )}
 
+            {/* COMPRAS DIRETAS PELO PRECO ANUNCIADO */}
+            {comprasDiretas.length > 0 && (
+                <div className="mb-6">
+                    <h3 className="text-lg font-semibold mb-3 text-gray-700">
+                        Compradas pelo preço anunciado ({comprasDiretas.length})
+                    </h3>
+                    <p className="text-sm text-gray-500 mb-3">
+                        Estas coletas foram adquiridas pelo valor que você publicou, sem negociação.
+                    </p>
+                    {comprasDiretas.map(c => (
+                        <Card key={c.collection_id} className="mb-3">
+                            <div className="flex justify-between items-start gap-4">
+                                <div>
+                                    <p className="font-semibold text-gray-800">
+                                        {c.materiais ? c.materiais.join(', ') : 'Coleta'} — {c.quantidade || 'N/D'}
+                                    </p>
+                                    <p className="text-sm text-gray-600 mt-0.5">{c.address}</p>
+                                    <p className="text-xs text-gray-500 mt-1">Situação: {c.status}</p>
+                                </div>
+                                <div className="text-right shrink-0">
+                                    <p className="text-lg font-bold text-green-700">
+                                        R$ {Number(c.preco_final || c.preco_sugerido || 0).toFixed(2).replace('.', ',')}
+                                    </p>
+                                    {onNavigateChat && (
+                                        <button onClick={() => onNavigateChat(c.collection_id)}
+                                            className="text-sm text-blue-600 hover:underline mt-1">
+                                            Abrir conversa
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        </Card>
+                    ))}
+                </div>
+            )}
+
             {/* VAZIO */}
-            {propostas.length === 0 && (
+            {propostas.length === 0 && comprasDiretas.length === 0 && (
                 <Card className="text-center text-gray-500 py-8">
                     <i className="fas fa-inbox text-4xl mb-3 text-gray-300"></i>
                     <p>Nenhuma proposta recebida ainda.</p>

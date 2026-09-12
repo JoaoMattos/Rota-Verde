@@ -234,10 +234,10 @@ const App = () => {
         switch (currentView) {
             case 'cadastrar': return <CadastrarResiduo user={auth.user} onColetaCriada={handleColetaCriada} />;
             case 'minhas-coletas': return <MinhasColetasUsuario coletas={minhasColetas} />;
-            case 'gestao': return <GestaoDeRotas coletas={coletas} onViewProfile={setProfileUserId} filters={mapFilters} />;
+            case 'gestao': return <GestaoDeRotas coletas={coletas} onViewProfile={setProfileUserId} filters={mapFilters} onColetasAtualizadas={setColetas} />;
             case 'minha-rota': return <MinhaRota coletas={coletas} onCompleteCollection={handleCompleteCollection} />;
             case 'minhas-compras': return <MinhasCompras coletas={coletas} user={auth.user} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} onFinalizarEntrega={handleFinalizarEntrega} />;
-            case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} />;
+            case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} coletas={coletas} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} />;
             case 'relatorios': return <Relatorios coletas={coletas} />;
             case 'chat': return (
                 <div className="h-full flex flex-col">

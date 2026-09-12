@@ -48,6 +48,10 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     }, [fluxoEtapa, coleta.collection_id]);
 
     const isMyColeta = coleta.user_id === user.id;
+    // Coleta ja negociada ou agendada nao volta a aceitar compra. Sem esta
+    // guarda o botao continuava ativo sobre um card fechado, e o servidor
+    // respondia com erro depois do clique.
+    const disponivelParaCompra = coleta.status === 'Pendente';
 
     const addNotif = (msg, type) => {
         setNotificacoes(prev => [{ id: Date.now(), msg, type }, ...prev].slice(0, 3));
@@ -59,7 +63,8 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         setIsLoading(true); setError('');
         try {
             await fakeApi.aceitarPrecoFixo(coleta.collection_id);
-            addNotif('Compra aceita! Escolha a data.', 'success');
+            addNotif('Compra confirmada pelo preço anunciado. Escolha a data da coleta.', 'success');
+            if (onUpdate) onUpdate();
             onExpandir('agendamento');
         } catch (err) {
             setError(err.message || 'Erro ao comprar');
@@ -72,7 +77,8 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         setIsLoading(true); setError('');
         try {
             await fakeApi.enviarProposta(coleta.collection_id, parseFloat(valorProposta), justificativa);
-            addNotif('Proposta enviada!', 'success');
+            addNotif('Proposta enviada. Aguarde a resposta do vendedor.', 'success');
+            if (onUpdate) onUpdate();
             onExpandir('aguardando');
         } catch (err) {
             setError(err.message || 'Erro');
@@ -85,7 +91,8 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         setIsLoading(true); setError('');
         try {
             const result = await fakeApi.agendarColeta(coleta.collection_id, selectedSlot.id);
-            addNotif('Agendado!', 'success');
+            addNotif('Coleta agendada. O vendedor foi notificado.', 'success');
+            if (onUpdate) onUpdate();
             const tipos = result.agendamento?.tiposLogistica || ['retirada'];
             if (tipos.length === 1) {
                 await fakeApi.definirLogistica(coleta.collection_id, tipos[0]);
@@ -110,7 +117,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                 }
             }
             await fakeApi.definirLogistica(coleta.collection_id, selectedTipo, mpt, vf);
-            addNotif('Entrega definida!', 'success');
+            addNotif('Modalidade de entrega definida.', 'success');
             onExpandir('aguardando-entrega');
         } catch (err) {
             setError(err.message || 'Erro');
@@ -122,7 +129,8 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         setIsLoading(true); setError('');
         try {
             await fakeApi.finalizarEntrega(coleta.collection_id);
-            addNotif('Compra finalizada!', 'success');
+            addNotif('Recebimento confirmado. Operação concluída.', 'success');
+            if (onUpdate) onUpdate();
             onExpandir('concluida');
         } catch (err) {
             setError(err.message || 'Erro');
@@ -192,6 +200,19 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                     <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Endereço</p>
                                     <p className="text-sm text-gray-800 mt-0.5">{coleta.address || 'N/D'}</p>
                                 </div>
+                                {/* O valor fica aqui, e nao junto dos botoes: no bloco de
+                                    acoes ele sumia assim que o painel expandia para o
+                                    agendamento, justo quando o comprador mais precisa ve-lo. */}
+                                {coleta.preco_sugerido && (
+                                    <div>
+                                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">
+                                            {coleta.preco_final ? 'Valor acordado' : 'Valor anunciado'}
+                                        </p>
+                                        <p className="text-xl font-bold text-green-700 mt-0.5">
+                                            R$ {Number(coleta.preco_final || coleta.preco_sugerido).toFixed(2).replace('.', ',')}
+                                        </p>
+                                    </div>
+                                )}
                                 {coleta.observacoes && (
                                     <div>
                                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Observações</p>
@@ -201,13 +222,9 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                             </div>
 
                             {/* AÇÕES (quando não expandido e não é minha coleta) */}
-                            {!isExpanded && !isMyColeta && (
+                            {!isExpanded && !isMyColeta && disponivelParaCompra && (
                                 <div className="mt-5 pt-4 border-t">
                                     {error && <p className="text-xs text-red-600 mb-3 bg-red-50 p-2 rounded">{error}</p>}
-
-                                    {(coleta.modelo_preco === 'fixo' || coleta.modelo_preco === 'fixo_negociavel') && coleta.preco_sugerido && (
-                                        <p className="text-2xl font-bold text-green-700 mb-3">R$ {Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}</p>
-                                    )}
 
                                     {coleta.modelo_preco === 'fixo' && (
                                         <button onClick={handleComprarFixo} disabled={isLoading} className="w-full py-3 bg-green-600 text-white text-base font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors">
