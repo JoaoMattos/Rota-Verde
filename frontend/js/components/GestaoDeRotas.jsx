@@ -3,7 +3,7 @@
 // Clique no marcador → abre CardFlutuanteCompra centralizado
 // Dentro do card: botões de ação → expande para o lado com animação
 // ===================================================================
-const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
+const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }) => {
     const [selectedColeta, setSelectedColeta] = useState(null);
     const [fluxoEtapa, setFluxoEtapa] = useState(null);
     const [isExpanded, setIsExpanded] = useState(false);
@@ -56,14 +56,26 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters }) => {
     };
 
     // Após ação de compra, atualizar coletas
+    // Recarrega a lista sem fechar o card.
+    //
+    // A lista precisa voltar para o estado do App, senao a compra so aparece em
+    // "Minhas Compras" depois de recarregar a pagina inteira. Fechar aqui seria
+    // pior: o comprador perde o painel justo quando vai escolher a data.
     const handleUpdate = async () => {
         try {
-            const updatedColetas = await fakeApi.getColetas();
-            // Não temos acesso ao setColetas do App, mas podemos fechar o card
-            handleFechar();
-            // Forçar re-render recarregando a página de forma leve
-            window.location.hash = '#';
-        } catch (e) {}
+            const atualizadas = await fakeApi.getColetas();
+            if (onColetasAtualizadas) onColetasAtualizadas(atualizadas);
+
+            // O card aberto guarda uma copia propria; sem isto ele continuaria
+            // exibindo status e preco anteriores a acao que acabou de ocorrer.
+            setSelectedColeta(anterior => {
+                if (!anterior) return anterior;
+                const fresca = atualizadas.find(c => c.collection_id === anterior.collection_id);
+                return fresca || anterior;
+            });
+        } catch (e) {
+            console.error('Falha ao atualizar coletas:', e.message);
+        }
     };
 
     const user = JSON.parse(localStorage.getItem('authUser') || '{}');

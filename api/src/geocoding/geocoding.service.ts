@@ -29,9 +29,11 @@ interface DadosDoCep {
  * um ponto no Rio Grande do Sul para um CEP de Belo Horizonte, interpretando o
  * sufixo como número de casa.
  *
- * Como nenhum serviço gratuito de CEP é confiável sozinho — BrasilAPI e
- * AwesomeAPI erram por mais de 10 km, cada uma em CEPs diferentes —, consultamos
- * as duas e usamos o centroide do bairro como árbitro para escolher entre elas.
+ * Entre os serviços gratuitos de CEP, a AwesomeAPI é a única com precisão
+ * intramunicipal. A BrasilAPI devolve o centroide do município: consultada em
+ * 12/09/2026 com seis CEPs de bairros distintos de Belo Horizonte, respondeu a
+ * mesma coordenada para todos. Serve como rede de segurança quando a primeira
+ * não responde, nunca como preferência.
  */
 @Injectable()
 export class GeocodingService {
@@ -45,11 +47,6 @@ export class GeocodingService {
     process.env.GEOCODING_INTERVALO_MS ?? 1100,
   );
   private readonly timeoutMs = Number(process.env.GEOCODING_TIMEOUT_MS ?? 8000);
-
-  /** Distância acima da qual o candidato é descartado em favor do árbitro. */
-  private readonly toleranciaKm = Number(
-    process.env.GEOCODING_TOLERANCIA_KM ?? 15,
-  );
 
   private readonly cache = new Map<string, Coordenadas | null>();
   private readonly cacheMax = 500;
@@ -88,59 +85,37 @@ export class GeocodingService {
     const chave = `cep:${cep}`;
     if (this.cache.has(chave)) return this.cache.get(chave) ?? null;
 
-    const [brasilApi, awesome] = await Promise.all([
-      this.consultarBrasilApi(cep),
-      this.consultarAwesomeApi(cep),
-    ]);
-
-    const candidatos = [brasilApi?.coordenadas, awesome?.coordenadas].filter(
-      (c): c is Coordenadas => !!c,
-    );
-
-    const dados = brasilApi?.dados ?? awesome?.dados ?? null;
-    const arbitro = dados ? await this.centroideDoBairro(dados) : null;
-
-    const escolhido = this.escolherCandidato(candidatos, arbitro);
-    this.guardarNoCache(chave, escolhido);
-
-    if (!escolhido) {
-      this.logger.warn(`Nenhum provedor resolveu o CEP ${cep}`);
+    // A AwesomeAPI resolve no nível do logradouro; a BrasilAPI, medida em
+    // 12/09/2026 contra seis CEPs de Belo Horizonte — Barreiro, Centro,
+    // Savassi, Pampulha, Buritis e Gameleira —, devolveu para todos eles a
+    // mesma coordenada, -19.92083 e -43.93778. É o centroide do município, e
+    // por isso ela só entra quando a primeira não responde: dentro de uma
+    // cidade, sua resposta empilha toda oferta no mesmo ponto.
+    const awesome = await this.consultarAwesomeApi(cep);
+    if (awesome?.coordenadas) {
+      this.guardarNoCache(chave, awesome.coordenadas);
+      return awesome.coordenadas;
     }
 
-    return escolhido;
-  }
+    const brasilApi = await this.consultarBrasilApi(cep);
+    if (brasilApi?.coordenadas) {
+      this.logger.warn(
+        `CEP ${cep} resolvido apenas pela BrasilAPI; precisão de município`,
+      );
+      this.guardarNoCache(chave, brasilApi.coordenadas);
+      return brasilApi.coordenadas;
+    }
 
-  /**
-   * Escolhe entre os candidatos usando o árbitro como referência.
-   *
-   * Sem árbitro, fica o primeiro candidato. Com árbitro, fica o mais próximo
-   * dele. Se nem esse estiver dentro da tolerância, fica o próprio árbitro, que
-   * ao menos acerta a região.
-   */
-  private escolherCandidato(
-    candidatos: Coordenadas[],
-    arbitro: Coordenadas | null,
-  ): Coordenadas | null {
-    if (candidatos.length === 0) return arbitro;
-    if (!arbitro) return candidatos[0];
+    // Último recurso antes de desistir: centroide do bairro pelo Nominatim,
+    // que é ruim para logradouro mas aceitável para bairro e cidade.
+    const dados = awesome?.dados ?? brasilApi?.dados ?? null;
+    const centroide = dados ? await this.centroideDoBairro(dados) : null;
 
-    const maisProximo = candidatos.reduce((a, b) =>
-      this.distanciaKm(a, arbitro) <= this.distanciaKm(b, arbitro) ? a : b,
-    );
-
-    return this.distanciaKm(maisProximo, arbitro) <= this.toleranciaKm
-      ? maisProximo
-      : arbitro;
-  }
-
-  /** Distância aproximada em quilômetros, suficiente para comparar candidatos. */
-  private distanciaKm(a: Coordenadas, b: Coordenadas): number {
-    const dLat = (a.latitude - b.latitude) * 111;
-    const dLng =
-      (a.longitude - b.longitude) *
-      111 *
-      Math.cos((a.latitude * Math.PI) / 180);
-    return Math.hypot(dLat, dLng);
+    this.guardarNoCache(chave, centroide);
+    if (!centroide) {
+      this.logger.warn(`Nenhum provedor resolveu o CEP ${cep}`);
+    }
+    return centroide;
   }
 
   private coordenadaValida(lat: unknown, lng: unknown): Coordenadas | null {
