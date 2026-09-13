@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net">
   <diagram name="Página-1" id="pvwekat_AySAkX7E4dtR">
-    <mxGraphModel dx="1917" dy="618" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="4935" dy="2094" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -13,8 +13,10 @@
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-2" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Card de residuo" vertex="1">
           <mxGeometry height="30" width="60" x="135" y="207.5" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-11" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-10" value="">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="ona0nj-CJ_a3x-VGY5L4-11" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.546;entryY=0.026;entryDx=0;entryDy=0;entryPerimeter=0;" target="ona0nj-CJ_a3x-VGY5L4-38" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="440" y="222.4999999999999" as="targetPoint" />
+          </mxGeometry>
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-13" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-12" value="">
           <mxGeometry relative="1" as="geometry" />
@@ -26,13 +28,7 @@
           <mxGeometry height="30" width="60" x="295" y="200" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-9" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Fixo" vertex="1">
-          <mxGeometry height="30" width="60" x="380" y="192.5" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-40" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-38">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-10" parent="1" style="whiteSpace=wrap;html=1;" value="Notificação que a operação foi aceita" vertex="1">
-          <mxGeometry height="60" width="120" x="440" y="192.5" as="geometry" />
+          <mxGeometry height="30" width="60" x="490" y="192.5" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-12" parent="1" style="whiteSpace=wrap;html=1;" value="" vertex="1">
           <mxGeometry height="60" width="120" x="265" y="390" as="geometry" />
@@ -101,252 +97,240 @@
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-34" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Não" vertex="1">
           <mxGeometry height="30" width="60" x="10" y="300" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-43" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-38" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" value="">
+        <mxCell id="ona0nj-CJ_a3x-VGY5L4-43" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-38" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="L3JYjSLrKjUCdWhsI9XX-2" value="">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="850" y="382.5" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-38" parent="1" style="whiteSpace=wrap;html=1;" value="Escolha a data e o horario&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;Cada data e hora tem que ter informações se o vendedor tem disponibilidade para entregar, retirada ou somente transportadora&lt;/div&gt;" vertex="1">
-          <mxGeometry height="135" width="190" x="570" y="315" as="geometry" />
+        <mxCell id="ona0nj-CJ_a3x-VGY5L4-38" parent="1" style="whiteSpace=wrap;html=1;" value="Escolha a data e o horario&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;Cada data e hora tem que ter informações se o vendedor tem disponibilidade para entregar, retirada ou somente transportadora&lt;br&gt;&lt;br&gt;E alem disso mostra as datas e horas que o vendedor tem disponibilidade com base na agenda dele comparado com a dc comprador igual a agenda do google&lt;/div&gt;" vertex="1">
+          <mxGeometry height="204" width="280" x="600" y="288" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-41" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="&lt;font style=&quot;font-size: 36px;&quot;&gt;&lt;b style=&quot;&quot;&gt;Operação de compra de residuos&lt;/b&gt;&lt;/font&gt;" vertex="1">
           <mxGeometry height="90" width="656" x="4" y="50" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-48" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-45" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-47" value="">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-20" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-45" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-66">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-54" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-45" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-53">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-45" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="A data escolhida foi somente um modelo de entrega expecifico ?" vertex="1">
-          <mxGeometry height="121" width="150" x="840" y="322" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-68" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-47" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-67" value="">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-47" parent="1" style="whiteSpace=wrap;html=1;" value="Ir para pagina de entrega ja com o tipo de entrega definido pelo comprador cadastrado na parte de calendario com data e hora" vertex="1">
-          <mxGeometry height="77.5" width="195" x="1090" y="343.75" as="geometry" />
+        <mxCell id="ona0nj-CJ_a3x-VGY5L4-45" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="O comprador escolhe o tipo de transporte que está disponivel no card de venda" vertex="1">
+          <mxGeometry height="148" width="220" x="1354" y="316.5" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-49" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Sim" vertex="1">
-          <mxGeometry height="30" width="60" x="1000" y="350" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-50" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Não" vertex="1">
-          <mxGeometry height="30" width="60" x="920" y="460" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-56" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-53" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-55" value="">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-53" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Escolha o tipo de entrega" vertex="1">
-          <mxGeometry height="60" width="120" x="855" y="530" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-64" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-55" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" value="">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1250" y="560" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-74" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-55" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-67">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1080" y="460" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-55" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=0;" value="Tipo de entrega" vertex="1">
-          <mxGeometry height="80" width="80" x="1040" y="520" as="geometry" />
+          <mxGeometry height="30" width="60" x="1232" y="356" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-62" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Retirada" vertex="1">
-          <mxGeometry height="30" width="60" x="1241" y="435" as="geometry" />
+          <mxGeometry height="30" width="60" x="1630" y="360" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-65" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Entrega" vertex="1">
-          <mxGeometry height="30" width="60" x="1140" y="530" as="geometry" />
+          <mxGeometry height="30" width="60" x="1459" y="535" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-70" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-66" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" value="">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1305" y="730" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-25" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-66" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-67">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-73" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-66" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-67">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1460" y="560" />
-              <mxPoint x="1460" y="490" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-125" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-66" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="L3JYjSLrKjUCdWhsI9XX-98">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-66" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="Entrega pelo comprador ou por empresa de transporte" vertex="1">
-          <mxGeometry height="140" width="110" x="1250" y="490" as="geometry" />
+          <mxGeometry height="140" width="110" x="1409" y="591" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-81" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-67" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-80" value="">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-31" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-67" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-80">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-67" parent="1" style="whiteSpace=wrap;html=1;" value="FInalização da entrega" vertex="1">
-          <mxGeometry height="60" width="120" x="1575" y="460" as="geometry" />
+        <mxCell id="ona0nj-CJ_a3x-VGY5L4-67" parent="1" style="whiteSpace=wrap;html=1;" value="FInalização da parte de entrega" vertex="1">
+          <mxGeometry height="60" width="120" x="1795" y="360" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-77" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Entrega pelo comprador" vertex="1">
-          <mxGeometry height="30" width="60" x="1370" y="520" as="geometry" />
+          <mxGeometry height="30" width="160" x="1594" y="625" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-114" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-78" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-107">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-30" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-80" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-85">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-78" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Card criado automaticamente de tranporte" vertex="1">
-          <mxGeometry height="60" width="120" x="1250" y="730" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-79" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Entrega por terceiros" vertex="1">
-          <mxGeometry height="30" width="60" x="1310" y="660" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-83" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-80" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-82" value="">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-138" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-80" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-85">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-80" parent="1" style="whiteSpace=wrap;html=1;" value="Processo de pagamento" vertex="1">
-          <mxGeometry height="60" width="120" x="1910" y="460" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-82" parent="1" style="whiteSpace=wrap;html=1;" value="Processo de calculo de comisão reirando uma porcentagem de 2% do valor da compra e 2% da venda e 1% e do transpote" vertex="1">
-          <mxGeometry height="170" width="190" x="1875" y="635" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-84" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Backend" vertex="1">
-          <mxGeometry height="30" width="60" x="1970" y="560" as="geometry" />
+        <mxCell id="ona0nj-CJ_a3x-VGY5L4-80" parent="1" style="whiteSpace=wrap;html=1;" value="Processo de pagamento&lt;br&gt;&lt;br&gt;Assim que é aceito a proposta de data e hora pelo vendedor na parte de minhas compras tem que abrir uma segundo tela com a finalização de pagamento de forma real" vertex="1">
+          <mxGeometry height="121" width="230" x="2030" y="330" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-88" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-85" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-87" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-85" parent="1" style="whiteSpace=wrap;html=1;" value="Aba de compra concluida" vertex="1">
-          <mxGeometry height="68" width="130" x="2120" y="456" as="geometry" />
+        <mxCell id="ona0nj-CJ_a3x-VGY5L4-85" parent="1" style="whiteSpace=wrap;html=1;" value="Aba de mensagem de compra concluida" vertex="1">
+          <mxGeometry height="68" width="130" x="2360" y="356" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-93" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-87" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-92" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-87" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="Quer enviar mensagem para o comprador" vertex="1">
-          <mxGeometry height="113" width="110" x="2320" y="433.5" as="geometry" />
+          <mxGeometry height="113" width="110" x="2560" y="333.5" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-91" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Não" vertex="1">
-          <mxGeometry height="30" width="60" x="2440" y="462" as="geometry" />
+          <mxGeometry height="30" width="60" x="2680" y="360" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-92" parent="1" style="whiteSpace=wrap;html=1;" value="Asim que clicar na opção sera levado automaticamente para o campo do chat direto para a conversa do comprador" vertex="1">
-          <mxGeometry height="90" width="185" x="2282.5" y="652" as="geometry" />
+          <mxGeometry height="90" width="185" x="2522.5" y="565" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-95" parent="1" style="ellipse;html=1;shape=endState;fillColor=#000000;strokeColor=#ff0000;" value="" vertex="1">
-          <mxGeometry height="80" width="90" x="2860" y="452" as="geometry" />
+          <mxGeometry height="80" width="90" x="3090" y="350" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-96" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Sim" vertex="1">
-          <mxGeometry height="30" width="60" x="2370" y="582" as="geometry" />
+          <mxGeometry height="30" width="60" x="2610" y="495" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-97" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="processo finalizado mas essa operação tem que está com andamento em suas rotas&lt;br&gt;&lt;br&gt;Alem disso o comprador tem que aparecer de uma forma especial no chat só se o cliente acessar&amp;nbsp;" vertex="1">
-          <mxGeometry height="130" width="210" x="2511" y="427" as="geometry" />
+          <mxGeometry height="130" width="210" x="2751" y="325" as="geometry" />
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-98" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-87" style="endArrow=none;html=1;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-97" value="">
           <mxGeometry height="50" relative="1" width="50" as="geometry">
-            <mxPoint x="2470" y="522" as="sourcePoint" />
-            <mxPoint x="2520" y="472" as="targetPoint" />
+            <mxPoint x="2710" y="435" as="sourcePoint" />
+            <mxPoint x="2760" y="385" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-99" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-97" style="endArrow=none;html=1;rounded=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="ona0nj-CJ_a3x-VGY5L4-95" value="">
           <mxGeometry height="50" relative="1" width="50" as="geometry">
-            <mxPoint x="2470" y="522" as="sourcePoint" />
-            <mxPoint x="2520" y="472" as="targetPoint" />
+            <mxPoint x="2710" y="435" as="sourcePoint" />
+            <mxPoint x="2760" y="385" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="ona0nj-CJ_a3x-VGY5L4-100" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-92" style="endArrow=classic;startArrow=classic;html=1;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-97" value="">
           <mxGeometry height="50" relative="1" width="50" as="geometry">
             <Array as="points">
-              <mxPoint x="2616" y="697" />
+              <mxPoint x="2856" y="610" />
             </Array>
-            <mxPoint x="2470" y="522" as="sourcePoint" />
-            <mxPoint x="2520" y="472" as="targetPoint" />
+            <mxPoint x="2710" y="435" as="sourcePoint" />
+            <mxPoint x="2760" y="385" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-105" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-103" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-67">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-9" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=0;exitDx=0;exitDy=0;" target="ona0nj-CJ_a3x-VGY5L4-17">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-103" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Enquanto a empresa de transporte aceita, fica com uma mensagem de pop up minimizada esperando aceitar e o fluxo irá seguir para não travar o usuario" vertex="1">
-          <mxGeometry height="90" width="190" x="1540" y="715" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-21" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-45">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-106" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-107" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-115" value="">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-2" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="O Vendedor aceitou a compra" vertex="1">
+          <mxGeometry height="121" width="150" x="1020" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-10" parent="1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;" value="Não" vertex="1">
+          <mxGeometry height="30" width="80" x="945" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-23" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-45" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-67">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-33" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-80">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-32" parent="1" style="shape=callout;whiteSpace=wrap;html=1;perimeter=calloutPerimeter;" value="Backend&lt;br&gt;Processo de calculo de comisão reirando uma porcentagem de 1% do valor da compra e 1% da venda e 1% e do transpote" vertex="1">
+          <mxGeometry height="148" width="160" x="2110" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-96" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-98" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="L3JYjSLrKjUCdWhsI9XX-101">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-98" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Card criado automaticamente de tranporte" vertex="1">
+          <mxGeometry height="60" width="120" x="1404" y="783.5" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-127" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-99" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-67">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-99" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Enquanto a empresa de transporte aceita, fica com uma mensagem de pop up minimizada esperando aceitar e o fluxo irá seguir para não travar o usuario" vertex="1">
+          <mxGeometry height="90" width="190" x="1760" y="753.5" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-100" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-101" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="L3JYjSLrKjUCdWhsI9XX-104" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1310" y="1080" as="targetPoint" />
+            <mxPoint x="1464" y="1133.5" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-107" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="" vertex="1">
-          <mxGeometry height="115" width="110" x="1255" y="870" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-108" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="preço é fixo ou Variavel (Leilão)" vertex="1">
-          <mxGeometry height="40" width="60" x="1280" y="900" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-110" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Variavel (Leilão)" vertex="1">
-          <mxGeometry height="30" width="60" x="1310" y="1005" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-115" parent="1" style="whiteSpace=wrap;html=1;" value="" vertex="1">
-          <mxGeometry height="60" width="120" x="1250" y="1090" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-116" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Solicitação de preço" vertex="1">
-          <mxGeometry height="30" width="60" x="1280" y="1105" as="geometry" />
-        </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-118" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-119" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-125" value="">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-130" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-101" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="L3JYjSLrKjUCdWhsI9XX-121">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-119" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="Aceitou ?" vertex="1">
-          <mxGeometry height="80" width="80" x="1271" y="1200" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-101" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="115" width="120" x="1405" y="916" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-120" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-115" style="endArrow=none;html=1;rounded=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="ona0nj-CJ_a3x-VGY5L4-119" value="">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-102" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="preço é fixo ou Variavel (Leilão) de transporte" vertex="1">
+          <mxGeometry height="40" width="60" x="1436" y="953.5" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-103" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Variavel (Leilão)" vertex="1">
+          <mxGeometry height="30" width="60" x="1464" y="1058.5" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-104" parent="1" style="whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="60" width="120" x="1406" y="1141" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-105" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Solicitação de preço" vertex="1">
+          <mxGeometry height="30" width="60" x="1430" y="1156" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-106" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-107" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="L3JYjSLrKjUCdWhsI9XX-112" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-107" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="Aceitou ?" vertex="1">
+          <mxGeometry height="80" width="80" x="1425" y="1253.5" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-108" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-104" style="endArrow=none;html=1;rounded=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="L3JYjSLrKjUCdWhsI9XX-107" value="">
           <mxGeometry height="50" relative="1" width="50" as="geometry">
-            <mxPoint x="1396" y="1050" as="sourcePoint" />
-            <mxPoint x="1446" y="1000" as="targetPoint" />
+            <mxPoint x="1550" y="1103.5" as="sourcePoint" />
+            <mxPoint x="1600" y="1053.5" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-121" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Sim" vertex="1">
-          <mxGeometry height="30" width="60" x="1470" y="1220" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-109" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Sim" vertex="1">
+          <mxGeometry height="30" width="60" x="1624" y="1273.5" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-135" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-119" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;exitX=0.917;exitY=0.533;exitDx=0;exitDy=0;exitPerimeter=0;" target="ona0nj-CJ_a3x-VGY5L4-134">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-110" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-107" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;exitX=0.917;exitY=0.533;exitDx=0;exitDy=0;exitPerimeter=0;" target="L3JYjSLrKjUCdWhsI9XX-121">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1344" y="1245" />
-              <mxPoint x="1635" y="1245" />
+              <mxPoint x="1498.42" y="1298.5" />
+              <mxPoint x="1855" y="1298.5" />
             </Array>
-            <mxPoint x="1546" y="1245.032258064516" as="sourcePoint" />
-            <mxPoint x="1635" y="990" as="targetPoint" />
+            <mxPoint x="1700" y="1298.532258064516" as="sourcePoint" />
+            <mxPoint x="1789" y="1043.5" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-123" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Não" vertex="1">
-          <mxGeometry height="30" width="60" x="1121" y="1210" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-111" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Não" vertex="1">
+          <mxGeometry height="30" width="60" x="1275" y="1263.5" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-124" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-125" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" target="ona0nj-CJ_a3x-VGY5L4-127" value="">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-139" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-112" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="L3JYjSLrKjUCdWhsI9XX-114">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-125" parent="1" style="whiteSpace=wrap;html=1;" value="Notificação que o preço foi recusado" vertex="1">
-          <mxGeometry height="60" width="120" x="936" y="1210" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-112" parent="1" style="whiteSpace=wrap;html=1;" value="Notificação que o preço foi recusado" vertex="1">
+          <mxGeometry height="60" width="120" x="1090" y="1263.5" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-126" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-127" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-115" value="">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-113" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-114" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="L3JYjSLrKjUCdWhsI9XX-104" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1246" y="1120" as="targetPoint" />
+            <mxPoint x="1400" y="1173.5" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-127" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="Vai tentar outra proposta ?&amp;nbsp;" vertex="1">
-          <mxGeometry height="100" width="120" x="936" y="1070" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-114" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="Vai tentar outra proposta ?&amp;nbsp;" vertex="1">
+          <mxGeometry height="100" width="120" x="1090" y="1121" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-128" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Sim" vertex="1">
-          <mxGeometry height="30" width="60" x="1121" y="1080" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-115" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Sim" vertex="1">
+          <mxGeometry height="30" width="60" x="1275" y="1133.5" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-137" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-131" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-115">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-116" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-117" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="L3JYjSLrKjUCdWhsI9XX-104">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-131" parent="1" style="shape=callout;whiteSpace=wrap;html=1;perimeter=calloutPerimeter;" value="Fica um pop up de aceitar ou não aceitar a proposta de preço da empresa de transporte" vertex="1">
-          <mxGeometry height="110" width="160" x="1430" y="1065" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-117" parent="1" style="shape=callout;whiteSpace=wrap;html=1;perimeter=calloutPerimeter;" value="Fica um pop up de aceitar ou não aceitar a proposta de preço da empresa de transporte" vertex="1">
+          <mxGeometry height="110" width="160" x="1580" y="1116" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-132" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Preço Fixo" vertex="1">
-          <mxGeometry height="30" width="60" x="1440" y="897.5" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-118" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Preço Fixo" vertex="1">
+          <mxGeometry height="30" width="60" x="1630" y="943.5" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-133" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-134" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-107">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-120" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-121" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="L3JYjSLrKjUCdWhsI9XX-99">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-121" parent="1" style="whiteSpace=wrap;html=1;" value="Notificação que a operação foi aceita" vertex="1">
+          <mxGeometry height="60" width="120" x="1795" y="943.5" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-132" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-131" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="L3JYjSLrKjUCdWhsI9XX-98">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-131" parent="1" style="shape=callout;whiteSpace=wrap;html=1;perimeter=calloutPerimeter;" value="O Vendedor tem que colocar o preço da entrega, o aplicativo calcula como sugestão e o dinheiro quem paga é do dinheiro do final da operação da venda do residuo então se for entrega terceira o preço final aumenta" vertex="1">
+          <mxGeometry height="171.5" width="204" x="1120" y="727.75" as="geometry" />
+        </mxCell>
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-136" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-133" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-45">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1200" y="912.5" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="1538" y="510" />
+              <mxPoint x="1538" y="484.5" />
+              <mxPoint x="1464" y="484.5" />
+            </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-136" edge="1" parent="1" source="ona0nj-CJ_a3x-VGY5L4-134" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-103">
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-137" edge="1" parent="1" source="L3JYjSLrKjUCdWhsI9XX-133" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="ona0nj-CJ_a3x-VGY5L4-66">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ona0nj-CJ_a3x-VGY5L4-134" parent="1" style="whiteSpace=wrap;html=1;" value="Notificação que a operação foi aceita" vertex="1">
-          <mxGeometry height="60" width="120" x="1575" y="897.5" as="geometry" />
+        <mxCell id="L3JYjSLrKjUCdWhsI9XX-133" parent="1" style="shape=callout;whiteSpace=wrap;html=1;perimeter=calloutPerimeter;" value="O sistema alerta ao comprador que a entrega do residuo irá aumentar ao preço final da compra do residuo como um frete" vertex="1">
+          <mxGeometry height="121" width="190" x="1574" y="464" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
