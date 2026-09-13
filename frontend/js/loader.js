@@ -26,6 +26,7 @@
         'js/components/UserAppLayout.jsx',
         'js/components/MinhaRota.jsx',
         'js/components/Relatorios.jsx',
+        'js/components/SeletorDeLocal.jsx',
         'js/components/CadastrarResiduo.jsx',
         'js/components/MinhasColetasUsuario.jsx',
         'js/components/MinhasCompras.jsx',

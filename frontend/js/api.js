@@ -195,6 +195,11 @@ const fakeApi = {
         if (updatedData.number) body.numero = updatedData.number;
         if (updatedData.sobre !== undefined) body.sobre = updatedData.sobre;
         if (updatedData.telefone) body.telefone = updatedData.telefone;
+        // O modal já enviava latitude e longitude; era aqui que elas sumiam, por
+        // o corpo ser montado campo a campo. Sem isto o perfil nunca ganha
+        // coordenada, e a coleta que depende dela como último recurso falha.
+        if (updatedData.latitude != null) body.latitude = updatedData.latitude;
+        if (updatedData.longitude != null) body.longitude = updatedData.longitude;
 
         const response = await fetch(`${API_BASE_URL}/users/me`, {
             method: 'PATCH',

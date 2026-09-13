@@ -69,6 +69,58 @@ export class GeocodingService {
     return this.resolverPorTexto(e);
   }
 
+  /**
+   * Consulta cada provedor isoladamente e relata o que cada um respondeu.
+   *
+   * Ignora o cache de propósito: o valor de existir é revelar o que o servidor
+   * consegue alcançar agora, e uma resposta guardada esconderia exatamente
+   * isso. Só leitura, sem efeito colateral.
+   */
+  async diagnosticar(cepBruto: string) {
+    const cep = this.normalizarCep(cepBruto);
+    if (!cep) {
+      return { erro: 'Informe um CEP com oito dígitos.' };
+    }
+
+    const sondar = async (
+      nome: string,
+      executar: () => Promise<{ coordenadas: Coordenadas | null } | null>,
+    ) => {
+      const inicio = Date.now();
+      try {
+        const r = await executar();
+        return {
+          provedor: nome,
+          alcancavel: r !== null,
+          coordenadas: r?.coordenadas ?? null,
+          ms: Date.now() - inicio,
+        };
+      } catch (erro) {
+        return {
+          provedor: nome,
+          alcancavel: false,
+          coordenadas: null,
+          ms: Date.now() - inicio,
+          erro: erro instanceof Error ? erro.message : String(erro),
+        };
+      }
+    };
+
+    const provedores = [
+      await sondar('awesomeapi', () => this.consultarAwesomeApi(cep)),
+      await sondar('brasilapi', () => this.consultarBrasilApi(cep)),
+    ];
+
+    const vencedor = provedores.find((p) => p.coordenadas) ?? null;
+
+    return {
+      cep,
+      provedores,
+      escolhido: vencedor ? vencedor.provedor : null,
+      coordenadas: vencedor ? vencedor.coordenadas : null,
+    };
+  }
+
   // ================= CAMINHO PRINCIPAL: CEP =================
 
   private normalizarCep(cep?: string | null): string | null {

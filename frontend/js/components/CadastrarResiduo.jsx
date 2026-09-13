@@ -19,6 +19,9 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
     // tem CEP diferente, e sem isso a oferta cairia no lugar errado.
     const [cep, setCep] = useState(user.cep || '');
     const [buscandoCep, setBuscandoCep] = useState(false);
+    // Coordenada confirmada pelo usuário no mapa. Enquanto for nula, o servidor
+    // tenta resolver sozinho pelo CEP — o que nem sempre acerta o bairro.
+    const [local, setLocal] = useState(null);
 
     // Preenche o endereço a partir do CEP, como já acontece no cadastro.
     const buscarCep = async (valor) => {
@@ -130,10 +133,12 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                 // É o CEP que o servidor usa para achar a coordenada. Sem ele a
                 // busca recai no texto do endereço, que o Nominatim não resolve.
                 cepOrigem: cep || undefined,
-                // Sem latOrigem/lngOrigem de propósito. O servidor geocodifica o
-                // endereço desta coleta e, só se isso falhar, recorre ao endereço
-                // do perfil. Enviar a coordenada do perfil aqui fazia toda coleta
-                // cair no mesmo ponto, porque o servidor aceita o que vem pronto.
+                // A coordenada vem do pino que o usuário confirmou no mapa, e é a
+                // única fonte confiável: nenhum serviço gratuito de CEP acerta o
+                // número do imóvel. Se ele pular a confirmação, vai sem coordenada
+                // e o servidor resolve pelo CEP, com precisão de bairro.
+                latOrigem: local ? local.lat : undefined,
+                lngOrigem: local ? local.lng : undefined,
                 modeloPreco: modeloPreco,
                 precoSugerido: (modeloPreco === 'fixo' || modeloPreco === 'fixo_negociavel') ? parseFloat(precoSugerido) : null,
                 quantidadeEstimada: quantidade,
@@ -151,7 +156,7 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                 }))
             };
 
-            const response = await fetch('https://rota-verde-api.onrender.com/api/coletas', {
+            const response = await fetch(`${API_BASE_URL}/coletas`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -243,10 +248,15 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                                 {buscandoCep ? 'Buscando endereço...' : 'O CEP define a posição no mapa.'}
                             </span>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 mb-3">
                             <input type="text" className="flex-1 px-4 py-3 border rounded-lg" placeholder="Rua, Bairro, Cidade" value={endereco} onChange={e => setEndereco(e.target.value)} />
                             <input type="text" className="w-24 px-4 py-3 border rounded-lg" placeholder="Nº" value={numero} onChange={e => setNumero(e.target.value)} />
                         </div>
+                        <p className="text-xs text-gray-600 mb-2">
+                            Confirme no mapa onde o comprador deve chegar. Arraste o pino se ele
+                            não estiver exatamente no local.
+                        </p>
+                        <SeletorDeLocal cep={cep} valorInicial={local} onConfirmar={setLocal} />
                     </div>
                     <div>
                         <label className="block text-base font-medium text-gray-700 mb-2">Observações (Opcional)</label>

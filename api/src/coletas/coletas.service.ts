@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
@@ -10,6 +11,8 @@ import type { ColetaStatus } from '@prisma/client';
 
 @Injectable()
 export class ColetasService {
+  private readonly logger = new Logger(ColetasService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly geocoding: GeocodingService,
@@ -195,7 +198,14 @@ export class ColetasService {
       coletaData.latOrigem,
       coletaData.lngOrigem,
     );
-    if (informada) return informada;
+    if (informada) {
+      // Estes três registros existem porque, por semanas, foi impossível saber
+      // de fora qual ramo produziu a coordenada — e era sempre o ramo errado.
+      this.logger.log(
+        `Origem da coleta: coordenada informada pelo cliente (${informada.latitude}, ${informada.longitude})`,
+      );
+      return informada;
+    }
 
     const geocodificada = await this.geocoding.geocodificar({
       endereco: coletaData.enderecoOrigem,
@@ -203,7 +213,13 @@ export class ColetasService {
       cidade: coletaData.cidadeOrigem,
       estado: coletaData.estadoOrigem,
     });
-    if (geocodificada) return geocodificada;
+    if (geocodificada) {
+      this.logger.log(
+        `Origem da coleta: geocodificada do cep ${coletaData.cepOrigem ?? 'ausente'} ` +
+          `(${geocodificada.latitude}, ${geocodificada.longitude})`,
+      );
+      return geocodificada;
+    }
 
     const gerador = await this.prisma.usuario.findUnique({
       where: { id: userId },
@@ -213,7 +229,13 @@ export class ColetasService {
       gerador?.latitude,
       gerador?.longitude,
     );
-    if (doGerador) return doGerador;
+    if (doGerador) {
+      this.logger.warn(
+        `Origem da coleta: recorreu ao perfil do gerador ${userId} ` +
+          `(${doGerador.latitude}, ${doGerador.longitude}) — geocodificação não resolveu`,
+      );
+      return doGerador;
+    }
 
     throw new BadRequestException(
       'Não foi possível determinar a localização do endereço informado. ' +
