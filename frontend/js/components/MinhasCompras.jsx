@@ -1,8 +1,70 @@
 // ===================================================================
 // MINHAS COMPRAS — Histórico e acompanhamento de compras do usuário
 // ===================================================================
-const MinhasCompras = ({ coletas, user, onNavigateChat, onFinalizarEntrega }) => {
+const MinhasCompras = ({ coletas, user, onNavigateChat, onFinalizarEntrega, onAtualizar }) => {
     const [filtroStatus, setFiltroStatus] = useState('todos');
+
+    // Confirmação de recebimento: qual compra está sendo confirmada, a imagem
+    // escolhida e o estado do envio.
+    const [confirmando, setConfirmando] = useState(null);
+    const [evidencia, setEvidencia] = useState(null);
+    const [enviando, setEnviando] = useState(false);
+    const [erroEvidencia, setErroEvidencia] = useState('');
+
+    // Reduz a imagem antes de enviar. A foto vai como data URL dentro do
+    // registro da coleta, porque o disco da hospedagem é efêmero e ainda não há
+    // provedor de armazenamento. Sem reduzir, foto de celular estoura o limite
+    // de 2 MB que o servidor impõe.
+    const prepararImagem = (arquivo) => {
+        setErroEvidencia('');
+        if (!arquivo) return;
+        if (!arquivo.type || arquivo.type.indexOf('image/') !== 0) {
+            setErroEvidencia('Escolha um arquivo de imagem.');
+            return;
+        }
+
+        const leitor = new FileReader();
+        leitor.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                const LADO_MAX = 1280;
+                const escala = Math.min(1, LADO_MAX / Math.max(img.width, img.height));
+                const tela = document.createElement('canvas');
+                tela.width = Math.round(img.width * escala);
+                tela.height = Math.round(img.height * escala);
+                tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+                setEvidencia(tela.toDataURL('image/jpeg', 0.8));
+            };
+            img.onerror = () => setErroEvidencia('Nao foi possivel ler a imagem.');
+            img.src = leitor.result;
+        };
+        leitor.onerror = () => setErroEvidencia('Nao foi possivel ler o arquivo.');
+        leitor.readAsDataURL(arquivo);
+    };
+
+    const confirmarRecebimento = async () => {
+        if (!evidencia) {
+            setErroEvidencia('Anexe a foto do material recebido.');
+            return;
+        }
+        setEnviando(true);
+        setErroEvidencia('');
+        try {
+            await fakeApi.finalizarEntrega(confirmando, null, null, [evidencia]);
+            window.showToast && window.showToast({
+                type: 'success',
+                title: 'Recebimento confirmado',
+                message: 'A compra foi concluida.',
+            });
+            setConfirmando(null);
+            setEvidencia(null);
+            if (onAtualizar) onAtualizar();
+        } catch (err) {
+            setErroEvidencia(err.message || 'Nao foi possivel confirmar.');
+        } finally {
+            setEnviando(false);
+        }
+    };
 
     const minhasCompras = coletas.filter(c => c.comprador_id === user.id);
 
@@ -148,12 +210,17 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onFinalizarEntrega }) =>
 
                                 {/* Ações */}
                                 <div className="mt-3 pt-3 border-t flex gap-2">
-                                    {(compra.status === 'Agendada' || compra.status === 'Em Trânsito') && (
+                                    {compra.status === 'Agendada' && (
+                                        <p className="text-sm text-gray-500 py-2">
+                                            Aguardando o vendedor iniciar a entrega.
+                                        </p>
+                                    )}
+                                    {compra.status === 'Em Trânsito' && confirmando !== compra.collection_id && (
                                         <button
-                                            onClick={() => onFinalizarEntrega && onFinalizarEntrega(compra.collection_id)}
+                                            onClick={() => { setConfirmando(compra.collection_id); setEvidencia(null); setErroEvidencia(''); }}
                                             className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700"
                                         >
-                                            <i className="fas fa-check mr-1"></i> Finalizar Entrega
+                                            <i className="fas fa-camera mr-1"></i> Confirmar recebimento
                                         </button>
                                     )}
                                     {compra.status === 'Recolhida' && (
@@ -165,6 +232,36 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onFinalizarEntrega }) =>
                                         </button>
                                     )}
                                 </div>
+
+                                {confirmando === compra.collection_id && (
+                                    <div className="mt-3 pt-3 border-t space-y-3">
+                                        <p className="text-sm text-gray-700">
+                                            Anexe uma foto do material recebido. Ela fica registrada como
+                                            comprovação da entrega.
+                                        </p>
+                                        <input type="file" accept="image/*" className="text-sm"
+                                            onChange={e => prepararImagem(e.target.files && e.target.files[0])} />
+
+                                        {evidencia && (
+                                            <img src={evidencia} alt="Evidência do recebimento"
+                                                style={{ maxHeight: '180px' }} className="rounded-lg border" />
+                                        )}
+                                        {erroEvidencia && (
+                                            <p className="text-sm text-red-600">{erroEvidencia}</p>
+                                        )}
+
+                                        <div className="flex gap-2">
+                                            <button onClick={confirmarRecebimento} disabled={!evidencia || enviando}
+                                                className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg disabled:bg-gray-300">
+                                                {enviando ? 'Enviando...' : 'Confirmar e concluir'}
+                                            </button>
+                                            <button onClick={() => { setConfirmando(null); setEvidencia(null); setErroEvidencia(''); }}
+                                                className="px-4 py-2 border border-gray-300 text-sm rounded-lg">
+                                                Cancelar
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
                             </Card>
                         );
                     })}

@@ -623,6 +623,31 @@ export class ComprasService {
       );
     }
 
+    // Quem confirma o recebimento e o comprador, e precisa comprovar. Sem
+    // evidencia a confirmacao vira palavra contra palavra, e e ela que fecha a
+    // transacao e dispara a comissao.
+    const ehComprador = coleta.compradorId === userId;
+    const fotos = (data.fotos ?? []).filter(
+      (f) => typeof f === 'string' && f.trim().length > 0,
+    );
+
+    if (ehComprador && fotos.length === 0) {
+      throw new BadRequestException(
+        'Anexe ao menos uma imagem comprovando o recebimento do material.',
+      );
+    }
+
+    // Guardadas como data URL na propria coleta: o disco da hospedagem e
+    // efemero e nao ha provedor de armazenamento ainda. O limite evita que um
+    // anexo grande inche a linha.
+    const LIMITE_POR_FOTO = 2 * 1024 * 1024;
+    const excedente = fotos.find((f) => f.length > LIMITE_POR_FOTO);
+    if (excedente) {
+      throw new BadRequestException(
+        'Cada imagem deve ter no máximo 2 MB. Reduza a resolução e tente novamente.',
+      );
+    }
+
     // Atualizar quantidade real nos materiais (se informado)
     if (data.quantidadeRealKg && coleta.materiais.length > 0) {
       await this.prisma.material.update({
@@ -638,6 +663,7 @@ export class ComprasService {
         status: 'finalizada',
         finalizadaEm: new Date(),
         expiraEm: null, // Remove timer
+        ...(fotos.length > 0 ? { fotos } : {}),
       },
       include: {
         materiais: true,
@@ -839,10 +865,16 @@ export class ComprasService {
       );
     }
 
-    // Se já tem comprador com compra confirmada (agendada+), bloquear
-    if (coleta.compradorId && coleta.compradorId !== compradorId && !['disponivel', 'negociando'].includes(coleta.status)) {
+    // Uma coleta com comprador definido esta fechada, qualquer que seja o
+    // status. A condicao anterior exigia status FORA de disponivel/negociando,
+    // mas a guarda acima ja garantira que esta dentro — nunca disparava.
+    //
+    // Coleta em 'negociando' com compradorId nulo segue aberta de proposito:
+    // sao apenas propostas em aberto, e o vendedor ainda vai escolher entre
+    // elas. Varios compradores podem concorrer pela mesma coleta.
+    if (coleta.compradorId && coleta.compradorId !== compradorId) {
       throw new BadRequestException(
-        'Esta coleta já foi confirmada por outro comprador.',
+        'Esta coleta já foi fechada com outro comprador.',
       );
     }
 

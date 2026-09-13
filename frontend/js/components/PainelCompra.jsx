@@ -48,10 +48,15 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     }, [fluxoEtapa, coleta.collection_id]);
 
     const isMyColeta = coleta.user_id === user.id;
-    // Coleta ja negociada ou agendada nao volta a aceitar compra. Sem esta
-    // guarda o botao continuava ativo sobre um card fechado, e o servidor
-    // respondia com erro depois do clique.
-    const disponivelParaCompra = coleta.status === 'Pendente';
+    // O que fecha a coleta e ter comprador definido, nao o status.
+    //
+    // Exigir status 'Pendente' tirava as acoes de todo mundo assim que UMA
+    // proposta chegava, porque a primeira proposta ja move a coleta para
+    // 'negociando'. Mas propostas em aberto nao fecham negocio: varios
+    // compradores devem poder concorrer, e o vendedor escolhe entre eles pelo
+    // motivo que quiser, inclusive a localizacao.
+    const disponivelParaCompra =
+        !coleta.comprador_id && !['Recolhida', 'Cancelada'].includes(coleta.status);
 
     const addNotif = (msg, type) => {
         setNotificacoes(prev => [{ id: Date.now(), msg, type }, ...prev].slice(0, 3));
@@ -60,6 +65,19 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     // ==================== AÇÕES ====================
 
     const handleComprarFixo = async () => {
+        // Sem esta confirmacao o clique fechava negocio na hora, e nao havia
+        // como voltar atras: reabrir o card mostrava tudo desabilitado, o que
+        // parecia defeito quando era a compra ja efetivada.
+        const valor = Number(coleta.preco_sugerido || 0)
+            .toFixed(2).replace('.', ',');
+        const ok = window.confirm(
+            `Comprar por R$ ${valor}?
+
+` +
+            'O valor anunciado é aceito na hora e a coleta fica reservada para você.',
+        );
+        if (!ok) return;
+
         setIsLoading(true); setError('');
         try {
             await fakeApi.aceitarPrecoFixo(coleta.collection_id);
@@ -351,12 +369,20 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                 </div>
                             )}
 
+                            {/* A confirmacao de recebimento NAO mora aqui.
+                                Ela pertence a "Minhas Compras", na aba Em
+                                Transito, onde o comprador anexa a evidencia.
+                                No card do mapa ela aparecia antes de a entrega
+                                sequer comecar. */}
                             {fluxoEtapa === 'aguardando-entrega' && (
                                 <div className="text-center py-8 space-y-4">
                                     <i className="fas fa-truck text-blue-500 text-3xl"></i>
                                     <h4 className="font-bold text-gray-800">Aguardando entrega</h4>
                                     <p className="text-sm text-gray-500">Material a caminho ou pronto para retirada.</p>
-                                    <button onClick={handleFinalizar} disabled={isLoading} className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg disabled:bg-gray-400">{isLoading ? '...' : '✅ Confirmar Recebimento'}</button>
+                                    <p className="text-xs text-gray-500 mt-2">
+                                        Quando receber o material, confirme em <strong>Minhas Compras</strong>,
+                                        na aba Em Trânsito, anexando a foto do que chegou.
+                                    </p>
                                 </div>
                             )}
 
