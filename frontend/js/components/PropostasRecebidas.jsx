@@ -3,7 +3,31 @@
 // O gerador vê todas as propostas que recebeu nas suas coletas
 // Pode aceitar (define comprador) ou recusar (libera para outros)
 // ===================================================================
-const PropostasRecebidas = ({ user, onNavigateChat, coletas = [] }) => {
+const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar }) => {
+    const [iniciando, setIniciando] = useState(null);
+
+    // A coleta agendada fica parada até alguém declarar que a entrega começou.
+    // O backend já tinha a transição start_transit; nada no front a acionava, e
+    // por isso a aba "Em Trânsito" do comprador nunca recebia nada.
+    const iniciarEntrega = async (coletaId) => {
+        setIniciando(coletaId);
+        try {
+            await fakeApi.alterarStatusColeta(coletaId, 'start_transit');
+            window.showToast && window.showToast({
+                type: 'success',
+                title: 'Entrega iniciada',
+                message: 'O comprador já pode confirmar o recebimento.',
+            });
+            if (onAtualizar) onAtualizar();
+        } catch (err) {
+            window.showToast && window.showToast({
+                type: 'error', title: 'Erro', message: err.message,
+            });
+        } finally {
+            setIniciando(null);
+        }
+    };
+
     // Compra por preco fixo nao gera negociacao: pelo diagrama, o aceite e
     // direto e o vendedor so recebe notificacao. Sem listar essas compras aqui,
     // o contador do menu marcava 1 e a tela aparecia vazia.
@@ -241,8 +265,15 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [] }) => {
                                     </p>
                                     {onNavigateChat && (
                                         <button onClick={() => onNavigateChat(c.collection_id)}
-                                            className="text-sm text-blue-600 hover:underline mt-1">
+                                            className="text-sm text-blue-600 hover:underline mt-1 block ml-auto">
                                             Abrir conversa
+                                        </button>
+                                    )}
+                                    {c.status === 'Agendada' && (
+                                        <button onClick={() => iniciarEntrega(c.collection_id)}
+                                            disabled={iniciando === c.collection_id}
+                                            className="mt-2 px-3 py-2 bg-green-600 text-white text-xs font-semibold rounded-lg disabled:bg-gray-300">
+                                            {iniciando === c.collection_id ? 'Iniciando...' : 'Iniciar entrega'}
                                         </button>
                                     )}
                                 </div>

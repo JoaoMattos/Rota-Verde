@@ -427,6 +427,18 @@ const fakeApi = {
     },
 
     // ==================== FINALIZAÇÃO E PAGAMENTO ====================
+    // O backend ja expunha PATCH /coletas/:id/status com a maquina de
+    // transicoes (approve, start_transit, complete, cancel). Nada no front
+    // chamava, e por isso a aba "Em Transito" nunca recebia nenhuma coleta.
+    alterarStatusColeta: async (coletaId, action) => {
+        const response = await fetch(`${API_BASE_URL}/coletas/${coletaId}/status`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ action })
+        });
+        return await handleResponse(response);
+    },
+
     finalizarEntrega: async (coletaId, quantidadeRealKg, observacoes, fotos) => {
         const body = {};
         if (quantidadeRealKg) body.quantidadeRealKg = quantidadeRealKg;

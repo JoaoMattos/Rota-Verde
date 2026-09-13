@@ -216,6 +216,16 @@ const App = () => {
     // Não precisamos mais de handlers aqui para o mapa
 
     // ================== HANDLER FINALIZAR ENTREGA ==================
+    // Recarrega a lista do servidor. Várias telas precisam disso depois de uma
+    // ação que muda o estado da coleta, e cada uma reimplementava o próprio.
+    const recarregarColetas = async () => {
+        try {
+            setColetas(await fakeApi.getColetas());
+        } catch (err) {
+            console.error('Falha ao recarregar coletas:', err.message);
+        }
+    };
+
     const handleFinalizarEntrega = async (collectionId) => {
         if (!confirm('Confirma que o material foi recebido?')) return;
         try {
@@ -236,8 +246,8 @@ const App = () => {
             case 'minhas-coletas': return <MinhasColetasUsuario coletas={minhasColetas} />;
             case 'gestao': return <GestaoDeRotas coletas={coletas} onViewProfile={setProfileUserId} filters={mapFilters} onColetasAtualizadas={setColetas} />;
             case 'minha-rota': return <MinhaRota coletas={coletas} onCompleteCollection={handleCompleteCollection} />;
-            case 'minhas-compras': return <MinhasCompras coletas={coletas} user={auth.user} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} onFinalizarEntrega={handleFinalizarEntrega} />;
-            case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} coletas={coletas} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} />;
+            case 'minhas-compras': return <MinhasCompras coletas={coletas} user={auth.user} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} onFinalizarEntrega={handleFinalizarEntrega} onAtualizar={recarregarColetas} />;
+            case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} coletas={coletas} onNavigateChat={(id) => { setActiveChatId(id); setCurrentView('chat'); }} onAtualizar={recarregarColetas} />;
             case 'relatorios': return <Relatorios coletas={coletas} />;
             case 'chat': return (
                 <div className="h-full flex flex-col">
