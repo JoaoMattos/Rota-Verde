@@ -419,11 +419,16 @@ export class ComprasService {
     const agendadaPara = new Date(dia);
     agendadaPara.setHours(horaInicio.getHours(), horaInicio.getMinutes(), 0, 0);
 
-    // Atualizar coleta
+    // A escolha da data NAO fecha mais a venda.
+    //
+    // Pelo processo reescrito, o vendedor precisa aceitar a compra depois que o
+    // comprador escolhe data e hora — ele pode olhar o destino e concluir que
+    // nao compensa. O status segue em 'negociando' com agendadaPara preenchido,
+    // o que representa "aguardando aceite do vendedor", e so o aceite dele leva
+    // a 'agendada'.
     const updated = await this.prisma.coleta.update({
       where: { id: coletaId },
       data: {
-        status: 'agendada',
         agendadaPara,
       },
       include: {
@@ -437,8 +442,9 @@ export class ComprasService {
     await this.criarNotificacao(
       coleta.geradorId,
       'coleta_agendada',
-      'Coleta agendada!',
-      `Sua coleta foi agendada para ${dia.toLocaleDateString('pt-BR')}. Prepare o material!`,
+      'Compra aguardando sua resposta',
+      `Um comprador escolheu ${dia.toLocaleDateString('pt-BR')} para a coleta. ` +
+        'Aceite ou recuse a compra.',
       { coletaId, disponibilidadeId, agendadaPara },
     );
 
@@ -446,7 +452,7 @@ export class ComprasService {
     const tiposLogistica = disponibilidade.tiposLogistica as string[];
 
     return {
-      message: 'Coleta agendada com sucesso',
+      message: 'Data enviada. Aguardando o vendedor aceitar a compra.',
       coleta: updated,
       agendamento: {
         dia: disponibilidade.dia,
@@ -461,6 +467,140 @@ export class ComprasService {
   // ============================================================
   // TIPO DE ENTREGA / LOGÍSTICA (Sprint 3)
   // ============================================================
+
+  /**
+   * Devolve a coleta ao mercado, desfazendo uma compra que nao se concluiu.
+   *
+   * Usado tanto pela desistencia do comprador quanto pela recusa do vendedor.
+   * Libera a janela reservada: sem isso o horario ficava preso para sempre,
+   * porque listarDisponibilidades filtra reservado = false.
+   */
+  private async reverterParaDisponivel(coletaId: number) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.disponibilidade.updateMany({
+        where: { coletaId, reservado: true },
+        data: { reservado: false, reservadoPor: null, reservadoEm: null },
+      });
+
+      return tx.coleta.update({
+        where: { id: coletaId },
+        data: {
+          status: 'disponivel',
+          compradorId: null,
+          precoFinal: null,
+          agendadaPara: null,
+          expiraEm: null,
+          tipoLogistica: null,
+        },
+      });
+    });
+  }
+
+  /**
+   * Comprador desiste de uma compra ainda nao aceita pelo vendedor.
+   *
+   * Existe porque interromper a compra deixava a coleta presa: o comprador
+   * ficava gravado e o card sumia do mercado sem que ninguem tivesse fechado
+   * negocio. O comportamento esperado e o de qualquer marketplace — abandonou,
+   * a oferta volta para todos.
+   */
+  async desistirCompra(coletaId: number, compradorId: number) {
+    const coleta = await this.prisma.coleta.findUnique({
+      where: { id: coletaId },
+    });
+
+    if (!coleta || !coleta.ativo) {
+      throw new NotFoundException('Coleta não encontrada');
+    }
+
+    if (coleta.compradorId !== compradorId) {
+      throw new ForbiddenException('Você não é o comprador desta coleta');
+    }
+
+    if (coleta.status !== 'negociando') {
+      throw new BadRequestException(
+        'Só é possível desistir enquanto o vendedor não aceitou a compra.',
+      );
+    }
+
+    await this.reverterParaDisponivel(coletaId);
+
+    return { message: 'Compra cancelada. A coleta voltou a ficar disponível.' };
+  }
+
+  /**
+   * Vendedor aceita ou recusa a compra depois da escolha de data e hora.
+   *
+   * Etapa 4 do processo reescrito. A decisao e dele: pode olhar o destino e
+   * concluir que e longe demais, que nao compensa o frete, ou qualquer outro
+   * motivo.
+   */
+  async responderCompra(
+    coletaId: number,
+    geradorId: number,
+    aceitar: boolean,
+    motivo?: string,
+  ) {
+    const coleta = await this.prisma.coleta.findUnique({
+      where: { id: coletaId },
+    });
+
+    if (!coleta || !coleta.ativo) {
+      throw new NotFoundException('Coleta não encontrada');
+    }
+
+    if (coleta.geradorId !== geradorId) {
+      throw new ForbiddenException('Apenas o dono da coleta responde a compra');
+    }
+
+    if (coleta.status !== 'negociando' || !coleta.compradorId) {
+      throw new BadRequestException('Não há compra aguardando resposta nesta coleta.');
+    }
+
+    if (!coleta.agendadaPara) {
+      throw new BadRequestException(
+        'O comprador ainda não escolheu data e hora.',
+      );
+    }
+
+    const compradorId = coleta.compradorId;
+
+    if (!aceitar) {
+      await this.reverterParaDisponivel(coletaId);
+
+      await this.criarNotificacao(
+        compradorId,
+        'coleta_cancelada',
+        'Compra não aceita',
+        motivo
+          ? `O vendedor não pôde aceitar esta compra: ${motivo}`
+          : 'O vendedor não pôde aceitar esta compra desta vez. A coleta voltou a ficar disponível.',
+        { coletaId },
+      );
+
+      return { message: 'Compra recusada. A coleta voltou a ficar disponível.' };
+    }
+
+    const atualizada = await this.prisma.coleta.update({
+      where: { id: coletaId },
+      data: { status: 'agendada' },
+      include: {
+        gerador: { select: { id: true, nomeCompleto: true } },
+        comprador: { select: { id: true, nomeCompleto: true } },
+        materiais: true,
+      },
+    });
+
+    await this.criarNotificacao(
+      compradorId,
+      'compra_aceita',
+      'Compra aceita!',
+      'O vendedor aceitou sua compra. Escolha agora como o material será retirado ou entregue.',
+      { coletaId },
+    );
+
+    return { message: 'Compra aceita.', coleta: atualizada };
+  }
 
   async definirLogistica(
     coletaId: number,

@@ -65,19 +65,6 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     // ==================== AÇÕES ====================
 
     const handleComprarFixo = async () => {
-        // Sem esta confirmacao o clique fechava negocio na hora, e nao havia
-        // como voltar atras: reabrir o card mostrava tudo desabilitado, o que
-        // parecia defeito quando era a compra ja efetivada.
-        const valor = Number(coleta.preco_sugerido || 0)
-            .toFixed(2).replace('.', ',');
-        const ok = window.confirm(
-            `Comprar por R$ ${valor}?
-
-` +
-            'O valor anunciado é aceito na hora e a coleta fica reservada para você.',
-        );
-        if (!ok) return;
-
         setIsLoading(true); setError('');
         try {
             await fakeApi.aceitarPrecoFixo(coleta.collection_id);
@@ -109,7 +96,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         setIsLoading(true); setError('');
         try {
             const result = await fakeApi.agendarColeta(coleta.collection_id, selectedSlot.id);
-            addNotif('Coleta agendada. O vendedor foi notificado.', 'success');
+            addNotif('Data enviada. Aguardando o vendedor aceitar a compra.', 'success');
             if (onUpdate) onUpdate();
             const tipos = result.agendamento?.tiposLogistica || ['retirada'];
             if (tipos.length === 1) {
@@ -376,12 +363,14 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                 sequer comecar. */}
                             {fluxoEtapa === 'aguardando-entrega' && (
                                 <div className="text-center py-8 space-y-4">
-                                    <i className="fas fa-truck text-blue-500 text-3xl"></i>
-                                    <h4 className="font-bold text-gray-800">Aguardando entrega</h4>
-                                    <p className="text-sm text-gray-500">Material a caminho ou pronto para retirada.</p>
+                                    <i className="fas fa-hourglass-half text-yellow-500 text-3xl"></i>
+                                    <h4 className="font-bold text-gray-800">Aguardando o vendedor</h4>
+                                    <p className="text-sm text-gray-500">
+                                        Ele ainda precisa aceitar a compra na data que você escolheu.
+                                    </p>
                                     <p className="text-xs text-gray-500 mt-2">
-                                        Quando receber o material, confirme em <strong>Minhas Compras</strong>,
-                                        na aba Em Trânsito, anexando a foto do que chegou.
+                                        Assim que ele aceitar, você escolhe como o material será
+                                        retirado ou entregue, e conclui o pagamento.
                                     </p>
                                 </div>
                             )}

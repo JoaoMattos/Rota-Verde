@@ -5,6 +5,37 @@
 // ===================================================================
 const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar }) => {
     const [iniciando, setIniciando] = useState(null);
+    const [respondendo, setRespondendo] = useState(null);
+
+    // Compras que escolheram data e hora e esperam a decisão do vendedor.
+    //
+    // Pelo processo, escolher a data não fecha a venda: ele pode olhar o destino
+    // e concluir que é longe demais. Sem esta lista, a compra ficava parada sem
+    // que o vendedor tivesse onde responder.
+    const aguardandoResposta = coletas.filter(c =>
+        c.user_id === user.id && c.comprador_id && c.status === 'Negociando' && c.scheduled_date
+    );
+
+    const responder = async (coletaId, aceitar) => {
+        setRespondendo(coletaId);
+        try {
+            await fakeApi.responderCompra(coletaId, aceitar);
+            window.showToast && window.showToast({
+                type: 'success',
+                title: aceitar ? 'Compra aceita' : 'Compra recusada',
+                message: aceitar
+                    ? 'O comprador foi avisado e vai escolher o transporte.'
+                    : 'A coleta voltou a ficar disponível para outros compradores.',
+            });
+            if (onAtualizar) onAtualizar();
+        } catch (err) {
+            window.showToast && window.showToast({
+                type: 'error', title: 'Erro', message: err.message,
+            });
+        } finally {
+            setRespondendo(null);
+        }
+    };
 
     // A coleta agendada fica parada até alguém declarar que a entrega começou.
     // O backend já tinha a transição start_transit; nada no front a acionava, e
@@ -33,6 +64,8 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar })
     // o contador do menu marcava 1 e a tela aparecia vazia.
     const comprasDiretas = coletas.filter(c =>
         c.user_id === user.id && c.comprador_id && c.status !== 'Pendente'
+        // o que aguarda decisão aparece na seção de cima, não aqui
+        && !(c.status === 'Negociando' && c.scheduled_date)
     );
     const [propostas, setPropostas] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -240,6 +273,53 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar })
                 </div>
             )}
 
+            {/* COMPRAS AGUARDANDO A DECISÃO DO VENDEDOR */}
+            {aguardandoResposta.length > 0 && (
+                <div className="mb-6">
+                    <h3 className="text-lg font-semibold mb-1 text-gray-700">
+                        Aguardando sua resposta ({aguardandoResposta.length})
+                    </h3>
+                    <p className="text-sm text-gray-500 mb-3">
+                        Um comprador escolheu data e hora. Aceite para seguir com a operação,
+                        ou recuse — a coleta volta a ficar disponível.
+                    </p>
+                    {aguardandoResposta.map(c => (
+                        <Card key={c.collection_id} className="mb-3 border-l-4 border-l-yellow-400">
+                            <div className="flex justify-between items-start gap-4 flex-wrap">
+                                <div>
+                                    <p className="font-semibold text-gray-800">
+                                        {c.materiais ? c.materiais.join(', ') : 'Coleta'} — {c.quantidade || 'N/D'}
+                                    </p>
+                                    <p className="text-sm text-gray-600 mt-0.5">{c.address}</p>
+                                    {c.scheduled_date && (
+                                        <p className="text-sm text-gray-700 mt-1">
+                                            Data escolhida: <strong>{c.scheduled_date.split('-').reverse().join('/')}</strong>
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="text-right shrink-0">
+                                    <p className="text-lg font-bold text-green-700 mb-2">
+                                        R$ {Number(c.preco_final || c.preco_sugerido || 0).toFixed(2).replace('.', ',')}
+                                    </p>
+                                    <div className="flex gap-2">
+                                        <button onClick={() => responder(c.collection_id, true)}
+                                            disabled={respondendo === c.collection_id}
+                                            className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg disabled:bg-gray-300">
+                                            {respondendo === c.collection_id ? '...' : 'Aceitar'}
+                                        </button>
+                                        <button onClick={() => responder(c.collection_id, false)}
+                                            disabled={respondendo === c.collection_id}
+                                            className="px-4 py-2 border border-red-400 text-red-600 text-sm font-semibold rounded-lg disabled:opacity-50">
+                                            Recusar
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </Card>
+                    ))}
+                </div>
+            )}
+
             {/* COMPRAS DIRETAS PELO PRECO ANUNCIADO */}
             {comprasDiretas.length > 0 && (
                 <div className="mb-6">
@@ -284,7 +364,7 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar })
             )}
 
             {/* VAZIO */}
-            {propostas.length === 0 && comprasDiretas.length === 0 && (
+            {propostas.length === 0 && comprasDiretas.length === 0 && aguardandoResposta.length === 0 && (
                 <Card className="text-center text-gray-500 py-8">
                     <i className="fas fa-inbox text-4xl mb-3 text-gray-300"></i>
                     <p>Nenhuma proposta recebida ainda.</p>

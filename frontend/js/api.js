@@ -430,6 +430,26 @@ const fakeApi = {
     // O backend ja expunha PATCH /coletas/:id/status com a maquina de
     // transicoes (approve, start_transit, complete, cancel). Nada no front
     // chamava, e por isso a aba "Em Transito" nunca recebia nenhuma coleta.
+    // Compra interrompida volta ao mercado. Sem isto a coleta ficava presa
+    // com um comprador que nunca concluiu, e o card sumia para todo mundo.
+    desistirCompra: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/desistir`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // O vendedor aceita ou recusa a compra depois da escolha de data e hora.
+    responderCompra: async (coletaId, aceitar, motivo) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/responder-compra`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ aceitar, motivo })
+        });
+        return await handleResponse(response);
+    },
+
     alterarStatusColeta: async (coletaId, action) => {
         const response = await fetch(`${API_BASE_URL}/coletas/${coletaId}/status`, {
             method: 'PATCH',
