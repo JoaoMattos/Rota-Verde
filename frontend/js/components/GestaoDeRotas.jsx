@@ -4,6 +4,7 @@
 // Dentro do card: botões de ação → expande para o lado com animação
 // ===================================================================
 const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }) => {
+    const user = JSON.parse(localStorage.getItem('authUser') || '{}');
     const [selectedColeta, setSelectedColeta] = useState(null);
     const [fluxoEtapa, setFluxoEtapa] = useState(null);
     const [isExpanded, setIsExpanded] = useState(false);
@@ -49,7 +50,23 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }
         setIsExpanded(true);
     };
 
+    // Fechar o card no meio da compra cancela a compra.
+    //
+    // Antes a coleta ficava presa: o comprador seguia gravado, o card sumia do
+    // mercado e reabrir mostrava tudo desabilitado, o que parecia defeito. O
+    // comportamento de marketplace e devolver a oferta e deixar tentar de novo.
     const handleFechar = () => {
+        const emCompra = selectedColeta
+            && selectedColeta.comprador_id === user.id
+            && selectedColeta.status === 'Negociando';
+
+        if (emCompra) {
+            fakeApi.desistirCompra(selectedColeta.collection_id)
+                .then(() => fakeApi.getColetas())
+                .then(lista => { if (onColetasAtualizadas) onColetasAtualizadas(lista); })
+                .catch(() => { /* falhando, a expiracao do servidor resolve */ });
+        }
+
         setSelectedColeta(null);
         setFluxoEtapa(null);
         setIsExpanded(false);
@@ -78,7 +95,6 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }
         }
     };
 
-    const user = JSON.parse(localStorage.getItem('authUser') || '{}');
 
     return (
         <div className="h-full -m-4 md:-m-8 relative">

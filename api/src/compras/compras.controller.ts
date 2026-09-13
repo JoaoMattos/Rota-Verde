@@ -101,6 +101,30 @@ export class ComprasController {
   // TIPO DE ENTREGA / LOGÍSTICA (Sprint 3)
   // ============================================================
 
+  @Patch(':coletaId/desistir')
+  async desistirCompra(
+    @Param('coletaId', ParseIntPipe) coletaId: number,
+    @Req() req: Request,
+  ) {
+    const user = req.user as any;
+    return this.comprasService.desistirCompra(coletaId, user.id);
+  }
+
+  @Patch(':coletaId/responder-compra')
+  async responderCompra(
+    @Param('coletaId', ParseIntPipe) coletaId: number,
+    @Req() req: Request,
+    @Body() body: { aceitar: boolean; motivo?: string },
+  ) {
+    const user = req.user as any;
+    return this.comprasService.responderCompra(
+      coletaId,
+      user.id,
+      body.aceitar,
+      body.motivo,
+    );
+  }
+
   @Patch(':coletaId/logistica')
   async definirLogistica(
     @Param('coletaId', ParseIntPipe) coletaId: number,
