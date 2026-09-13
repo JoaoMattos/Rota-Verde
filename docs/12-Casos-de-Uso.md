@@ -310,7 +310,7 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 | 2 | O sistema verifica que quem confirma participa da operação | ✅ |
 | 3 | O sistema registra a quantidade real coletada | 🟡 grava apenas no primeiro material |
 | 4 | O sistema marca a operação como finalizada | ✅ |
-| 5 | O sistema apura 2% sobre a compra, 2% sobre a venda e 1% sobre o frete | ✅ |
+| 5 | O sistema apura 1% sobre a compra, 1% sobre a venda e 1% sobre o frete | ⛔ o código ainda aplica 2% + 2% + 1% |
 | 6 | O sistema registra a transação com os valores apurados | ✅ |
 | 7 | O sistema notifica as partes | ✅ |
 | 8 | O sistema aciona a emissão documental | ⛔ ver UC12 |

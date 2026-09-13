@@ -1,5 +1,10 @@
 # 8 Diagramas de Processos — Rota Verde
 
+> **Atenção — o processo de compra foi reescrito em 13/09/2026.**
+> A descrição vigente está em [13-Processo-de-Compra-Vigente](13-Processo-de-Compra-Vigente.md),
+> com diagrama em `docs/Processo de compras Rota-Verde.drawio`.
+> Onde este documento divergir daquele, vale aquele.
+
 > Documento com todos os fluxos de processos do sistema Rota Verde, incluindo funcionalidades atuais e futuras planejadas.
 
 ---
