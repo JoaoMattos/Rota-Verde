@@ -3,6 +3,8 @@ import { ForbiddenException, BadRequestException } from '@nestjs/common';
 import { ColetasService } from './coletas.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
+import { FreteService } from '../frete/frete.service';
+import { ComprasService } from '../compras/compras.service';
 
 /**
  * `updateStatus` recebia `userId` e nunca o utilizava, de modo que qualquer
@@ -42,6 +44,8 @@ describe('ColetasService — updateStatus restrito aos participantes', () => {
         { provide: PrismaService, useValue: prisma },
         // updateStatus não geocodifica; o dublê existe só para satisfazer a injeção
         { provide: GeocodingService, useValue: { geocodificar: jest.fn() } },
+        { provide: FreteService, useValue: { sugerir: jest.fn(() => ({ valorSugerido: 0 })) } },
+        { provide: ComprasService, useValue: { verificarExpiracao: jest.fn() } },
       ],
     }).compile();
 

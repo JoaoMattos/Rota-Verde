@@ -18,10 +18,22 @@ describe('MensagensService — acesso restrito aos participantes', () => {
   let coleta: any;
 
   const prisma = {
-    coleta: { findUnique: jest.fn(async () => coleta) },
+    coleta: {
+      findUnique: jest.fn(async () => coleta),
+      findMany: jest.fn(async () => []),
+    },
     mensagem: {
       findMany: jest.fn(async () => []),
       create: jest.fn(async ({ data }: any) => ({ id: 1, ...data })),
+      // Abrir a conversa passou a contar quantas mensagens do outro chegaram
+      // depois da última leitura, para o selo de "Novo" e o contador.
+      count: jest.fn(async () => 0),
+      groupBy: jest.fn(async () => []),
+    },
+    // Tabela nova: é ela que registra o primeiro acesso e apaga o selo.
+    conversaLeitura: {
+      upsert: jest.fn(async () => ({ id: 1 })),
+      findMany: jest.fn(async () => []),
     },
   };
 

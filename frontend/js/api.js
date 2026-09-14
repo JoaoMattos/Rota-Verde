@@ -132,6 +132,15 @@ const fakeApi = {
             quantidade: c.quantidadeEstimada || '',
             observacoes: c.observacoes,
             scheduled_date: c.agendadaPara ? c.agendadaPara.split('T')[0] : null,
+            // agendada_para carrega data E hora. scheduled_date fica como está
+            // porque só tem a data e há tela dependendo desse recorte.
+            agendada_para: c.agendadaPara || null,
+            preco_frete: c.precoFrete || null,
+            frete_sugerido: c.freteSugerido || null,
+            // União das modalidades das janelas, calculada pelo servidor. Quem
+            // manda no que o comprador pode escolher continua sendo a janela
+            // reservada, que é o recorte mais restritivo.
+            modalidades_entrega: c.modalidadesEntrega || [],
             expira_em: c.expiraEm || null
         }));
     },
@@ -363,11 +372,25 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
+    // ==================== FRETE ====================
+    // A fórmula da sugestão mora só no servidor. O front pergunta e mostra;
+    // recalcular aqui criaria uma segunda verdade livre para divergir da que
+    // fica gravada em frete_sugerido.
+    sugerirFrete: async (materiais, cepOrigem) => {
+        const response = await fetch(`${API_BASE_URL}/frete/sugestao`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ materiais, cepOrigem })
+        });
+        return await handleResponse(response);
+    },
+
     // ==================== LOGÍSTICA / TRANSPORTE ====================
-    definirLogistica: async (coletaId, tipoLogistica, modeloPrecoTransporte, valorFreteFixo) => {
+    // O preço do frete agora é do vendedor, definido na criação do card, então
+    // modeloPrecoTransporte e valorFreteFixo saíram: o comprador só escolhe a
+    // modalidade. A resposta traz resumoFinanceiro com o que ele vai pagar.
+    definirLogistica: async (coletaId, tipoLogistica) => {
         const body = { tipoLogistica };
-        if (modeloPrecoTransporte) body.modeloPrecoTransporte = modeloPrecoTransporte;
-        if (valorFreteFixo) body.valorFreteFixo = valorFreteFixo;
         const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/logistica`, {
             method: 'PATCH',
             headers: getAuthHeaders(),
@@ -479,7 +502,67 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
+    // ==================== PAGAMENTOS ====================
+    // Rota pública de propósito: quem avalia o sistema confere em um clique
+    // qual provedor está ligado, sem precisar de conta nem do código.
+    getProvedorPagamento: async () => {
+        const response = await fetch(`${API_BASE_URL}/pagamentos/provedor`);
+        return await handleResponse(response);
+    },
+
+    // cartaoTeste é a chave de um cartão do catálogo de simulação, nunca um
+    // número digitado: aceitar dígitos reais numa tela sem PCI-DSS seria
+    // irresponsável, e guardá-los, ilegal.
+    criarPagamento: async (coletaId, meio, opcoes) => {
+        const body = { meio };
+        const extras = opcoes || {};
+        if (extras.cartaoTeste) body.cartaoTeste = extras.cartaoTeste;
+        if (extras.parcelas) body.parcelas = extras.parcelas;
+        const response = await fetch(`${API_BASE_URL}/pagamentos/${coletaId}`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    getPagamento: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/pagamentos/${coletaId}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // Só o Pix simulado passa por aqui: não existe banco para avisar que o
+    // comprador pagou, então quem fecha o ciclo é o próprio botão da tela.
+    confirmarPagamentoSimulado: async (pagamentoId, resultado) => {
+        const response = await fetch(`${API_BASE_URL}/pagamentos/${pagamentoId}/confirmar-simulado`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ resultado })
+        });
+        return await handleResponse(response);
+    },
+
+    cancelarPagamento: async (pagamentoId) => {
+        const response = await fetch(`${API_BASE_URL}/pagamentos/${pagamentoId}/cancelar`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
     // ==================== MENSAGENS ====================
+    // O selo "Novo" sai daqui: o servidor compara a conversa com o que este
+    // usuário já leu. Uma conversa pode existir sem mensagem nenhuma, que é o
+    // caso de quem acabou de concluir a compra e clicou para falar com o outro.
+    getConversas: async () => {
+        const response = await fetch(`${API_BASE_URL}/mensagens/conversas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
     getMessages: async (collectionId) => {
         try {
             const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}`, {

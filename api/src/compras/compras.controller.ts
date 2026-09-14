@@ -10,6 +10,7 @@ import {
   ParseIntPipe,
 } from '@nestjs/common';
 import { ComprasService } from './compras.service';
+import { DefinirLogisticaDto } from './dto/definir-logistica.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { Request } from 'express';
 
@@ -129,11 +130,7 @@ export class ComprasController {
   async definirLogistica(
     @Param('coletaId', ParseIntPipe) coletaId: number,
     @Req() req: Request,
-    @Body() body: {
-      tipoLogistica: string;
-      modeloPrecoTransporte?: string;
-      valorFreteFixo?: number;
-    },
+    @Body() body: DefinirLogisticaDto,
   ) {
     const user = req.user as any;
     return this.comprasService.definirLogistica(coletaId, user.id, body);

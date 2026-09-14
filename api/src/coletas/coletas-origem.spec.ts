@@ -3,6 +3,8 @@ import { BadRequestException } from '@nestjs/common';
 import { ColetasService } from './coletas.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
+import { FreteService } from '../frete/frete.service';
+import { ComprasService } from '../compras/compras.service';
 
 /**
  * `latOrigem` e `lngOrigem` são obrigatórios no modelo. Antes o cliente
@@ -30,7 +32,23 @@ describe('ColetasService — resolução da origem na criação', () => {
     usuario: { findUnique: jest.fn(async () => usuario) },
   };
 
-  const base = { enderecoOrigem: 'Rua das Flores, 100', observacoes: 'teste' };
+  // A etapa 6 passou a exigir que o card nasca com ao menos uma janela e ao
+  // menos uma modalidade de entrega: sem isso o comprador escolheria um
+  // transporte que o vendedor nao ofereceu. Estes testes tratam da resolucao
+  // da origem, entao a janela aqui e so o minimo para a criacao ser aceita.
+  const base = {
+    enderecoOrigem: 'Rua das Flores, 100',
+    observacoes: 'teste',
+    precoFrete: 80,
+    disponibilidades: [
+      {
+        dia: '2026-09-10',
+        horaInicio: '08:00',
+        horaFim: '12:00',
+        tiposLogistica: ['retirada'],
+      },
+    ],
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -43,6 +61,10 @@ describe('ColetasService — resolução da origem na criação', () => {
         ColetasService,
         { provide: PrismaService, useValue: prisma },
         { provide: GeocodingService, useValue: geocoding },
+        // Dublês: a resolução da origem não calcula frete nem expira compra.
+        // Existem só para satisfazer a injeção.
+        { provide: FreteService, useValue: { sugerir: jest.fn(() => ({ valorSugerido: 0 })) } },
+        { provide: ComprasService, useValue: { verificarExpiracao: jest.fn() } },
       ],
     }).compile();
 
@@ -100,7 +122,14 @@ describe('ColetasService — resolução da origem na criação', () => {
     await service.create(GERADOR, {
       ...base,
       materiais: [{ categoria: 'plastico', descricao: 'PET' }],
-      disponibilidades: [{ dia: '2026-09-10', horaInicio: '08:00', horaFim: '12:00' }],
+      disponibilidades: [
+        {
+          dia: '2026-09-10',
+          horaInicio: '08:00',
+          horaFim: '12:00',
+          tiposLogistica: ['retirada'],
+        },
+      ],
     });
 
     expect(gravado.materiais.create).toHaveLength(1);

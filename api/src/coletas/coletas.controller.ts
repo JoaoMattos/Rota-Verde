@@ -71,11 +71,13 @@ export class ColetasController {
   async cadastrarDisponibilidades(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: Request,
+    // Sem DTO nesta rota, então o ValidationPipe não atua: quem valida
+    // `tiposLogistica` — obrigatório desde esta entrega — é o serviço.
     @Body() body: { disponibilidades: Array<{
       dia: string;
       horaInicio: string;
       horaFim: string;
-      tiposLogistica?: string[];
+      tiposLogistica: string[];
     }> },
   ) {
     const user = req.user as any;

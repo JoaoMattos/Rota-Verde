@@ -7,7 +7,13 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
+import { FreteService } from '../frete/frete.service';
+import { ComprasService } from '../compras/compras.service';
+import { TIPOS_LOGISTICA } from './dto/create-coleta.dto';
 import type { ColetaStatus } from '@prisma/client';
+
+/** A mesma lista do DTO, como `string[]`, para comparar com valor vindo do banco. */
+const MODALIDADES: readonly string[] = TIPOS_LOGISTICA;
 
 @Injectable()
 export class ColetasService {
@@ -16,7 +22,58 @@ export class ColetasService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly geocoding: GeocodingService,
+    // A sugestão de frete é calculada chamando o serviço direto, sem dar uma
+    // volta por HTTP: a regra mora só no backend e o cálculo é puro.
+    private readonly frete: FreteService,
+    // A expiração da compra tem uma implementação só, a de compras. Este serviço
+    // mantinha uma cópia que divergia dela.
+    private readonly compras: ComprasService,
   ) {}
+
+  /**
+   * A união dos `tiposLogistica` de todas as janelas — inclusive as já
+   * reservadas, porque a modalidade que o card anuncia não muda quando um
+   * horário é tomado.
+   *
+   * É derivada na leitura de propósito: o card não tem coluna de modalidades,
+   * para não existirem duas fontes da mesma verdade livres para divergir.
+   *
+   * Sai sempre na ordem canônica, para a tela não receber a mesma lista
+   * embaralhada conforme a ordem em que as janelas foram cadastradas.
+   */
+  private unirModalidades(
+    janelas: Array<{ tiposLogistica?: unknown }> | null | undefined,
+  ): string[] {
+    const encontradas = new Set<string>();
+    // Array.isArray, e nao `?? []`: o que chega aqui pode ser qualquer coisa que
+    // o Prisma devolva, inclusive o objeto de criacao aninhada quando a consulta
+    // nao pediu `include`. Percorrer isso com for..of lanca, e derrubaria a
+    // criacao de uma coleta valida por causa de um campo acessorio.
+    for (const janela of Array.isArray(janelas) ? janelas : []) {
+      for (const tipo of this.lerTiposLogistica(janela?.tiposLogistica)) {
+        encontradas.add(tipo);
+      }
+    }
+    return MODALIDADES.filter((tipo) => encontradas.has(tipo));
+  }
+
+  /**
+   * `tipos_logistica` é coluna JSON. O Prisma devolve o array já convertido, mas
+   * linha gravada como texto volta string — e uma linha herdada em formato
+   * antigo não pode derrubar a listagem inteira.
+   */
+  private lerTiposLogistica(valor: unknown): string[] {
+    let bruto = valor;
+    if (typeof bruto === 'string') {
+      try {
+        bruto = JSON.parse(bruto);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(bruto)) return [];
+    return bruto.filter((t): t is string => typeof t === 'string');
+  }
 
   async findAll(filters: {
     status?: ColetaStatus;
@@ -45,6 +102,11 @@ export class ColetasService {
             },
           },
           materiais: true,
+          // Só os tipos: a lista não precisa das janelas em si, precisa da união
+          // delas para dizer ao comprador o que o card aceita.
+          disponibilidades: {
+            select: { tiposLogistica: true },
+          },
           _count: {
             select: { mensagens: true, negociacoes: true },
           },
@@ -56,8 +118,15 @@ export class ColetasService {
       this.prisma.coleta.count({ where }),
     ]);
 
+    // As janelas saem da resposta depois de somadas: entraram só para calcular a
+    // união, e devolvê-las pela metade (sem dia nem hora) confundiria quem lê.
+    const data = coletas.map(({ disponibilidades, ...coleta }) => ({
+      ...coleta,
+      modalidadesEntrega: this.unirModalidades(disponibilidades),
+    }));
+
     return {
-      data: coletas,
+      data,
       meta: {
         total,
         page,
@@ -117,40 +186,23 @@ export class ColetasService {
       throw new NotFoundException('Coleta não encontrada');
     }
 
-    // Verificar expiração em tempo de request (proteção contra cron inativo)
-    if (coleta.expiraEm && new Date() > coleta.expiraEm) {
-      // Só expira se não for terceirizada (ou se tiver limite definido)
-      const temLimiteTransporte = coleta.tipoLogistica !== 'terceirizada';
-      if (temLimiteTransporte && ['negociando', 'agendada'].includes(coleta.status)) {
-        await this.prisma.coleta.update({
-          where: { id },
-          data: {
-            status: 'disponivel',
-            compradorId: null,
-            precoFinal: null,
-            expiraEm: null,
-            tipoLogistica: null,
-          },
-        });
-
-        if (coleta.compradorId) {
-          await this.prisma.notificacao.create({
-            data: {
-              usuarioId: coleta.compradorId,
-              tipo: 'coleta_expirada',
-              titulo: 'Compra expirada',
-              mensagem: 'Sua compra expirou por tempo limite. A coleta voltou a ficar disponível.',
-              dados: { coletaId: id },
-            },
-          });
-        }
-
-        // Retornar coleta atualizada
-        return this.findById(id);
-      }
+    // Expiração verificada no request, porque o cron pode estar parado.
+    //
+    // Quem executa é o serviço de compras: havia aqui uma segunda cópia da mesma
+    // rotina, com a sua própria notificação, e as duas já tinham começado a
+    // divergir. A condição de entrada continua a mesma de antes — só nos status
+    // em que a bola está com o comprador — para esta rota não passar a expirar
+    // coleta que antes ela não expirava.
+    const noPrazoDoComprador = ['negociando', 'agendada'].includes(coleta.status);
+    if (coleta.expiraEm && new Date() > coleta.expiraEm && noPrazoDoComprador) {
+      const expirou = await this.compras.verificarExpiracao(id);
+      if (expirou) return this.findById(id);
     }
 
-    return coleta;
+    return {
+      ...coleta,
+      modalidadesEntrega: this.unirModalidades(coleta.disponibilidades),
+    };
   }
 
   /**
@@ -173,6 +225,50 @@ export class ColetasService {
       throw new BadRequestException(
         'O modelo somente-propostas não aceita preço definido. Remova o valor ou troque o modelo.',
       );
+    }
+  }
+
+  /**
+   * Recusa o card cuja união de modalidades é vazia.
+   *
+   * O DTO já exige ao menos uma modalidade por janela, mas a união é o que o
+   * comprador enxerga e é calculada aqui — a checagem existe para o card não ser
+   * publicado num estado em que ninguém consegue comprá-lo, descoberto só lá na
+   * frente, na hora de agendar.
+   */
+  private validarModalidades(disponibilidades: any[]): void {
+    if (this.unirModalidades(disponibilidades).length === 0) {
+      throw new BadRequestException(
+        'Informe ao menos uma modalidade de entrega nas janelas de data e hora.',
+      );
+    }
+  }
+
+  /**
+   * Congela, ao lado do preço que o vendedor escolheu, o frete que o sistema
+   * sugeriu naquele instante.
+   *
+   * Os parâmetros da fórmula foram arbitrados, não medidos: é a diferença
+   * acumulada entre o sugerido e o cobrado que vai permitir recalibrá-los com
+   * dado real. Por isso a sugestão é registro, não regra — uma falha no cálculo
+   * não pode impedir a publicação do card, já que o valor que vale para a
+   * operação é o que o vendedor informou.
+   */
+  private sugerirFrete(materiais: any[], cepOrigem?: string): number | null {
+    try {
+      const { valorSugerido } = this.frete.sugerir({
+        materiais: (materiais ?? []).map((m: any) => ({
+          categoria: m.categoria,
+          quantidadeEstimadaKg: m.quantidadeEstimadaKg ?? null,
+        })),
+        cepOrigem: cepOrigem ?? null,
+      });
+      return valorSugerido;
+    } catch (erro: any) {
+      this.logger.warn(
+        `Não foi possível congelar a sugestão de frete: ${erro?.message ?? erro}`,
+      );
+      return null;
     }
   }
 
@@ -268,6 +364,8 @@ export class ColetasService {
     const { materiais, disponibilidades, cepOrigem, ...coletaData } = data;
 
     this.validarPreco(coletaData);
+    this.validarModalidades(disponibilidades);
+
     const origem = await this.resolverOrigem(userId, {
       ...coletaData,
       cepOrigem,
@@ -275,10 +373,16 @@ export class ColetasService {
     coletaData.latOrigem = origem.latitude;
     coletaData.lngOrigem = origem.longitude;
 
+    const freteSugerido = this.sugerirFrete(materiais, cepOrigem);
+
     const coleta = await this.prisma.coleta.create({
       data: {
+        // `precoFrete` chega junto de `coletaData` e é o valor que vale para a
+        // operação; `freteSugerido` entra ao lado só como registro do que a
+        // fórmula propôs.
         ...coletaData,
         geradorId: userId,
+        freteSugerido,
         formasPagamento: coletaData.formasPagamento || undefined,
         materiais: materiais?.length
           ? {
@@ -291,16 +395,18 @@ export class ColetasService {
               })),
             }
           : undefined,
-        disponibilidades: disponibilidades?.length
-          ? {
-              create: disponibilidades.map((d: any) => ({
-                dia: new Date(d.dia),
-                horaInicio: new Date(`1970-01-01T${d.horaInicio}`),
-                horaFim: new Date(`1970-01-01T${d.horaFim}`),
-                tiposLogistica: d.tiposLogistica || ['retirada'],
-              })),
-            }
-          : undefined,
+        // Sem ternário de lista vazia: o DTO exige ao menos uma janela e
+        // `validarModalidades` já recusou o que não tem modalidade nenhuma. O
+        // default silencioso de `['retirada']` saiu daqui justamente por
+        // inventar uma modalidade que o vendedor não escolheu.
+        disponibilidades: {
+          create: disponibilidades.map((d: any) => ({
+            dia: new Date(d.dia),
+            horaInicio: new Date(`1970-01-01T${d.horaInicio}`),
+            horaFim: new Date(`1970-01-01T${d.horaFim}`),
+            tiposLogistica: d.tiposLogistica,
+          })),
+        },
       },
       include: {
         materiais: true,
@@ -315,7 +421,12 @@ export class ColetasService {
       },
     });
 
-    return coleta;
+    // A resposta da criação já sai no mesmo formato da leitura, para a tela não
+    // precisar recarregar o card só para descobrir as modalidades.
+    return {
+      ...coleta,
+      modalidadesEntrega: this.unirModalidades(coleta.disponibilidades),
+    };
   }
 
   async updateStatus(
@@ -344,6 +455,21 @@ export class ColetasService {
     if (!participantes.includes(userId)) {
       throw new ForbiddenException(
         'Apenas os participantes da coleta podem alterar o seu status',
+      );
+    }
+
+    // Esta rota é uma segunda máquina de estados, anterior ao fluxo de compra:
+    // 'approve' leva direto a 'agendada' e 'complete' direto a 'finalizada', sem
+    // passar por aceite, logística nem pagamento. Assim que existe comprador, a
+    // operação corre pelo fluxo de compra, e essas duas ações viram uma porta
+    // dos fundos para finalizar uma venda que ninguém pagou.
+    //
+    // 'start_transit' continua aberto de propósito: é por ele que PropostasRecebidas
+    // põe a carga na rua, e fechá-lo agora quebraria a tela.
+    if (coleta.compradorId && ['approve', 'complete'].includes(action)) {
+      throw new BadRequestException(
+        `Esta coleta já tem comprador definido: use o fluxo de compra para avançar. ` +
+          `A ação '${action}' pularia o pagamento.`,
       );
     }
 
@@ -445,7 +571,7 @@ export class ColetasService {
       dia: string;
       horaInicio: string;
       horaFim: string;
-      tiposLogistica?: string[];
+      tiposLogistica: string[];
     }>,
   ) {
     const coleta = await this.prisma.coleta.findUnique({
@@ -472,13 +598,31 @@ export class ColetasService {
           throw new BadRequestException('Cada disponibilidade precisa de dia, horaInicio e horaFim');
         }
 
+        // A rota não tem DTO, então a modalidade é validada aqui. Antes um campo
+        // ausente virava `['retirada']` em silêncio, e o card passava a anunciar
+        // uma modalidade que o vendedor nunca escolheu — e que ele só descobria
+        // quando o comprador aparecia para retirar.
+        const tipos = this.lerTiposLogistica(d.tiposLogistica);
+        if (tipos.length === 0) {
+          throw new BadRequestException(
+            'Cada disponibilidade precisa de ao menos uma modalidade em tiposLogistica',
+          );
+        }
+
+        const invalido = tipos.find((t) => !MODALIDADES.includes(t));
+        if (invalido) {
+          throw new BadRequestException(
+            `tiposLogistica aceita: ${MODALIDADES.join(', ')}`,
+          );
+        }
+
         return this.prisma.disponibilidade.create({
           data: {
             coletaId,
             dia: new Date(d.dia),
             horaInicio: new Date(`1970-01-01T${d.horaInicio}`),
             horaFim: new Date(`1970-01-01T${d.horaFim}`),
-            tiposLogistica: d.tiposLogistica || ['retirada'],
+            tiposLogistica: tipos,
           },
         });
       }),
