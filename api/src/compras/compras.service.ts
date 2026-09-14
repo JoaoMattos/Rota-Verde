@@ -42,10 +42,16 @@ const PRAZO_ACEITE_VENDEDOR_HORAS = 48;
  *
  * Fica em constante porque é ela que a tela mostra ao comprador, e o texto
  * precisa dizer para onde ir — "pagamento pendente" sozinho não ajuda ninguém.
+ *
+ * O texto diz explicitamente que a entrega já a caminho não impede o
+ * pagamento: a compra que estava em trânsito quando este processo entrou no ar
+ * não tem linha de pagamento nenhuma, e quem lesse "conclua o pagamento" sem
+ * essa ressalva concluiria que perdeu a compra em vez de abrir a cobrança.
  */
 const AVISO_PAGAMENTO_PENDENTE =
-  'O pagamento ainda não foi concluído. Conclua o pagamento em Minhas Compras ' +
-  'antes de confirmar o recebimento.';
+  'Esta compra ainda não tem pagamento concluído. Abra a cobrança em Minhas ' +
+  'Compras e conclua o pagamento — mesmo que a entrega já esteja a caminho — ' +
+  'para então confirmar o recebimento.';
 
 @Injectable()
 export class ComprasService {
@@ -503,6 +509,19 @@ export class ComprasService {
       throw new BadRequestException('Este horário já foi reservado');
     }
 
+    // A leitura endurecida vem ANTES da reserva de propósito: janela antiga
+    // pode ter `tiposLogistica` nulo, e ler direto como array quebrava com 500
+    // depois de o slot já estar preso — o horário ficava reservado para uma
+    // compra que a etapa da logística ia recusar de qualquer jeito.
+    const tiposLogistica = this.lerTiposLogistica(disponibilidade.tiposLogistica);
+
+    if (tiposLogistica.length === 0) {
+      throw new BadRequestException(
+        'Este horário foi cadastrado sem nenhuma forma de entrega. Escolha ' +
+          'outro horário ou peça ao vendedor para revisar as datas do anúncio.',
+      );
+    }
+
     // Reservar o slot
     await this.prisma.disponibilidade.update({
       where: { id: disponibilidadeId },
@@ -557,8 +576,6 @@ export class ComprasService {
     );
 
     // Retornar com info dos tipos de logística disponíveis no slot
-    const tiposLogistica = disponibilidade.tiposLogistica as string[];
-
     return {
       message: 'Data enviada. Aguardando o vendedor aceitar a compra.',
       coleta: updated,
@@ -579,13 +596,92 @@ export class ComprasService {
   // ============================================================
 
   /**
+   * As cobrancas desta coleta que ainda prendem dinheiro.
+   *
+   * 'aguardando' e 'em_custodia' sao as duas situacoes vivas: na primeira o
+   * comprador ainda pode pagar, na segunda ja pagou e o valor esta retido.
+   * Qualquer outra situacao ja se encerrou e nao prende nada.
+   */
+  private async buscarPagamentosVivos(coletaId: number) {
+    return this.prisma.pagamento.findMany({
+      where: {
+        coletaId,
+        situacao: { in: ['aguardando', 'em_custodia'] as any },
+      },
+      orderBy: { id: 'desc' },
+    });
+  }
+
+  /**
+   * Encerra o dinheiro vivo de uma coleta que esta saindo do fluxo de compra.
+   *
+   * Em custodia o valor ja saiu do bolso do comprador, entao a volta e por
+   * estorno; aguardando e cobranca que ninguem pagou, entao basta cancelar.
+   */
+  private async encerrarPagamentosVivos(
+    coletaId: number,
+    motivo: string,
+    atorId?: number,
+  ) {
+    const vivos = await this.buscarPagamentosVivos(coletaId);
+    if (vivos.length === 0) return;
+
+    // O estorno resolve a linha em custodia da coleta inteira, entao roda uma
+    // vez so — mesmo que alguma coleta antiga tenha mais de uma.
+    if (vivos.some((p) => p.situacao === 'em_custodia')) {
+      await this.pagamentos.estornar(coletaId, motivo, atorId);
+    }
+
+    for (const pendente of vivos.filter((p) => p.situacao === 'aguardando')) {
+      // `cancelar` confere o dono da cobranca, e quem reverte aqui pode ser o
+      // vendedor ou o proprio sistema na expiracao. Passar o comprador gravado
+      // na propria linha mantem a conferencia de pe em vez de abrir uma porta
+      // sem dono no modulo de pagamentos.
+      await this.pagamentos.cancelar(pendente.id, pendente.compradorId);
+    }
+  }
+
+  /**
+   * `tipos_logistica` e coluna JSON: o Prisma devolve o array convertido, mas
+   * linha gravada como texto volta string e janela antiga volta nula. Ler
+   * direto como array derrubava a requisicao com erro 500 — e como definir a
+   * logistica e hoje o unico caminho ate o pagamento, que e o portao de tudo, a
+   * compra nao avancava de jeito nenhum. Mesma leitura endurecida de
+   * coletas.service.
+   */
+  private lerTiposLogistica(valor: unknown): string[] {
+    let bruto = valor;
+    if (typeof bruto === 'string') {
+      try {
+        bruto = JSON.parse(bruto);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(bruto)) return [];
+    return bruto.filter((t): t is string => typeof t === 'string');
+  }
+
+  /**
    * Devolve a coleta ao mercado, desfazendo uma compra que nao se concluiu.
    *
    * Usado tanto pela desistencia do comprador quanto pela recusa do vendedor.
    * Libera a janela reservada: sem isso o horario ficava preso para sempre,
    * porque listarDisponibilidades filtra reservado = false.
+   *
+   * Encerrar o dinheiro vivo faz parte da reversao, e nao fica a cargo de quem
+   * chama: a coleta volta ao mercado sem comprador, e uma cobranca aberta ou um
+   * valor em custodia apontando para ela ficariam orfaos — ninguem mais teria
+   * tela para cancelar nem contrapartida para entregar. Nenhuma coleta pode
+   * voltar ao mercado com dinheiro preso atras dela.
    */
-  private async reverterParaDisponivel(coletaId: number) {
+  private async reverterParaDisponivel(
+    coletaId: number,
+    motivo: string,
+    atorId?: number,
+  ) {
+    await this.encerrarPagamentosVivos(coletaId, motivo, atorId);
+
     return this.prisma.$transaction(async (tx) => {
       await tx.disponibilidade.updateMany({
         where: { coletaId, reservado: true },
@@ -633,7 +729,11 @@ export class ComprasService {
       );
     }
 
-    await this.reverterParaDisponivel(coletaId);
+    await this.reverterParaDisponivel(
+      coletaId,
+      'Compra desfeita pelo comprador antes do aceite do vendedor.',
+      compradorId,
+    );
 
     return { message: 'Compra cancelada. A coleta voltou a ficar disponível.' };
   }
@@ -676,7 +776,13 @@ export class ComprasService {
     const compradorId = coleta.compradorId;
 
     if (!aceitar) {
-      await this.reverterParaDisponivel(coletaId);
+      await this.reverterParaDisponivel(
+        coletaId,
+        motivo
+          ? `Compra recusada pelo vendedor: ${motivo}`
+          : 'Compra recusada pelo vendedor.',
+        geradorId,
+      );
 
       await this.criarNotificacao(
         compradorId,
@@ -691,9 +797,17 @@ export class ComprasService {
       return { message: 'Compra recusada. A coleta voltou a ficar disponível.' };
     }
 
+    // O relógio morre no aceite.
+    //
+    // `expiraEm` foi gravado em agendarColeta como prazo DO VENDEDOR para
+    // responder. Ele acabou de responder: o que sobrasse desse prazo passaria a
+    // correr contra o comprador, e a compra já aceita expiraria no meio da
+    // escolha da logística ou do pagamento — devolvendo ao mercado uma coleta
+    // que já tem dono. A partir daqui quem manda é o fluxo de pagamento, não um
+    // relógio herdado de outra etapa.
     const atualizada = await this.prisma.coleta.update({
       where: { id: coletaId },
-      data: { status: 'agendada' },
+      data: { status: 'agendada', expiraEm: null },
       include: {
         gerador: { select: { id: true, nomeCompleto: true } },
         comprador: { select: { id: true, nomeCompleto: true } },
@@ -766,6 +880,37 @@ export class ComprasService {
       );
     }
 
+    // O status 'agendada' sozinho não segura nada: ele continua valendo
+    // enquanto o Pix espera e continua valendo depois de pago. Trocar a
+    // modalidade nesse intervalo muda o valor devido — o frete entra ou sai da
+    // conta — e a cobrança aberta ficaria valendo para a modalidade errada.
+    const agora = new Date();
+    const cobrancaDePe = (await this.buscarPagamentosVivos(coletaId)).find(
+      (p) => {
+        if (p.situacao === 'em_custodia') return true;
+        // Pix vencido segue gravado como 'aguardando' até alguém ler a coleta
+        // de novo. Ele não cobra mais nada, então não pode travar a escolha.
+        return !p.pixExpiraEm || p.pixExpiraEm > agora;
+      },
+    );
+
+    // Reescolher a MESMA modalidade não muda valor nenhum, então passa: quem
+    // recarrega a tela do pagamento não pode ficar preso por um clique repetido.
+    if (cobrancaDePe && coleta.tipoLogistica !== data.tipoLogistica) {
+      if (cobrancaDePe.situacao === 'em_custodia') {
+        throw new BadRequestException(
+          'Esta compra já foi paga e o valor está em custódia para a forma de ' +
+            'entrega escolhida. Não é possível trocá-la depois do pagamento.',
+        );
+      }
+
+      throw new BadRequestException(
+        'Existe uma cobrança em aberto para esta compra. Cancele o pagamento ' +
+          'em Minhas Compras antes de trocar a forma de entrega — o valor ' +
+          'cobrado muda com ela.',
+      );
+    }
+
     // Verificar expiração
     if (coleta.expiraEm && new Date() > coleta.expiraEm) {
       if (coleta.tipoLogistica !== 'terceirizada') {
@@ -777,7 +922,22 @@ export class ComprasService {
     // Validar tipo de logística contra o slot reservado
     const slotReservado = coleta.disponibilidades[0];
     if (slotReservado) {
-      const tiposDisponiveis = slotReservado.tiposLogistica as string[];
+      // `tiposLogistica` é coluna JSON e volta nula em janela antiga. Ler
+      // direto como array estourava 500 bem aqui, no único caminho que leva ao
+      // pagamento — e como o pagamento é o portão de tudo, a compra não
+      // avançava de jeito nenhum.
+      const tiposDisponiveis = this.lerTiposLogistica(
+        slotReservado.tiposLogistica,
+      );
+
+      if (tiposDisponiveis.length === 0) {
+        throw new BadRequestException(
+          'O horário reservado não tem nenhuma forma de entrega cadastrada. ' +
+            'Peça ao vendedor para revisar as datas do anúncio ou desista da ' +
+            'compra para escolher outro horário.',
+        );
+      }
+
       if (!tiposDisponiveis.includes(data.tipoLogistica)) {
         throw new BadRequestException(
           `Tipo de logística '${data.tipoLogistica}' não está disponível neste horário. Opções: ${tiposDisponiveis.join(', ')}`,
@@ -1249,7 +1409,14 @@ export class ComprasService {
       // listarDisponibilidades só mostra reservado = false, então o horário
       // sumia para sempre) e agendadaPara ficava apontando para uma data que
       // ninguém mais tinha marcado.
-      await this.reverterParaDisponivel(coletaId);
+      //
+      // A cobrança ainda aberta (Pix que ninguém pagou) é cancelada dentro da
+      // reversão: deixá-la viva devolveria a coleta ao mercado com um código de
+      // pagamento válido nas mãos de quem já perdeu a compra.
+      await this.reverterParaDisponivel(
+        coletaId,
+        'Compra expirada por tempo limite.',
+      );
 
       // Notificar comprador
       if (coleta.compradorId) {

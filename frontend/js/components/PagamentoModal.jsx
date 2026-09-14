@@ -1,11 +1,17 @@
 // ===================================================================
-// PAGAMENTO — cobrança do comprador, em ambiente de SIMULAÇÃO
+// PAGAMENTO — cobrança do comprador
 // ===================================================================
 //
-// Nenhum provedor de pagamento está contratado. Este modal cobra de mentira, e
-// precisa dizer isso o tempo todo: a faixa de simulação não fecha e não sai da
-// tela em nenhum momento. Quem usar o sistema tem que saber que nenhum dinheiro
-// se moveu — inclusive quem estiver avaliando o trabalho.
+// A tela só pode afirmar o que sabe. Quem diz se o dinheiro é de verdade é o
+// servidor, no campo `simulado`, e existem TRÊS respostas possíveis, não duas:
+// simulado, real e desconhecido. Enquanto houve um texto fixo de "SIMULAÇÃO"
+// como reserva, a tela afirmava simulação sem ter confirmado nada — e no dia do
+// provedor real ela continuaria afirmando isso sobre dinheiro de verdade. Os
+// dois lados dessa mentira são ruins, então o desconhecido virou um estado
+// próprio: a tela não afirma nada e BLOQUEIA o pagamento até confirmar.
+//
+// Bloquear parece severo, e é de propósito: deixar alguém pagar sem saber se o
+// dinheiro é real é pior do que fazer a pessoa clicar em "tentar de novo".
 //
 // Não existe campo para digitar número de cartão, e isso não é simplificação:
 // aceitar dígitos de cartão real numa tela sem PCI-DSS seria irresponsável, e
@@ -16,6 +22,10 @@
 // conta em centavos inteiros. A tela só formata.
 const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) => {
     const [provedor, setProvedor] = useState(null);
+    // Separado do `provedor` de propósito: `null` sozinho não distingue "ainda
+    // não consultei" de "consultei e falhou", e é justamente essa diferença que
+    // decide se a tela pode afirmar alguma coisa.
+    const [erroProvedor, setErroProvedor] = useState('');
     const [pagamento, setPagamento] = useState(null);
     const [metodo, setMetodo] = useState(null);
     const [parcelas, setParcelas] = useState(1);
@@ -50,7 +60,23 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
         setParcelas(1);
         setCartaoEscolhido(null);
         setErro('');
+        setErroProvedor('');
         setCopiado(false);
+    };
+
+    // Botão de "tentar de novo" da faixa: refaz só a consulta do provedor, que é
+    // o que está faltando. Recarregar a cobrança junto derrubaria um Pix já
+    // gerado da tela sem necessidade nenhuma.
+    const reconsultarProvedor = () => {
+        setErroProvedor('');
+        setCarregando(true);
+        chamar('getProvedorPagamento')
+            .then(p => { setProvedor(p); setErroProvedor(''); })
+            .catch(err => {
+                setProvedor(null);
+                setErroProvedor(err.message || 'A consulta ao provedor não respondeu.');
+            })
+            .finally(() => setCarregando(false));
     };
 
     useEffect(() => {
@@ -60,12 +86,17 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
         let cancelado = false;
         setCarregando(true);
 
-        // O aviso de simulação vem do servidor de propósito: a mesma rota
-        // pública que qualquer pessoa consulta para saber qual provedor está
-        // ligado é a que abastece esta faixa. Assim tela e dado não divergem.
+        // O aviso e a marca de simulação vêm do servidor de propósito: a mesma
+        // rota pública que qualquer pessoa consulta para saber qual provedor
+        // está ligado é a que abastece esta faixa. Assim tela e dado não
+        // divergem — e quando ela falha, a tela assume que não sabe.
         const buscaProvedor = chamar('getProvedorPagamento')
-            .then(p => { if (!cancelado) setProvedor(p); })
-            .catch(() => { if (!cancelado) setProvedor(null); });
+            .then(p => { if (!cancelado) { setProvedor(p); setErroProvedor(''); } })
+            .catch(err => {
+                if (cancelado) return;
+                setProvedor(null);
+                setErroProvedor(err.message || 'A consulta ao provedor não respondeu.');
+            });
 
         // Cobrança já aberta é retomada em vez de duplicada: um Pix gerado e
         // não pago continua valendo, e criar outro deixaria dois em aberto.
@@ -89,9 +120,31 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
 
     if (!isOpen) return null;
 
+    // Só é resposta quando é booleano. Campo ausente é campo que não respondeu,
+    // e não pode virar `false` por conta do JavaScript.
+    const marcaDeSimulacao = (origem) =>
+        origem && typeof origem.simulado === 'boolean' ? origem.simulado : null;
+
+    // A cobrança já aberta vem na frente do catálogo: ela guarda a marca do
+    // provedor que a criou, e é esse provedor que está cobrando este dinheiro.
+    // Se alguém trocar o provedor com um Pix em aberto, o catálogo passa a
+    // falar da próxima cobrança, não desta.
+    const simuladoDoPagamento = marcaDeSimulacao(pagamento);
+    const eSimulado = simuladoDoPagamento !== null
+        ? simuladoDoPagamento
+        : marcaDeSimulacao(provedor);
+    // Nem simulado nem real: a tela não sabe, e por isso não afirma nem cobra.
+    const provedorDesconhecido = eSimulado === null;
+
+    // Sufixo dos rótulos. Enquanto ele era fixo, "(simulação)" aparecia até em
+    // tela que não tinha confirmado nada.
+    const sufixoSimulacao = eSimulado === true ? ' (simulação)' : '';
+
     const avisoSimulacao = (provedor && (provedor.aviso || provedor.mensagem)) ||
-        'SIMULAÇÃO: nenhum pagamento real é processado e nenhum dinheiro é movimentado.';
-    const nomeProvedor = (provedor && (provedor.provedor || provedor.nome)) || 'simulado';
+        (pagamento && pagamento.aviso) ||
+        'Nenhum pagamento real é processado e nenhum dinheiro é movimentado.';
+    const nomeProvedor = (pagamento && pagamento.provedor) ||
+        (provedor && (provedor.provedor || provedor.nome)) || '';
 
     // Nomes diferentes para a mesma lista dependendo de como o servidor a
     // publica; a tela não pode inventar cartão nenhum por conta própria.
@@ -156,9 +209,13 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
     };
 
     const avisarPago = (registro) => {
+        // A marca sai da cobrança que acabou de ser confirmada, e não do estado
+        // da tela: é ela que sabe quem processou este dinheiro, e um aviso fixo
+        // de "(simulação)" viraria mentira no dia do provedor real.
+        const marca = marcaDeSimulacao(registro);
         window.showToast && window.showToast({
             type: 'success',
-            title: 'Pagamento confirmado (simulação)',
+            title: 'Pagamento confirmado' + (marca === true ? ' (simulação)' : ''),
             message: 'O valor ficou em custódia. O transporte já pode seguir.',
         });
         if (onPago) onPago(registro);
@@ -243,6 +300,22 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
     const meiosDoProvedor = (provedor && provedor.meios) || ['pix', 'credito', 'debito'];
     const meiosVisiveis = catalogoMeios.filter(m => meiosDoProvedor.indexOf(m.chave) >= 0);
 
+    // O percentual sai da divisão entre o que o servidor cobrou e a base sobre a
+    // qual ele cobrou — nunca escrito na mão. Rótulo fixo mente no dia em que a
+    // taxa mudar, e quem lê está justamente conferindo quanto vai pagar. Se
+    // faltar um dos dois números, o rótulo sai sem percentual: melhor não dizer
+    // do que inventar.
+    const percentualDe = (parte, base) => {
+        const valor = Number(parte);
+        const referencia = Number(base);
+        if (!isFinite(valor) || !isFinite(referencia) || valor <= 0 || referencia <= 0) return '';
+        const pct = (valor / referencia) * 100;
+        const texto = Math.abs(pct - Math.round(pct)) < 0.05
+            ? String(Math.round(pct))
+            : pct.toFixed(1).replace('.', ',');
+        return ` (${texto}%)`;
+    };
+
     const linhaResumo = (rotulo, valor, destaque) => {
         const texto = emReais(valor);
         if (texto === null) return null;
@@ -258,17 +331,50 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-xl max-w-lg w-full max-h-[88vh] overflow-y-auto">
 
-                {/* Faixa de simulação: sem botão de fechar, grudada no topo da
-                    rolagem. Ela é a advertência de que nada aqui é dinheiro de
-                    verdade, e não pode sumir da vista em momento nenhum. */}
-                <div className="sticky top-0 z-10 bg-amber-400 text-amber-950 px-5 py-3 border-b-2 border-amber-600">
-                    <p className="font-bold text-sm flex items-center gap-2">
-                        <i className="fas fa-triangle-exclamation"></i>
-                        AMBIENTE DE SIMULAÇÃO
-                    </p>
-                    <p className="text-xs mt-1 leading-snug">{avisoSimulacao}</p>
-                    <p className="text-xs mt-1 opacity-80">Provedor ativo: <strong>{nomeProvedor}</strong></p>
-                </div>
+                {/* Faixa do topo: três estados, porque são três as respostas
+                    possíveis do servidor. Ela nunca fecha e nunca sai da
+                    rolagem — o que ela diz é que muda, conforme o que se sabe. */}
+
+                {/* Confirmado que é simulação: a advertência de que nenhum
+                    dinheiro se move não pode sumir da vista em momento nenhum. */}
+                {eSimulado === true && (
+                    <div className="sticky top-0 z-10 bg-amber-400 text-amber-950 px-5 py-3 border-b-2 border-amber-600">
+                        <p className="font-bold text-sm flex items-center gap-2">
+                            <i className="fas fa-triangle-exclamation"></i>
+                            AMBIENTE DE SIMULAÇÃO
+                        </p>
+                        <p className="text-xs mt-1 leading-snug">{avisoSimulacao}</p>
+                        {nomeProvedor && (
+                            <p className="text-xs mt-1 opacity-80">Provedor ativo: <strong>{nomeProvedor}</strong></p>
+                        )}
+                    </div>
+                )}
+
+                {/* Confirmado que é dinheiro de verdade: nada de faixa de
+                    simulação. Só o nome de quem processa, que é informação e
+                    não advertência. */}
+                {eSimulado === false && nomeProvedor && (
+                    <div className="sticky top-0 z-10 bg-gray-100 text-gray-700 px-5 py-2 border-b">
+                        <p className="text-xs">Pagamento processado por <strong>{nomeProvedor}</strong>.</p>
+                    </div>
+                )}
+
+                {/* Não se sabe. A tela não afirma nem "simulação" nem "real": as
+                    duas afirmações seriam invenção. Enquanto a consulta está em
+                    curso não aparece faixa nenhuma — dizer que falhou antes de
+                    ter falhado também seria afirmar o que não se sabe. */}
+                {provedorDesconhecido && !carregando && (
+                    <div className="sticky top-0 z-10 bg-red-600 text-white px-5 py-3 border-b-2 border-red-800">
+                        <p className="font-bold text-sm flex items-center gap-2">
+                            <i className="fas fa-circle-question"></i>
+                            Não foi possível confirmar o provedor de pagamento
+                        </p>
+                        <p className="text-xs mt-1 leading-snug">
+                            Enquanto isso não for confirmado, esta tela não tem como dizer se o
+                            dinheiro é de verdade.
+                        </p>
+                    </div>
+                )}
 
                 <div className="p-6">
                     <div className="flex justify-between items-start mb-1">
@@ -284,7 +390,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         {linhaResumo('Material', valorMaterial)}
                         {/* Na retirada não há frete: linha zerada só confundiria. */}
                         {linhaResumo('Frete', Number(valorFrete) > 0 ? valorFrete : null)}
-                        {linhaResumo('Taxa da plataforma (1%)', taxaComprador)}
+                        {linhaResumo('Taxa da plataforma' + percentualDe(taxaComprador, valorMaterial), taxaComprador)}
                         {linhaResumo('Total a pagar', valorTotal, true)}
                         {emReais(valorTotal) === null && (
                             <p className="text-sm text-gray-500">Os valores aparecem quando a cobrança é aberta.</p>
@@ -299,10 +405,41 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         <p className="text-sm text-gray-500 py-4">Carregando...</p>
                     )}
 
+                    {/* Bloqueio por provedor não confirmado. Vem antes de tudo e
+                        substitui qualquer caminho de pagar: enquanto a tela não
+                        souber se o dinheiro é real, não é ela que vai deixar
+                        alguém descobrir pagando. O único botão é o de tentar de
+                        novo, porque um clique a mais custa menos do que uma
+                        cobrança feita às cegas.
+
+                        A cobrança já paga escapa do bloqueio porque ali não há
+                        mais nada a cobrar — é recibo, não decisão. */}
+                    {!carregando && provedorDesconhecido && !estaPago && (
+                        <div className="space-y-4">
+                            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                                <p className="font-semibold text-red-800 text-sm">
+                                    <i className="fas fa-circle-question mr-1"></i> Pagamento bloqueado
+                                </p>
+                                <p className="text-sm text-red-700 mt-1">
+                                    Não foi possível confirmar o provedor de pagamento, e por isso não
+                                    dá para saber se esta cobrança movimenta dinheiro de verdade.
+                                    Pagar sem essa confirmação seria descobrir depois.
+                                </p>
+                                {erroProvedor && (
+                                    <p className="text-xs text-red-600 mt-2">{erroProvedor}</p>
+                                )}
+                            </div>
+                            <button onClick={reconsultarProvedor} disabled={carregando}
+                                className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                                <i className="fas fa-rotate-right mr-1"></i> Tentar de novo
+                            </button>
+                        </div>
+                    )}
+
                     {!carregando && estaPago && (
                         <div className="text-center py-6">
                             <i className="fas fa-circle-check text-green-600 text-4xl mb-3"></i>
-                            <p className="font-semibold text-gray-800">Pagamento confirmado (simulação)</p>
+                            <p className="font-semibold text-gray-800">Pagamento confirmado{sufixoSimulacao}</p>
                             <p className="text-sm text-gray-600 mt-1">
                                 O valor fica em custódia até você confirmar o recebimento do material.
                             </p>
@@ -315,7 +452,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
 
                     {/* Recusa não é erro de tela: o comprador vê o motivo e
                         continua no fluxo com outro meio de pagamento. */}
-                    {!carregando && foiRecusado && (
+                    {!carregando && !provedorDesconhecido && foiRecusado && (
                         <div className="space-y-4">
                             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                                 <p className="font-semibold text-red-800 text-sm">
@@ -332,7 +469,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         </div>
                     )}
 
-                    {!carregando && semResposta && (
+                    {!carregando && !provedorDesconhecido && semResposta && (
                         <div className="space-y-4">
                             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                                 <p className="font-semibold text-yellow-800 text-sm">
@@ -349,13 +486,17 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         </div>
                     )}
 
-                    {/* Pix já gerado: o código é propositalmente inválido e
-                        começa com SIMULACAO-, para que nenhum aplicativo de
-                        banco o reconheça. */}
-                    {!carregando && aguardandoPix && (
+                    {/* Pix já gerado. No provedor simulado o código é
+                        propositalmente inválido e começa com SIMULACAO-, para
+                        que nenhum aplicativo de banco o reconheça — mas isso é
+                        característica daquele provedor, e não do Pix: quem diz
+                        qual dos dois textos vale é a marca que veio do servidor. */}
+                    {!carregando && !provedorDesconhecido && aguardandoPix && (
                         <div className="space-y-4">
                             <p className="text-sm text-gray-700">
-                                Copie o código abaixo. Ele é um código de simulação e nenhum banco o reconhece.
+                                {eSimulado
+                                    ? 'Copie o código abaixo. Ele é um código de simulação e nenhum banco o reconhece.'
+                                    : 'Copie o código abaixo e pague no aplicativo do seu banco.'}
                             </p>
                             <div className="bg-gray-100 border rounded-lg p-3">
                                 <p className="text-xs font-mono text-gray-700 break-all">{codigoPix}</p>
@@ -364,14 +505,29 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                                 className="w-full py-2.5 border border-green-600 text-green-700 font-semibold rounded-lg hover:bg-green-50">
                                 <i className="fas fa-copy mr-1"></i> {copiado ? 'Código copiado' : 'Copiar código'}
                             </button>
-                            <button onClick={() => confirmarPix('aprovado')} disabled={processando}
-                                className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
-                                {processando ? 'Confirmando...' : 'Confirmar pagamento (simulação)'}
-                            </button>
-                            <button onClick={() => confirmarPix('recusado')} disabled={processando}
-                                className="w-full py-2 text-sm text-gray-500 hover:text-gray-700 underline">
-                                Simular recusa do banco
-                            </button>
+                            {/* Fechar o ciclo do Pix pela tela só existe porque
+                                não há banco avisando na simulação. Com provedor
+                                real quem avisa é o webhook dele, e um botão que
+                                declara pago o que ninguém pagou não pode nem
+                                aparecer. */}
+                            {eSimulado === true && (
+                                <>
+                                    <button onClick={() => confirmarPix('aprovado')} disabled={processando}
+                                        className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                                        {processando ? 'Confirmando...' : 'Confirmar pagamento (simulação)'}
+                                    </button>
+                                    <button onClick={() => confirmarPix('recusado')} disabled={processando}
+                                        className="w-full py-2 text-sm text-gray-500 hover:text-gray-700 underline">
+                                        Simular recusa do banco
+                                    </button>
+                                </>
+                            )}
+                            {eSimulado === false && (
+                                <p className="text-xs text-gray-500 text-center">
+                                    Depois de pagar no aplicativo do banco, feche e abra esta tela de
+                                    novo para ver a confirmação.
+                                </p>
+                            )}
                             <button onClick={escolherOutroMeio} disabled={processando}
                                 className="w-full py-2 text-sm text-gray-600 hover:text-gray-800">
                                 Escolher outro meio de pagamento
@@ -379,7 +535,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         </div>
                     )}
 
-                    {!carregando && !estaPago && !foiRecusado && !aguardandoPix && !semResposta && (
+                    {!carregando && !provedorDesconhecido && !estaPago && !foiRecusado && !aguardandoPix && !semResposta && (
                         <div className="space-y-5">
                             {expirou && (
                                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
@@ -410,14 +566,21 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                                 </div>
                             </div>
 
-                            {/* Catálogo de cartões de teste. Não existe, e não
-                                pode existir, campo para digitar cartão. */}
+                            {/* Catálogo de cartões publicado pelo provedor. Não
+                                existe, e não pode existir, campo para digitar
+                                cartão. O rótulo acompanha o que se sabe: chamar
+                                de "teste" um cartão sem ter confirmado que o
+                                provedor é simulado é a mesma mentira da faixa. */}
                             {metodo && metodo !== 'pix' && (
                                 <div className="border-t pt-4">
-                                    <p className="text-sm font-semibold text-gray-700 mb-1">Cartão de teste</p>
+                                    <p className="text-sm font-semibold text-gray-700 mb-1">
+                                        {eSimulado ? 'Cartão de teste' : 'Cartão'}
+                                    </p>
                                     <p className="text-xs text-gray-500 mb-3">
                                         Não há campo para digitar cartão: esta tela não processa dado real de cartão.
-                                        Escolha um dos cartões publicados pelo provedor para simular o resultado.
+                                        {eSimulado
+                                            ? ' Escolha um dos cartões publicados pelo provedor para simular o resultado.'
+                                            : ' Escolha um dos cartões publicados pelo provedor.'}
                                     </p>
 
                                     {cartoesTeste.length === 0 ? (
@@ -470,7 +633,9 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                                     className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
                                     {processando
                                         ? 'Processando...'
-                                        : (metodo === 'pix' ? 'Gerar código Pix (simulação)' : 'Pagar (simulação)')}
+                                        : (metodo === 'pix'
+                                            ? 'Gerar código Pix' + sufixoSimulacao
+                                            : 'Pagar' + sufixoSimulacao)}
                                 </button>
                             )}
                         </div>

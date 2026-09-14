@@ -14,36 +14,23 @@ import {
  * é a chave de um cenário do catálogo que o provedor publica em
  * `GET /pagamentos/provedor`.
  *
- * `meio`/`metodo` e `cartaoTeste`/`cartaoTesteId` são o mesmo campo com dois
- * nomes. O `ValidationPipe` global roda com `whitelist: true` e descarta em
- * silêncio o que não está declarado aqui — um cliente que mandasse `metodo`
- * receberia "informe o meio de pagamento" sem nenhuma pista do motivo. Aceitar
- * os dois nomes custa duas linhas e evita esse beco.
+ * `meio` e obrigatorio aqui, e nao no servico: validacao de corpo e trabalho do
+ * DTO. Ele ja foi opcional para aceitar tambem o nome `metodo`, mas nada manda
+ * esse nome - o cliente envia `meio` - e o efeito colateral era pior do que o
+ * problema que resolvia: com os dois opcionais, corpo sem meio nenhum passava
+ * pela validacao e so era barrado la adiante.
  */
 export class CriarPagamentoDto {
-  @IsOptional()
   @IsIn(MEIOS_PAGAMENTO, {
-    message: `meio deve ser um de: ${MEIOS_PAGAMENTO.join(', ')}`,
+    message: `informe o meio de pagamento: ${MEIOS_PAGAMENTO.join(', ')}`,
   })
-  meio?: MeioPagamento;
-
-  @IsOptional()
-  @IsIn(MEIOS_PAGAMENTO, {
-    message: `metodo deve ser um de: ${MEIOS_PAGAMENTO.join(', ')}`,
-  })
-  metodo?: MeioPagamento;
+  meio!: MeioPagamento;
 
   @IsOptional()
   @IsIn(CARTOES_TESTE, {
     message: `cartaoTeste deve ser um de: ${CARTOES_TESTE.join(', ')}`,
   })
   cartaoTeste?: CartaoTeste;
-
-  @IsOptional()
-  @IsIn(CARTOES_TESTE, {
-    message: `cartaoTesteId deve ser um de: ${CARTOES_TESTE.join(', ')}`,
-  })
-  cartaoTesteId?: CartaoTeste;
 
   @IsOptional()
   @IsInt({ message: 'parcelas deve ser um número inteiro' })

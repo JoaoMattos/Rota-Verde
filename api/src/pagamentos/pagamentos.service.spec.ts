@@ -1,4 +1,8 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PagamentosService } from './pagamentos.service';
 import { ProvedorSimulado } from './provedores/provedor-simulado';
 
@@ -51,9 +55,15 @@ describe('PagamentosService', () => {
           ? { ...pagamentos.find((p) => p.id === where.id), coleta }
           : null,
       ),
-      count: jest.fn(async ({ where }: any) =>
-        pagamentos.filter((p) => p.coletaId === where.coletaId).length,
-      ),
+      count: jest.fn(async ({ where }: any) => {
+        const situacoes =
+          where.situacao?.in ?? (where.situacao ? [where.situacao] : null);
+        return pagamentos.filter(
+          (p) =>
+            p.coletaId === where.coletaId &&
+            (!situacoes || situacoes.includes(p.situacao)),
+        ).length;
+      }),
       create: jest.fn(async ({ data }: any) => {
         const linha = { id: pagamentos.length + 1, criadoEm: new Date(), ...data };
         pagamentos.push(linha);
@@ -77,6 +87,11 @@ describe('PagamentosService', () => {
         return data;
       }),
     },
+    // O dublê roda o corpo da transação contra ele mesmo. Não simula
+    // isolamento — quem garante a exclusividade de verdade é o índice
+    // `uk_pagamento_vivo`, e o que se testa aqui é o tratamento do P2002 que
+    // ele devolve.
+    $transaction: jest.fn(async (fn: any) => fn(prisma)),
   };
 
   beforeEach(() => {
@@ -190,7 +205,7 @@ describe('PagamentosService', () => {
   it('cartão sem resposta fica aguardando, sem recusa e sem custódia', async () => {
     const p = await service.criar(1, 20, {
       meio: 'debito',
-      cartaoTesteId: 'sem_resposta',
+      cartaoTeste: 'sem_resposta',
     });
 
     expect(p.situacao).toBe('aguardando');
@@ -260,5 +275,254 @@ describe('PagamentosService', () => {
       'aguardando>em_custodia',
     ]);
     expect(eventos.every((e) => e.simulado === true)).toBe(true);
+  });
+
+  // ============================================================
+  // FRETE DA TERCEIRIZADA
+  // ============================================================
+
+  it('recusa cobrar terceirizada sem frete: a transportadora não viaja de graça', async () => {
+    coleta = novaColeta({ precoFrete: null });
+
+    await expect(service.criar(1, 20, { meio: 'pix' })).rejects.toThrow(
+      /frete/i,
+    );
+    expect(pagamentos).toHaveLength(0);
+  });
+
+  it('frete zero na terceirizada é tratado como frete nenhum', async () => {
+    coleta = novaColeta({ precoFrete: 0 });
+
+    await expect(service.criar(1, 20, { meio: 'pix' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('retirada sem frete continua podendo ser cobrada', async () => {
+    coleta = novaColeta({ tipoLogistica: 'retirada', precoFrete: null });
+
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    expect(p.valorTotal).toBe(505);
+    expect(p.valorFrete).toBeNull();
+  });
+
+  // ============================================================
+  // UMA COBRANÇA VIVA POR COLETA
+  // ============================================================
+
+  it('a colisão do índice do banco vira recusa, e não erro 500', async () => {
+    // A consulta prévia pode perder a corrida das duas abas; o índice
+    // `uk_pagamento_vivo` não perde. É assim que o Prisma entrega a violação.
+    prisma.pagamento.create.mockImplementationOnce(async () => {
+      const erro: any = new Error(
+        'Unique constraint failed on the constraint: `uk_pagamento_vivo`',
+      );
+      erro.code = 'P2002';
+      erro.meta = { target: ['coleta_viva'] };
+      throw erro;
+    });
+
+    await expect(service.criar(1, 20, { meio: 'pix' })).rejects.toThrow(
+      /cobrança em aberto/i,
+    );
+  });
+
+  it('a gravação da cobrança passa por transação', async () => {
+    await service.criar(1, 20, { meio: 'pix' });
+
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  // ============================================================
+  // A COMPRA QUE ATRAVESSOU O DEPLOY EM TRÂNSITO
+  // ============================================================
+
+  it('a compra que já estava em trânsito ainda consegue ser paga', async () => {
+    coleta = novaColeta({ status: 'em_transito' });
+
+    const p = await service.criar(1, 20, {
+      meio: 'credito',
+      cartaoTeste: 'aprovado',
+    });
+
+    expect(p.situacao).toBe('em_custodia');
+    expect(p.valorTotal).toBe(585);
+  });
+
+  it('em trânsito e já paga não abre cobrança nova', async () => {
+    coleta = novaColeta({ status: 'em_transito' });
+    await service.criar(1, 20, { meio: 'credito', cartaoTeste: 'aprovado' });
+
+    await expect(service.criar(1, 20, { meio: 'pix' })).rejects.toThrow(
+      /a caminho/i,
+    );
+  });
+
+  it('status fora da fase de pagamento continua recusado', async () => {
+    coleta = novaColeta({ status: 'disponivel' });
+
+    await expect(service.criar(1, 20, { meio: 'pix' })).rejects.toThrow(
+      /fase de pagamento/i,
+    );
+  });
+
+  // ============================================================
+  // A ROTA DE CONFIRMAÇÃO SÓ EXISTE NA SIMULAÇÃO
+  // ============================================================
+
+  it('a confirmação do Pix deixa de existir quando o provedor não é simulado', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    const provedorReal = new ProvedorSimulado();
+    // No dia do provedor real este campo vem false — e a rota que aprova
+    // pagamento a pedido do cliente precisa sumir junto, senão ela forjaria
+    // um pagamento de verdade.
+    (provedorReal as any).simulado = false;
+
+    const comProvedorReal = new PagamentosService(
+      prisma,
+      provedorReal,
+      compras,
+    );
+
+    await expect(
+      comProvedorReal.confirmarSimulado(p.id, 20),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(pagamentos[0].situacao).toBe('aguardando');
+    expect(compras.registrarTransacaoDoPagamento).not.toHaveBeenCalled();
+  });
+
+  // ============================================================
+  // A CONFIRMAÇÃO RECONFERE A COMPRA
+  // ============================================================
+
+  it('não aprova Pix de compra que voltou ao mercado no meio do caminho', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    // É o que a expiração da compra faz: devolve a coleta e solta o comprador.
+    coleta = novaColeta({
+      status: 'disponivel',
+      compradorId: null,
+      tipoLogistica: null,
+    });
+
+    await expect(service.confirmarSimulado(p.id, 20)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+
+    expect(pagamentos[0].situacao).toBe('aguardando');
+    expect(compras.registrarTransacaoDoPagamento).not.toHaveBeenCalled();
+  });
+
+  it('a contrapartida vem antes da aprovação: se ela falha, nada é aprovado', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    compras.registrarTransacaoDoPagamento.mockRejectedValueOnce(
+      new Error('comissão não pôde ser registrada'),
+    );
+
+    await expect(service.confirmarSimulado(p.id, 20)).rejects.toThrow(
+      /comissão/i,
+    );
+
+    // Segue aguardando: o comprador confirma de novo e ninguém ficou com valor
+    // retido sem transação do outro lado.
+    expect(pagamentos[0].situacao).toBe('aguardando');
+    expect(notificacoes.map((n) => n.tipo)).not.toContain(
+      'pagamento_confirmado',
+    );
+  });
+
+  it('o transporte segue a modalidade congelada na cobrança, não a da coleta', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    // A coleta muda de modalidade depois de a cobrança estar aberta. O que o
+    // comprador pagou foi frete de transportadora, e é isso que manda.
+    coleta.tipoLogistica = 'retirada';
+
+    await service.confirmarSimulado(p.id, 20);
+
+    expect(compras.registrarTransacaoDoPagamento).toHaveBeenCalledWith({
+      coletaId: 1,
+      pagamentoId: p.id,
+      tipoLogistica: 'terceirizada',
+    });
+    expect(compras.criarCardTransporte).toHaveBeenCalledWith(1, 20);
+  });
+
+  // ============================================================
+  // O QUE CADA PAPEL ENXERGA
+  // ============================================================
+
+  it('o copia-e-cola do Pix é só do comprador', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    const comprador = await service.consultarPorColeta(1, 20);
+    expect(comprador?.codigoPix).toBe(p.codigoPix);
+
+    const vendedor = await service.consultarPorColeta(1, 10);
+    expect(vendedor?.situacao).toBe('aguardando');
+    expect(vendedor?.valorTotal).toBe(585);
+    expect(vendedor?.codigoPix).toBeNull();
+    expect(vendedor?.pixCopiaECola).toBeNull();
+  });
+
+  it('o código de autorização é só do comprador', async () => {
+    await service.criar(1, 20, { meio: 'credito', cartaoTeste: 'aprovado' });
+
+    const comprador = await service.consultarPorColeta(1, 20);
+    expect(comprador?.autorizacao).toMatch(/^SIM-AUT-/);
+
+    const vendedor = await service.consultarPorColeta(1, 10);
+    expect(vendedor?.situacao).toBe('em_custodia');
+    expect(vendedor?.valorTotal).toBe(585);
+    expect(vendedor?.autorizacao).toBeNull();
+  });
+
+  // ============================================================
+  // ESTORNO — A CUSTÓDIA TEM VOLTA
+  // ============================================================
+
+  it('o estorno devolve o valor que estava em custódia, com trilha e aviso', async () => {
+    const p = await service.criar(1, 20, {
+      meio: 'credito',
+      cartaoTeste: 'aprovado',
+    });
+    expect(p.situacao).toBe('em_custodia');
+
+    const estornado = await service.estornar(
+      1,
+      'Vendedor cancelou a venda',
+      10,
+    );
+
+    expect(estornado?.situacao).toBe('estornado');
+    expect(estornado?.encerradoEm).toBeInstanceOf(Date);
+
+    expect(eventos[eventos.length - 1]).toMatchObject({
+      de: 'em_custodia',
+      para: 'estornado',
+      ator: 'sistema',
+      atorId: 10,
+      detalhe: 'Vendedor cancelou a venda',
+    });
+
+    expect(notificacoes[notificacoes.length - 1]).toMatchObject({
+      usuarioId: 20,
+      tipo: 'pagamento_estornado',
+    });
+  });
+
+  it('estorno sem valor em custódia não é erro: devolve nulo', async () => {
+    expect(await service.estornar(1, 'Compra cancelada')).toBeNull();
+  });
+
+  it('cobrança apenas aguardando não é estornada: o caminho dela é o cancelamento', async () => {
+    await service.criar(1, 20, { meio: 'pix' });
+
+    expect(await service.estornar(1, 'Compra cancelada')).toBeNull();
+    expect(pagamentos[0].situacao).toBe('aguardando');
   });
 });

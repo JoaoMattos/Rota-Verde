@@ -16,7 +16,6 @@ import {
 } from '../comum/calculo-financeiro';
 import { CriarPagamentoDto } from './dto/criar-pagamento.dto';
 import {
-  MeioPagamento,
   PROVEDOR_PAGAMENTO,
   ProvedorPagamento,
 } from './provedores/provedor-pagamento';
@@ -43,8 +42,41 @@ type AtorPagamento = 'comprador' | 'vendedor' | 'provedor' | 'sistema';
 /** Situações em que a cobrança ainda está de pé e bloqueia uma segunda. */
 const SITUACOES_VIVAS: SituacaoPagamento[] = ['aguardando', 'em_custodia'];
 
+/** Situações que provam que o dinheiro desta coleta já passou pela custódia. */
+const SITUACOES_PAGAS: SituacaoPagamento[] = ['em_custodia', 'liberado'];
+
+/**
+ * Os status de coleta em que cabe abrir uma cobrança.
+ *
+ * `agendada` é a fase normal de pagamento. `em_transito` entra por exceção, e
+ * só para a compra que já estava em voo quando o pagamento virou portão do
+ * processo: ela andou sem cobrança nenhuma e agora a confirmação de
+ * recebimento exige valor em custódia. Sem esta porta essa compra não teria
+ * como ser paga nem como terminar — ficaria presa em trânsito para sempre.
+ *
+ * A exceção é fechada em `criar`, que só a aceita enquanto nenhum pagamento
+ * daquela coleta chegou à custódia.
+ */
+const STATUS_COBRAVEIS: string[] = ['agendada', 'em_transito'];
+
 /** TINYINT não passa de 127, e a coluna `tentativa` é TINYINT. */
 const MAX_TENTATIVA = 127;
+
+/** A recusa da corrida entre duas abas do comprador. */
+const MSG_COBRANCA_CONCORRENTE =
+  'Já existe uma cobrança em aberto para esta compra. Conclua ou cancele essa cobrança antes de abrir outra.';
+
+/**
+ * Reconhece a violação de `uk_pagamento_vivo`, o índice único que o banco
+ * mantém sobre a coleta enquanto a cobrança está viva.
+ *
+ * O erro é lido pelo código (`P2002`), e não por `instanceof` de uma classe do
+ * Prisma, porque o `instanceof` depende do client gerado — e este serviço roda
+ * em teste com um dublê de Prisma que não carrega o client.
+ */
+function ehViolacaoDeCobrancaViva(erro: unknown): boolean {
+  return (erro as any)?.code === 'P2002';
+}
 
 @Injectable()
 export class PagamentosService {
@@ -81,14 +113,11 @@ export class PagamentosService {
   // ============================================================
 
   async criar(coletaId: number, compradorId: number, dto: CriarPagamentoDto) {
-    const meio = (dto.meio ?? dto.metodo) as MeioPagamento;
-    const cartaoTeste = dto.cartaoTeste ?? dto.cartaoTesteId;
-
-    if (!meio) {
-      throw new BadRequestException(
-        `Informe o meio de pagamento: ${this.provedor.meios.join(', ')}.`,
-      );
-    }
+    // O DTO ja garante que `meio` veio e que e um dos tres valores conhecidos.
+    // A conferencia que sobra aqui e outra: o provedor LIGADO pode aceitar menos
+    // meios do que o enum conhece.
+    const meio = dto.meio;
+    const cartaoTeste = dto.cartaoTeste;
 
     if (!this.provedor.meios.includes(meio)) {
       throw new BadRequestException(
@@ -116,10 +145,29 @@ export class PagamentosService {
       throw new ForbiddenException('Você não é o comprador desta coleta');
     }
 
-    if (coleta.status !== 'agendada') {
+    if (!STATUS_COBRAVEIS.includes(coleta.status)) {
       throw new BadRequestException(
         `Esta compra não está em fase de pagamento (status: ${coleta.status}).`,
       );
+    }
+
+    // A porta do `em_transito` só vale para a compra que atravessou o deploy
+    // sem cobrança. Ela abre enquanto nenhum pagamento desta coleta chegou à
+    // custódia: no dia da migração isso é exatamente "nenhuma linha em
+    // pagamento", e continua valendo depois de uma recusa de cartão — do
+    // contrário a única saída da compra em voo se fecharia na primeira
+    // tentativa frustrada. Quem já pagou e está a caminho não passa por aqui:
+    // o que falta a essa compra é confirmar o recebimento, não pagar de novo.
+    if (coleta.status === 'em_transito') {
+      const jaPassouPelaCustodia = await this.prisma.pagamento.count({
+        where: { coletaId, situacao: { in: SITUACOES_PAGAS as any } },
+      });
+
+      if (jaPassouPelaCustodia > 0) {
+        throw new BadRequestException(
+          'Esta compra já foi paga e está a caminho. Confirme o recebimento quando o material chegar.',
+        );
+      }
     }
 
     // Sem modalidade escolhida o valor não existe: o frete entra ou não entra na
@@ -128,6 +176,20 @@ export class PagamentosService {
     if (!coleta.tipoLogistica) {
       throw new BadRequestException(
         'Escolha antes como o material vai ser transportado: retirada, entrega pelo vendedor ou transportadora. O valor a pagar depende dessa escolha.',
+      );
+    }
+
+    // Frete zero na terceirizada é a transportadora viajando de graça: o
+    // comprador pagaria só o material e quem carregasse não receberia nada.
+    // Quem cai aqui é a coleta antiga, criada antes de o frete morar no card do
+    // vendedor — a migração copia o valor da proposta aceita, e o que sobrar sem
+    // valor precisa voltar para o vendedor definir, e não virar cobrança errada.
+    if (
+      coleta.tipoLogistica === 'terceirizada' &&
+      paraCentavos(coleta.precoFrete) <= 0
+    ) {
+      throw new BadRequestException(
+        'Esta compra é por transportadora, mas não tem valor de frete definido. Peça ao vendedor para informar o frete antes de pagar: cobrar frete zero deixaria a transportadora sem receber.',
       );
     }
 
@@ -141,7 +203,9 @@ export class PagamentosService {
       orderBy: { id: 'desc' },
     });
 
-    // Um pagamento vivo por coleta, garantido aqui e não por índice único.
+    // Um pagamento vivo por coleta. Quem garante isso é o índice
+    // `uk_pagamento_vivo` do banco; esta consulta existe porque ela sabe o meio
+    // da cobrança aberta e dá a mensagem certa no caso comum.
     //
     // A escolha é recusar, e não devolver o que já existe: quem chama esta rota
     // está pedindo um meio de pagamento específico, e responder com a cobrança
@@ -193,38 +257,36 @@ export class PagamentosService {
           ? 'recusado'
           : 'aguardando';
 
-    const pagamento = await this.prisma.pagamento.create({
-      data: {
-        coletaId,
-        compradorId,
-        vendedorId: coleta.geradorId,
-        meio: meio as any,
-        situacao: situacao as any,
-        // Sai do provedor, não de constante daqui: no dia do provedor real o
-        // aviso some da tela sozinho.
-        simulado: this.provedor.simulado,
-        provedor: this.provedor.nome,
-        aviso: this.provedor.aviso,
-        valorMaterial: paraReais(fechamento.valorMaterial),
-        valorFrete:
-          fechamento.freteCobrado > 0
-            ? paraReais(fechamento.freteCobrado)
-            : null,
-        comissaoComprador: paraReais(fechamento.comissaoComprador),
-        valorTotal: paraReais(fechamento.totalComprador),
-        tipoLogistica: tipoLogistica as any,
-        idExterno: saida.idExterno,
-        pixCopiaECola: saida.pix?.copiaECola ?? null,
-        pixExpiraEm: saida.pix?.expiraEm ?? null,
-        cartaoBandeira: saida.cartao?.bandeira ?? null,
-        cartaoFinal: saida.cartao?.final ?? null,
-        cartaoParcelas: saida.cartao?.parcelas ?? null,
-        autorizacao: saida.autorizacao ?? null,
-        motivoRecusa: saida.motivoRecusa ?? null,
-        tentativa,
-        pagoEm: situacao === 'em_custodia' ? new Date() : null,
-        encerradoEm: situacao === 'recusado' ? new Date() : null,
-      },
+    const pagamento = await this.gravarCobrancaExclusiva(coletaId, {
+      coletaId,
+      compradorId,
+      vendedorId: coleta.geradorId,
+      meio: meio as any,
+      situacao: situacao as any,
+      // Sai do provedor, não de constante daqui: no dia do provedor real o
+      // aviso some da tela sozinho.
+      simulado: this.provedor.simulado,
+      provedor: this.provedor.nome,
+      aviso: this.provedor.aviso,
+      valorMaterial: paraReais(fechamento.valorMaterial),
+      valorFrete:
+        fechamento.freteCobrado > 0
+          ? paraReais(fechamento.freteCobrado)
+          : null,
+      comissaoComprador: paraReais(fechamento.comissaoComprador),
+      valorTotal: paraReais(fechamento.totalComprador),
+      tipoLogistica: tipoLogistica as any,
+      idExterno: saida.idExterno,
+      pixCopiaECola: saida.pix?.copiaECola ?? null,
+      pixExpiraEm: saida.pix?.expiraEm ?? null,
+      cartaoBandeira: saida.cartao?.bandeira ?? null,
+      cartaoFinal: saida.cartao?.final ?? null,
+      cartaoParcelas: saida.cartao?.parcelas ?? null,
+      autorizacao: saida.autorizacao ?? null,
+      motivoRecusa: saida.motivoRecusa ?? null,
+      tentativa,
+      pagoEm: situacao === 'em_custodia' ? new Date() : null,
+      encerradoEm: situacao === 'recusado' ? new Date() : null,
     });
 
     // A cobrança nasce da mão do comprador; o desfecho, quando vem na hora, é
@@ -250,7 +312,7 @@ export class PagamentosService {
     }
 
     if (situacao === 'em_custodia') {
-      await this.aoEntrarEmCustodia(pagamento, coleta);
+      await this.aoEntrarEmCustodia(pagamento);
     } else if (situacao === 'recusado') {
       await this.criarNotificacao(
         compradorId,
@@ -272,7 +334,44 @@ export class PagamentosService {
       );
     }
 
-    return this.apresentar(pagamento);
+    // Quem abre a cobrança é sempre o comprador, e é ele quem precisa do
+    // copia-e-cola do Pix para pagar.
+    return this.apresentar(pagamento, true);
+  }
+
+  /**
+   * Grava a cobrança garantindo que ela é a única viva da coleta.
+   *
+   * A releitura acontece dentro da transação porque entre a consulta feita lá
+   * em cima e este create cabe a segunda aba do comprador — e duas cobranças
+   * aprovadas na mesma coleta são o comprador pagando duas vezes.
+   *
+   * Quem de fato garante a exclusividade é o índice `uk_pagamento_vivo`: a
+   * consulta prévia ainda pode perder a corrida, o índice não. O `P2002` vira
+   * recusa de negócio porque, deixado vazar, ele chegaria ao comprador como
+   * erro 500 — e um 500 no botão "Pagar" convida exatamente a clicar de novo.
+   */
+  private async gravarCobrancaExclusiva(coletaId: number, dados: any) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const concorrente = await tx.pagamento.findFirst({
+          where: { coletaId, situacao: { in: SITUACOES_VIVAS as any } },
+          orderBy: { id: 'desc' },
+        });
+
+        if (concorrente) {
+          throw new BadRequestException(MSG_COBRANCA_CONCORRENTE);
+        }
+
+        return tx.pagamento.create({ data: dados });
+      });
+    } catch (erro) {
+      if (ehViolacaoDeCobrancaViva(erro)) {
+        throw new BadRequestException(MSG_COBRANCA_CONCORRENTE);
+      }
+
+      throw erro;
+    }
   }
 
   // ============================================================
@@ -322,7 +421,9 @@ export class PagamentosService {
       return null;
     }
 
-    return this.apresentar(pagamento);
+    // Vendedor e transportadora veem a situação e os valores; o copia-e-cola e
+    // o código de autorização saem da resposta deles em `apresentar`.
+    return this.apresentar(pagamento, coleta.compradorId === usuarioId);
   }
 
   // ============================================================
@@ -340,6 +441,20 @@ export class PagamentosService {
     compradorId: number,
     resultado?: 'aprovado' | 'recusado',
   ) {
+    // A rota tem de deixar de existir sozinha no dia do provedor real.
+    //
+    // Ela aprova um pagamento a pedido do cliente: isso é aceitável enquanto
+    // nenhum dinheiro se move, e é forjar cobrança no minuto seguinte à troca
+    // do adaptador. 404, e não 403, porque não é permissão que falta — a rota
+    // simplesmente não existe fora da simulação, e ninguém precisa descobrir
+    // que ela existiu.
+    if (!this.provedor.simulado) {
+      throw new NotFoundException('Rota não encontrada.');
+    }
+
+    // A coleta vem junto porque é aqui que ela é reconferida: entre a abertura
+    // do Pix e esta confirmação passam até trinta minutos, e nesse intervalo a
+    // compra pode ter expirado e voltado ao mercado.
     const pagamento = await this.prisma.pagamento.findUnique({
       where: { id: pagamentoId },
       include: { coleta: true },
@@ -372,6 +487,42 @@ export class PagamentosService {
       );
     }
 
+    // A compra é reconferida antes de o valor entrar em custódia.
+    //
+    // A cobrança fica aberta meia hora, e nesse intervalo a coleta pode ter
+    // expirado e voltado ao mercado, trocado de comprador ou perdido a
+    // modalidade escolhida. Aprovar sem reconferir prenderia dinheiro numa
+    // compra que não existe mais — e é justamente a custódia que faz esse
+    // dinheiro ficar parado até alguém reclamar.
+    const coleta = pagamento.coleta;
+
+    if (!coleta || !coleta.ativo) {
+      throw new BadRequestException(
+        'Esta compra não está mais ativa e a cobrança não pode ser confirmada. Peça o cancelamento para não pagar por ela.',
+      );
+    }
+
+    if (coleta.compradorId !== pagamento.compradorId) {
+      throw new BadRequestException(
+        'Esta compra não é mais sua: o prazo caiu e a coleta voltou ao mercado. Não confirme o pagamento.',
+      );
+    }
+
+    // Os mesmos status que autorizam abrir a cobrança: barrar `em_transito`
+    // aqui deixaria a compra antiga sem saída pelo Pix, que é o caminho que a
+    // exceção existe para reabrir.
+    if (!STATUS_COBRAVEIS.includes(coleta.status)) {
+      throw new BadRequestException(
+        `Esta compra não está mais em fase de pagamento (status: ${coleta.status}).`,
+      );
+    }
+
+    if (!coleta.tipoLogistica) {
+      throw new BadRequestException(
+        'A modalidade de transporte desta compra foi desfeita. Escolha o transporte de novo antes de confirmar o pagamento.',
+      );
+    }
+
     const saida = await this.provedor.confirmarPix({
       idExterno: pagamento.idExterno,
       cenarioSimulado: resultado ?? 'aprovado',
@@ -379,6 +530,18 @@ export class PagamentosService {
 
     const situacao: SituacaoPagamento =
       saida.resultado === 'aprovado' ? 'em_custodia' : 'recusado';
+
+    // A contrapartida vem ANTES da aprovação.
+    //
+    // Gravar `em_custodia` primeiro e só então registrar a comissão e abrir o
+    // transporte deixava, quando o efeito colateral estourava, um pagamento
+    // aprovado sem nada do outro lado: dinheiro retido sem transação no extrato
+    // e sem viagem contratada. Nesta ordem, um erro ali derruba a requisição com
+    // a cobrança ainda `aguardando`, e o comprador confirma de novo sem que
+    // ninguém precise consertar linha de banco na mão.
+    if (situacao === 'em_custodia') {
+      await this.contrapartidaDaCustodia(pagamento);
+    }
 
     const atualizado = await this.prisma.pagamento.update({
       where: { id: pagamento.id },
@@ -400,8 +563,10 @@ export class PagamentosService {
       saida.motivoRecusa ?? saida.autorizacao ?? null,
     );
 
+    // O aviso sai depois da gravação: avisar "pagamento confirmado" e a linha
+    // continuar `aguardando` seria pior do que não avisar.
     if (situacao === 'em_custodia') {
-      await this.aoEntrarEmCustodia(atualizado, pagamento.coleta);
+      await this.avisarCustodia(atualizado);
     } else {
       await this.criarNotificacao(
         pagamento.compradorId,
@@ -412,7 +577,8 @@ export class PagamentosService {
       );
     }
 
-    return this.apresentar(atualizado);
+    // Quem confirma é o comprador — a checagem de `compradorId` acima garante.
+    return this.apresentar(atualizado, true);
   }
 
   // ============================================================
@@ -460,7 +626,7 @@ export class PagamentosService {
       'Cobrança cancelada pelo comprador.',
     );
 
-    return this.apresentar(atualizado);
+    return this.apresentar(atualizado, true);
   }
 
   // ============================================================
@@ -540,7 +706,8 @@ export class PagamentosService {
       { coletaId, pagamentoId: pagamento.id },
     );
 
-    return this.apresentar(atualizado);
+    // Só o comprador chega aqui, pela checagem de `compradorId` acima.
+    return this.apresentar(atualizado, true);
   }
 
   /**
@@ -550,6 +717,19 @@ export class PagamentosService {
    * dinheiro não pode ficar parado na plataforma. Fica público porque quem
    * cancela a coleta é outro módulo — nenhuma rota deste módulo estorna, e
    * estorno não é decisão do comprador sozinho.
+   *
+   * Sai de `em_custodia`, e só dali: cobrança ainda `aguardando` não teve
+   * dinheiro nenhum retido e o caminho dela é `cancelar`; cobrança já
+   * `liberado` virou repasse do vendedor e voltar atrás nisso é disputa, não
+   * estorno automático.
+   *
+   * Devolve `null` quando não há nada em custódia — é o caso comum de cancelar
+   * uma compra que nunca chegou a ser paga, e não é erro. Quem chama pode
+   * ignorar o retorno; o que importa é que, havendo valor retido, ele volta.
+   *
+   * @param coletaId coleta cuja operação morreu
+   * @param motivo   texto mostrado ao comprador e gravado na trilha (255 chars)
+   * @param atorId   quem provocou o cancelamento, para a trilha; opcional
    */
   async estornar(coletaId: number, motivo: string, atorId?: number) {
     const pagamento = await this.prisma.pagamento.findFirst({
@@ -589,7 +769,11 @@ export class PagamentosService {
       { coletaId, pagamentoId: pagamento.id },
     );
 
-    return this.apresentar(atualizado);
+    // Quem dispara o estorno é outro módulo, e o cancelamento pode ter partido
+    // do vendedor: a resposta sai sem os campos do pagador. Eles não servem
+    // mais para nada numa cobrança encerrada, e não é o vendedor quem precisa
+    // deles.
+    return this.apresentar(atualizado, false);
   }
 
   // ============================================================
@@ -607,20 +791,40 @@ export class PagamentosService {
    * pagamento mobilizaria um terceiro para uma operação que ainda pode não ser
    * paga.
    */
-  private async aoEntrarEmCustodia(pagamento: any, coleta: any) {
+  private async aoEntrarEmCustodia(pagamento: any) {
+    await this.contrapartidaDaCustodia(pagamento);
+    await this.avisarCustodia(pagamento);
+  }
+
+  /**
+   * O que precisa existir do outro lado do dinheiro retido: a comissão apurada
+   * e, quando o frete foi cobrado de terceiro, a viagem contratada.
+   *
+   * Tudo decidido por `pagamento.tipoLogistica`, nunca pela coleta.
+   *
+   * A modalidade da coleta ainda pode mudar depois da cobrança; a que ficou
+   * congelada na linha do pagamento é a que o comprador efetivamente pagou.
+   * Olhar a coleta deixava os dois discordarem — e aí ou se contratava um frete
+   * que ninguém cobrou, ou se deixava de contratar o frete que foi cobrado. A
+   * modalidade congelada é a única fonte da verdade do dinheiro.
+   */
+  private async contrapartidaDaCustodia(pagamento: any) {
     await this.compras.registrarTransacaoDoPagamento({
       coletaId: pagamento.coletaId,
       pagamentoId: pagamento.id,
       tipoLogistica: pagamento.tipoLogistica as TipoLogisticaFinanceiro,
     });
 
-    if (coleta?.tipoLogistica === 'terceirizada') {
+    if (pagamento.tipoLogistica === 'terceirizada') {
       await this.compras.criarCardTransporte(
         pagamento.coletaId,
         pagamento.compradorId,
       );
     }
+  }
 
+  /** Os dois lados sabendo que o valor entrou e que ele não está solto. */
+  private async avisarCustodia(pagamento: any) {
     await this.criarNotificacao(
       pagamento.vendedorId,
       'pagamento_confirmado',
@@ -732,8 +936,18 @@ export class PagamentosService {
    * feita em centavos inteiros. `status` e `metodo` repetem `situacao` e `meio`
    * porque é por esses nomes que a tela lê — e um pagamento exibido com campo
    * vazio parece pagamento que não existe.
+   *
+   * `ehComprador` decide os dois campos que são do pagador e de mais ninguém.
+   * O copia-e-cola do Pix é uma ordem de pagamento: quem o tiver na mão paga
+   * aquela cobrança. O código de autorização é o comprovante da operação. O
+   * vendedor e a transportadora precisam saber se o valor entrou e quanto é —
+   * e isso continua na resposta deles. O instrumento de pagamento alheio, não.
+   *
+   * Os campos saem como `null` em vez de sumirem porque a tela é a mesma para
+   * os três papéis: chave ausente viraria `undefined` no meio de um `if`, e o
+   * vazamento voltaria na primeira vez que alguém trocasse a checagem.
    */
-  private apresentar(p: any) {
+  private apresentar(p: any, ehComprador: boolean) {
     return {
       id: p.id,
       coletaId: p.coletaId,
@@ -753,13 +967,13 @@ export class PagamentosService {
       taxaComprador: paraReais(paraCentavos(p.comissaoComprador)),
       valorTotal: paraReais(paraCentavos(p.valorTotal)),
       tipoLogistica: p.tipoLogistica,
-      pixCopiaECola: p.pixCopiaECola,
-      codigoPix: p.pixCopiaECola,
+      pixCopiaECola: ehComprador ? p.pixCopiaECola : null,
+      codigoPix: ehComprador ? p.pixCopiaECola : null,
       pixExpiraEm: p.pixExpiraEm,
       cartaoBandeira: p.cartaoBandeira,
       cartaoFinal: p.cartaoFinal,
       cartaoParcelas: p.cartaoParcelas,
-      autorizacao: p.autorizacao,
+      autorizacao: ehComprador ? p.autorizacao : null,
       motivoRecusa: p.motivoRecusa,
       tentativa: p.tentativa,
       criadoEm: p.criadoEm,

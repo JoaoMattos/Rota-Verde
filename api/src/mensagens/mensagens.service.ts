@@ -8,15 +8,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { Prisma } from '@prisma/client';
 
 /**
- * Papel de quem aparece na lista lateral. 'participante' existe para quem
- * escreveu na conversa e depois perdeu o vínculo com a coleta — ver
- * coletaDoParticipante.
+ * Papel de quem aparece na lista lateral. São só os três vínculos que a coleta
+ * guarda hoje: quem não é nenhum deles não tem conversa para ver.
  */
-type PapelConversa =
-  | 'gerador'
-  | 'comprador'
-  | 'transportadora'
-  | 'participante';
+type PapelConversa = 'gerador' | 'comprador' | 'transportadora';
 
 // A lista lateral é para conversar, não para arquivo morto: passar disso é
 // rolagem que ninguém lê.
@@ -31,10 +26,19 @@ export class MensagensService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Carrega a coleta garantindo que o usuário participa dela.
+   * Carrega a coleta garantindo que o usuário participa dela AGORA.
    *
    * O chat trata de negociação comercial entre partes identificadas. Sem esta
    * verificação, qualquer autenticado lia e escrevia em qualquer conversa.
+   *
+   * Aqui já existiu uma segunda chance para quem um dia escreveu na coleta,
+   * pensada para o comprador que desiste não perder o combinado de horário e
+   * carga. Ela foi retirada de propósito: como a coleta desfeita volta ao
+   * mercado e pode ser comprada por outra pessoa, "já escreveu" deixava o
+   * comprador antigo lendo — e respondendo — a negociação do comprador novo.
+   * A troca é deliberada e custa o histórico de quem saiu: a privacidade da
+   * conversa do comprador atual vale mais do que a conveniência de o comprador
+   * anterior reler o que combinou.
    */
   private async coletaDoParticipante(coletaId: number, usuarioId: number) {
     const coleta = await this.prisma.coleta.findUnique({
@@ -52,18 +56,9 @@ export class MensagensService {
     ].filter((p): p is number => p !== null);
 
     if (!participantes.includes(usuarioId)) {
-      // Quando a compra é desfeita o compradorId volta a null. Sem esta
-      // segunda chance, quem já tinha combinado horário e detalhe de carga
-      // perderia o acesso ao que foi dito.
-      const jaEscreveu = await this.prisma.mensagem.count({
-        where: { coletaId, remetenteId: usuarioId },
-      });
-
-      if (jaEscreveu === 0) {
-        throw new ForbiddenException(
-          'Apenas os participantes da coleta têm acesso a esta conversa',
-        );
-      }
+      throw new ForbiddenException(
+        'Apenas os participantes da coleta têm acesso a esta conversa',
+      );
     }
 
     return coleta;
@@ -72,8 +67,9 @@ export class MensagensService {
   /**
    * Lista lateral do chat: uma linha por conversa, com selo de novidade.
    *
-   * Entra quem participa da coleta hoje e também quem já escreveu nela, pelo
-   * mesmo motivo de coletaDoParticipante.
+   * Entra só quem é parte da coleta hoje. A porta de "já escreveu nela" saiu
+   * daqui junto com a de coletaDoParticipante, e pelo mesmo motivo: ela
+   * mostrava a conversa do comprador atual para o comprador anterior.
    */
   async listarConversas(usuarioId: number) {
     const coletas = await this.prisma.coleta.findMany({
@@ -82,7 +78,6 @@ export class MensagensService {
           { geradorId: usuarioId },
           { compradorId: usuarioId },
           { transportadoraId: usuarioId },
-          { mensagens: { some: { remetenteId: usuarioId } } },
         ],
       },
       select: {
@@ -116,26 +111,38 @@ export class MensagensService {
 
     const naoLidasPorColeta = await this.contarNaoLidas(coletas, usuarioId);
 
-    const itens = coletas.map((coleta) => {
+    const itens = coletas.flatMap((coleta) => {
+      const papel = this.papelNaColeta(coleta, usuarioId);
+
+      // A consulta acima só traz coleta em que o leitor é uma das três partes,
+      // então isto não deve acontecer. Se acontecer, não desenhar a linha é
+      // melhor do que rotular de qualquer jeito quem não é parte.
+      if (!papel) {
+        return [];
+      }
+
       const ultimaMensagem = coleta.mensagens[0] ?? null;
 
-      return {
-        // Conversa sem mensagem nenhuma não tem data de mensagem para ordenar,
-        // e é justamente a conversa recém-aberta ao concluir a compra.
-        ordenadoEm: ultimaMensagem?.criadoEm ?? coleta.atualizadoEm,
-        conversa: {
-          coletaId: coleta.id,
-          papel: this.papelNaColeta(coleta, usuarioId),
-          statusColeta: coleta.status,
-          resumoMaterial: this.resumoDosMateriais(coleta.materiais),
-          outrasPartes: this.outrasPartes(coleta, usuarioId),
-          ultimaMensagem,
-          naoLidas: naoLidasPorColeta.get(coleta.id) ?? 0,
-          // A ausência da linha de leitura é o selo: vale inclusive para a
-          // conversa vazia, porque aí a novidade é a conversa em si.
-          novo: coleta.conversaLeituras.length === 0,
+      return [
+        {
+          // Conversa sem mensagem nenhuma não tem data de mensagem para
+          // ordenar, e é justamente a conversa recém-aberta ao concluir a
+          // compra.
+          ordenadoEm: ultimaMensagem?.criadoEm ?? coleta.atualizadoEm,
+          conversa: {
+            coletaId: coleta.id,
+            papel,
+            statusColeta: coleta.status,
+            resumoMaterial: this.resumoDosMateriais(coleta.materiais),
+            outrasPartes: this.outrasPartes(coleta, usuarioId),
+            ultimaMensagem,
+            naoLidas: naoLidasPorColeta.get(coleta.id) ?? 0,
+            // A ausência da linha de leitura é o selo: vale inclusive para a
+            // conversa vazia, porque aí a novidade é a conversa em si.
+            novo: coleta.conversaLeituras.length === 0,
+          },
         },
-      };
+      ];
     });
 
     itens.sort((a, b) => b.ordenadoEm.getTime() - a.ordenadoEm.getTime());
@@ -183,14 +190,15 @@ export class MensagensService {
       transportadoraId: number | null;
     },
     usuarioId: number,
-  ): PapelConversa {
+  ): PapelConversa | null {
     if (coleta.geradorId === usuarioId) return 'gerador';
     if (coleta.compradorId === usuarioId) return 'comprador';
     if (coleta.transportadoraId === usuarioId) return 'transportadora';
 
-    // Sobrou quem entrou pelo histórico: o papel de antes não está gravado em
-    // lugar nenhum, e inventar 'comprador' seria afirmar o que não se sabe.
-    return 'participante';
+    // Quem não é parte da coleta hoje não tem papel nenhum nela. O papel de
+    // antes não está gravado em lugar nenhum, e inventar 'comprador' seria
+    // afirmar o que não se sabe.
+    return null;
   }
 
   private outrasPartes(

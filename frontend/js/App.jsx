@@ -59,6 +59,15 @@ const App = () => {
     // distinguir notificação nova de notificação que já estava na lista.
     const idsNotificacoesVistas = useRef(new Set());
 
+    // Marca da última recarga das coletas.
+    //
+    // O pagamento não vem dentro da coleta: cada tela o consulta à parte. Só
+    // que quando o provedor aprova o Pix a coleta volta do servidor igualzinha,
+    // e sem esta marca mudando as telas não têm o que observar para reconsultar
+    // — quem pagou ficava olhando um card parado. É ela que as telas recebem
+    // como `atualizadoEm`.
+    const [recarregadoEm, setRecarregadoEm] = useState(() => Date.now());
+
     // Recarrega a lista do servidor. Várias telas precisam disso depois de uma
     // ação que muda o estado da coleta, e cada uma reimplementava o próprio.
     const recarregarColetas = async () => {
@@ -66,6 +75,11 @@ const App = () => {
             setColetas(await fakeApi.getColetas());
         } catch (err) {
             console.error('Falha ao recarregar coletas:', err.message);
+        } finally {
+            // A marca avança mesmo se a lista falhar: o que as telas precisam
+            // saber é que houve um pedido de atualização, e a consulta do
+            // pagamento é outra chamada, que pode muito bem dar certo.
+            setRecarregadoEm(Date.now());
         }
     };
 
@@ -331,10 +345,18 @@ const App = () => {
                     user={auth.user}
                     onNavigateChat={abrirChat}
                     onAtualizar={recarregarColetas}
+                    // Sem isto a tela consultava o pagamento uma vez só: quem
+                    // paga por Pix aprova no banco e volta para um card que
+                    // continuaria dizendo "pagamento pendente".
+                    atualizadoEm={recarregadoEm}
                     onCompraConcluida={(coletaId) => setCompraConcluida({ open: true, coletaId: coletaId })}
                 />
             );
-            case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} coletas={coletas} onNavigateChat={abrirChat} onAtualizar={recarregarColetas} />;
+            // O vendedor também depende da marca: é ela que faz o botão de
+            // iniciar a entrega aparecer assim que o comprador paga, sem que
+            // ele precise recarregar a página.
+            case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} coletas={coletas} onNavigateChat={abrirChat} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />;
+            case 'transportes': return <TransportesDisponiveis user={auth.user} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />;
             case 'relatorios': return <Relatorios coletas={coletas} />;
             case 'chat': return (
                 <div className="h-full flex flex-col">

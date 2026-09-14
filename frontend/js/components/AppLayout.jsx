@@ -7,6 +7,10 @@ const AppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEd
         { id: 'minhas-coletas', icon: 'fa-list-check', label: 'Minhas Coletas' },
         { id: 'propostas-recebidas', icon: 'fa-hand-holding-usd', label: 'Propostas Recebidas' },
         { id: 'minhas-compras', icon: 'fa-shopping-bag', label: 'Minhas Compras' },
+        // Porta de entrada da perna terceirizada. Sem ela o comprador pagava o
+        // frete e a solicitação de transporte ficava no ar sem nenhuma tela por
+        // onde uma transportadora pudesse aceitá-la.
+        { id: 'transportes', icon: 'fa-truck', label: 'Transportes' },
         { id: 'relatorios', icon: 'fa-chart-pie', label: 'Relatórios' },
         { id: 'chat', icon: 'fa-comments', label: 'Chat' },
     ];

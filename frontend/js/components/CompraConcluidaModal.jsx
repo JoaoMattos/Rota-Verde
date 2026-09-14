@@ -72,6 +72,25 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
     const tipoLogistica = t.tipoLogistica || (coleta && coleta.tipoLogistica) || null;
     const liquidoTransportadora = Number(t.liquidoTransportadora || 0);
 
+    // A lista de materiais chega em duas formas conforme a origem. A
+    // transformação da lista de coletas entrega strings prontas
+    // (`materiais: (c.materiais || []).map(m => m.descricao)`), e a coleta
+    // detalhada entrega objetos. Tratar só objetos fazia o bloco sair com as
+    // vírgulas e nada entre elas, que é a pior saída possível: parece defeito de
+    // dado do usuário quando o defeito é da tela.
+    const descreverMaterial = (material) => {
+        if (typeof material === 'string') return material.trim();
+        if (!material || typeof material !== 'object') return '';
+        const nome = material.descricao || material.categoria || '';
+        const kg = material.quantidadeRealKg || material.quantidadeEstimadaKg;
+        if (!nome) return '';
+        return kg ? `${nome} (${kg} kg)` : nome;
+    };
+
+    const materiaisDescritos = ((coleta && coleta.materiais) || [])
+        .map(descreverMaterial)
+        .filter(texto => !!texto);
+
     const getTipoEntregaLabel = () => {
         const map = {
             'retirada': '🚗 Retirada pelo comprador',
@@ -183,17 +202,11 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
                             </div>
 
                             {/* Material info */}
-                            {coleta && coleta.materiais && coleta.materiais.length > 0 && (
+                            {materiaisDescritos.length > 0 && (
                                 <div className="bg-blue-50 rounded-lg p-4">
                                     <h4 className="font-semibold text-gray-700 text-sm uppercase mb-2">Material</h4>
                                     <div className="text-sm text-gray-600">
-                                        {coleta.materiais.map((m, i) => (
-                                            <span key={i}>
-                                                {m.descricao || m.categoria}
-                                                {m.quantidadeRealKg && ` (${m.quantidadeRealKg} kg)`}
-                                                {i < coleta.materiais.length - 1 && ', '}
-                                            </span>
-                                        ))}
+                                        {materiaisDescritos.join(', ')}
                                     </div>
                                 </div>
                             )}
@@ -207,8 +220,15 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
 
                     {/* Ações */}
                     <div className="mt-6 space-y-3">
+                        {/* A promessa antiga era "A Minha Rota", e ela não se
+                            cumpria: aquela tela só lista compra com status
+                            Agendada ou Em Trânsito, e esta compra acabou de ser
+                            concluída — nunca apareceria lá. Minhas Compras lista
+                            todas as compras do comprador, concluídas inclusive.
+                            Mandar alguém para uma tela onde não há nada é pior
+                            do que não indicar tela nenhuma. */}
                         <p className="text-xs text-gray-500 text-center">
-                            De qualquer forma, a operação continua em andamento em A Minha Rota.
+                            De qualquer forma, esta compra continua registrada em Minhas Compras.
                         </p>
 
                         <button

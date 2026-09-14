@@ -50,15 +50,23 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }
         setIsExpanded(true);
     };
 
-    // Fechar o card no meio da compra cancela a compra.
+    // Fechar o card ANTES da escolha da data cancela a compra.
     //
     // Antes a coleta ficava presa: o comprador seguia gravado, o card sumia do
     // mercado e reabrir mostrava tudo desabilitado, o que parecia defeito. O
     // comportamento de marketplace e devolver a oferta e deixar tentar de novo.
+    //
+    // Depois da data escolhida, nao. A compra continua em 'Negociando' porque
+    // esta esperando o vendedor aceitar, e so o status nao distingue as duas
+    // situacoes: sem olhar a data, fechar o card por engano desfazia em
+    // silencio uma compra ja enviada ao vendedor. A partir da data a decisao e
+    // dele — aceitar ou recusar dentro das 48 h —, e fechar o card e so fechar
+    // o card.
     const handleFechar = () => {
         const emCompra = selectedColeta
             && selectedColeta.comprador_id === user.id
-            && selectedColeta.status === 'Negociando';
+            && selectedColeta.status === 'Negociando'
+            && !selectedColeta.scheduled_date;
 
         if (emCompra) {
             fakeApi.desistirCompra(selectedColeta.collection_id)

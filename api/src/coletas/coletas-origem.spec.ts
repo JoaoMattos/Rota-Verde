@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
 import { FreteService } from '../frete/frete.service';
 import { ComprasService } from '../compras/compras.service';
+import { PagamentosService } from '../pagamentos/pagamentos.service';
 
 /**
  * `latOrigem` e `lngOrigem` são obrigatórios no modelo. Antes o cliente
@@ -65,6 +66,9 @@ describe('ColetasService — resolução da origem na criação', () => {
         // Existem só para satisfazer a injeção.
         { provide: FreteService, useValue: { sugerir: jest.fn(() => ({ valorSugerido: 0 })) } },
         { provide: ComprasService, useValue: { verificarExpiracao: jest.fn() } },
+        // Idem: a criação não passa pelo portão do pagamento, que só existe em
+        // `updateStatus`.
+        { provide: PagamentosService, useValue: { exigirPagamentoEmCustodia: jest.fn() } },
       ],
     }).compile();
 

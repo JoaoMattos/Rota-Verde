@@ -51,7 +51,12 @@ export class ColetasController {
   async updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: Request,
-    @Body() body: { action: string; motivo?: string; compradorId?: number; precoFinal?: number },
+    // `compradorId` e `precoFinal` saíram do corpo: esta rota move o status e
+    // nada mais. Quem define comprador e preço é o fluxo de compra, onde a
+    // conta do dinheiro é fechada — aceitos aqui, deixavam qualquer
+    // participante reescrever o preço de uma compra já paga de carona numa
+    // mudança de status.
+    @Body() body: { action: string; motivo?: string },
   ) {
     const user = req.user as any;
     return this.coletasService.updateStatus(id, user.id, body.action, body);

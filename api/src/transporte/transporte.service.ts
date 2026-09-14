@@ -87,6 +87,8 @@ export class TransporteService {
       data: { transportadoraId },
     });
 
+    await this.carimbarTransportadoraNaTransacao(proposta.coletaId, transportadoraId);
+
     // Notificar comprador (solicitante)
     await this.criarNotificacao(
       proposta.solicitanteId,
@@ -219,6 +221,11 @@ export class TransporteService {
       data: { transportadoraId: proposta.transportadoraId },
     });
 
+    await this.carimbarTransportadoraNaTransacao(
+      proposta.coletaId,
+      proposta.transportadoraId,
+    );
+
     // Notificar transportadora
     await this.criarNotificacao(
       proposta.transportadoraId,
@@ -300,6 +307,32 @@ export class TransporteService {
   // ============================================================
   // HELPERS
   // ============================================================
+
+  /**
+   * Carimba na `Transacao` da coleta quem é a transportadora que vai receber.
+   *
+   * A `Transacao` nasce quando o valor entra em custódia, e naquele instante
+   * ninguém aceitou o frete ainda — o registro contábil da modalidade
+   * terceirizada dizia que alguém recebe o frete menos a comissão, sem dizer
+   * quem. O aceite é o primeiro momento em que a transportadora se identifica,
+   * então é aqui que o nome entra.
+   *
+   * `updateMany` de propósito, e não `update`: coleta de retirada ou de entrega
+   * pelo gerador não tem terceiro a pagar, e coleta cujo pagamento ainda não
+   * entrou em custódia não tem `Transacao` nenhuma. Nesses casos nada casa, o
+   * método não faz nada e o aceite do frete segue — um registro contábil que
+   * talvez nem exista não pode derrubar a transportadora que acabou de aceitar
+   * a corrida.
+   */
+  private async carimbarTransportadoraNaTransacao(
+    coletaId: number,
+    transportadoraId: number,
+  ) {
+    await this.prisma.transacao.updateMany({
+      where: { coletaId },
+      data: { transportadoraId },
+    });
+  }
 
   private async getProposta(propostaId: number) {
     const proposta = await this.prisma.propostaTransporte.findUnique({

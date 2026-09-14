@@ -15,7 +15,10 @@
 // notificações a cada 10 s; a prop `atualizadoEm` muda junto com essa busca e é
 // o que diz a este aviso que a informação na tela acabou de ser conferida.
 const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualizarAgora }) => {
-    const [minimizado, setMinimizado] = useState(false);
+    // Nasce minimizado, como um chip. Quem acabou de pagar não pediu para ver
+    // uma caixa de espera: ele quer voltar a usar o sistema. O aviso se anuncia
+    // pequeno, no canto, e só ocupa espaço quando a pessoa clica nele.
+    const [minimizado, setMinimizado] = useState(true);
     const [verificadoEm, setVerificadoEm] = useState(null);
 
     useEffect(() => {
@@ -67,9 +70,15 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
             </div>
 
             <div className="p-4 space-y-3">
+                {/* O texto dizia que a solicitação "foi enviada às
+                    transportadoras da região", e não é isso que acontece: o
+                    servidor publica a viagem no painel de transportes e as
+                    transportadoras a encontram lá. Ninguém é avisado um a um.
+                    Dizer "enviada" faz o comprador esperar por um telefone que
+                    não vai tocar. */}
                 <p className="text-sm text-gray-700">
-                    O pagamento está em custódia e a solicitação já foi enviada às transportadoras
-                    da região. Assim que uma aceitar, a compra anda sozinha.
+                    O pagamento está em custódia e a viagem já está publicada para as
+                    transportadoras. Assim que uma aceitar, a compra anda sozinha.
                 </p>
                 <p className="text-xs text-gray-500">
                     Pode continuar usando o sistema normalmente: este aviso não trava nada.

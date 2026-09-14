@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
 import { FreteService } from '../frete/frete.service';
 import { ComprasService } from '../compras/compras.service';
+import { PagamentosService } from '../pagamentos/pagamentos.service';
 import { TIPOS_LOGISTICA } from './dto/create-coleta.dto';
 import type { ColetaStatus } from '@prisma/client';
 
@@ -28,7 +29,31 @@ export class ColetasService {
     // A expiração da compra tem uma implementação só, a de compras. Este serviço
     // mantinha uma cópia que divergia dela.
     private readonly compras: ComprasService,
+    // O pagamento é o portão do processo, e esta rota mexe no status por fora
+    // do fluxo de compra. Quem sabe se existe valor em custódia é o módulo de
+    // pagamentos — perguntar a ele evita uma segunda definição de "pago" aqui.
+    private readonly pagamentos: PagamentosService,
   ) {}
+
+  /**
+   * Devolve o pagamento em custódia da coleta, ou `null` quando não há nenhum.
+   *
+   * `exigirPagamentoEmCustodia` é a forma que o módulo de pagamentos expõe, e
+   * ela lança quando não acha. Aqui as duas ações precisam do fato nos dois
+   * sentidos — `start_transit` só anda com pagamento, `cancel` só anda sem ele —
+   * e cada uma escreve o seu próprio texto de recusa. Por isso a ausência é
+   * traduzida em `null` em vez de virar exceção: `BadRequest` é o único motivo
+   * pelo qual aquele método falha, e reaproveitá-lo mantém a definição de
+   * "dinheiro em custódia" num lugar só.
+   */
+  private async pagamentoEmCustodia(coletaId: number) {
+    try {
+      return await this.pagamentos.exigirPagamentoEmCustodia(coletaId);
+    } catch (erro) {
+      if (erro instanceof BadRequestException) return null;
+      throw erro;
+    }
+  }
 
   /**
    * A união dos `tiposLogistica` de todas as janelas — inclusive as já
@@ -120,7 +145,14 @@ export class ColetasService {
 
     // As janelas saem da resposta depois de somadas: entraram só para calcular a
     // união, e devolvê-las pela metade (sem dia nem hora) confundiria quem lê.
-    const data = coletas.map(({ disponibilidades, ...coleta }) => ({
+    //
+    // `freteSugerido` sai junto porque esta rota é pública. A sugestão é
+    // registro interno para calibrar a fórmula, e uma página de vinte cards
+    // entrega vinte pares (materiais, valor sugerido) de uma vez — o bastante
+    // para remontar por fora a tabela de parâmetros que POST /frete/sugestao é
+    // autenticado justamente para não distribuir. O valor continua onde
+    // interessa: na leitura do card e na resposta da criação, para o dono.
+    const data = coletas.map(({ disponibilidades, freteSugerido, ...coleta }) => ({
       ...coleta,
       modalidadesEntrega: this.unirModalidades(disponibilidades),
     }));
@@ -464,8 +496,8 @@ export class ColetasService {
     // operação corre pelo fluxo de compra, e essas duas ações viram uma porta
     // dos fundos para finalizar uma venda que ninguém pagou.
     //
-    // 'start_transit' continua aberto de propósito: é por ele que PropostasRecebidas
-    // põe a carga na rua, e fechá-lo agora quebraria a tela.
+    // 'start_transit' não entra nesta lista porque é por ele que a tela do
+    // vendedor põe a carga na rua; ele tem o seu próprio portão, logo abaixo.
     if (coleta.compradorId && ['approve', 'complete'].includes(action)) {
       throw new BadRequestException(
         `Esta coleta já tem comprador definido: use o fluxo de compra para avançar. ` +
@@ -507,6 +539,36 @@ export class ColetasService {
       );
     }
 
+    // O pagamento é o portão do processo: o vendedor aceita, o comprador
+    // escolhe o transporte, o comprador paga, e só então a entrega anda.
+    //
+    // Sem este bloqueio a carga ia para a rua sem cobrança nenhuma, e daí a
+    // coleta morria: em 'em_transito' a logística não pode mais ser definida, a
+    // cobrança não pode mais ser aberta, a entrega exige um pagamento que já não
+    // existe e 'cancel' não sai desse status. Quem clicasse primeiro decidia se
+    // o pagamento aconteceria — e quem clica primeiro é o vendedor.
+    if (action === 'start_transit' && !(await this.pagamentoEmCustodia(id))) {
+      throw new BadRequestException(
+        'A entrega só começa depois que o comprador paga. Esta coleta ainda não ' +
+          'tem valor em custódia: aguarde a confirmação do pagamento em Minhas Compras.',
+      );
+    }
+
+    // Cancelar por aqui só troca o status — não devolve dinheiro. Com valor em
+    // custódia o cancelamento prenderia para sempre o que o comprador já pagou,
+    // sem tela nenhuma para reavê-lo.
+    //
+    // O caminho legítimo é o do fluxo de compra, que estorna antes de devolver a
+    // coleta ao mercado. A mensagem diz por onde sair, senão o usuário fica
+    // batendo no botão que não funciona.
+    if (action === 'cancel' && (await this.pagamentoEmCustodia(id))) {
+      throw new BadRequestException(
+        'Esta coleta tem pagamento em custódia e não pode ser cancelada por aqui: ' +
+          'o valor ficaria preso. Use a desistência da compra, em Minhas Compras, ou ' +
+          'a recusa do vendedor — esses caminhos estornam o comprador antes de cancelar.',
+      );
+    }
+
     const updateData: any = { status: transition.to };
 
     if (action === 'complete') {
@@ -518,13 +580,13 @@ export class ColetasService {
       updateData.motivoCancelamento = data?.motivo || null;
     }
 
-    if (data?.compradorId) {
-      updateData.compradorId = data.compradorId;
-    }
-
-    if (data?.precoFinal) {
-      updateData.precoFinal = data.precoFinal;
-    }
+    // `compradorId` e `precoFinal` não se gravam mais aqui. Esta é a rota de
+    // status, e nada além do status (e dos carimbos da própria transição) é
+    // assunto dela: quem define comprador e preço é o fluxo de compra, que é
+    // onde a conta do dinheiro é fechada. Enquanto ficaram neste ponto,
+    // qualquer participante podia mandá-los no corpo de um 'start_transit' e
+    // reescrever o preço de uma compra já paga — o valor cobrado do comprador
+    // deixava de bater com o valor gravado na coleta.
 
     const updated = await this.prisma.coleta.update({
       where: { id },

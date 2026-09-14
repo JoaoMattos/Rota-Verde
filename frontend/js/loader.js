@@ -35,8 +35,13 @@
         'js/components/EsperaTransportadora.jsx',
         'js/components/MinhasCompras.jsx',
         'js/components/PropostasRecebidas.jsx',
+        'js/components/TransportesDisponiveis.jsx',
         'js/components/AgendamentoModal.jsx',
-        'js/components/EscolhaEntregaModal.jsx',
+        // EscolhaEntregaModal saiu daqui: nenhuma tela o monta desde que a
+        // escolha do transporte passou para Minhas Compras, e ele ainda chamava
+        // definirLogistica com os quatro parâmetros antigos. Carregar código
+        // morto que quebra se alguém o ligar custa uma requisição síncrona por
+        // visita e esconde uma armadilha.
         'js/components/CompraConcluidaModal.jsx',
         'js/components/Toast.jsx',
         // Entram antes de App.jsx porque esta lista é a ordem de definição dos

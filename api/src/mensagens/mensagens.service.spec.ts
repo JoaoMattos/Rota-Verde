@@ -39,6 +39,9 @@ describe('MensagensService — acesso restrito aos participantes', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    // clearAllMocks só zera as chamadas registradas; implementação trocada
+    // dentro de um teste vazaria para os seguintes.
+    prisma.mensagem.count.mockResolvedValue(0);
     coleta = {
       id: 1,
       geradorId: GERADOR,
@@ -101,6 +104,61 @@ describe('MensagensService — acesso restrito aos participantes', () => {
       await expect(service.create(1, COMPRADOR, 'olá')).rejects.toBeInstanceOf(
         ForbiddenException,
       );
+    });
+  });
+
+  /**
+   * Uma compra desfeita devolve a coleta ao mercado, e ela pode ser comprada
+   * por outra pessoa. Ter escrito na conversa um dia não pode virar chave
+   * permanente: senão o comprador antigo lê — e responde — a negociação do
+   * comprador de agora.
+   */
+  describe('ex-comprador depois que a coleta troca de dono', () => {
+    const EX_COMPRADOR = 40;
+
+    beforeEach(() => {
+      // O ex-comprador escreveu bastante enquanto a compra era dele; o
+      // comprador atual é outro.
+      prisma.mensagem.count.mockResolvedValue(3);
+      coleta = {
+        id: 1,
+        geradorId: GERADOR,
+        compradorId: COMPRADOR,
+        transportadoraId: null,
+      };
+    });
+
+    it('não deixa mais o ex-comprador ler a conversa', async () => {
+      await expect(service.findByColeta(1, EX_COMPRADOR)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.conversaLeitura.upsert).not.toHaveBeenCalled();
+      expect(prisma.mensagem.findMany).not.toHaveBeenCalled();
+    });
+
+    it('não deixa mais o ex-comprador escrever na conversa', async () => {
+      await expect(service.create(1, EX_COMPRADOR, 'e aí?')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.mensagem.create).not.toHaveBeenCalled();
+    });
+
+    it('decide sem consultar o histórico de quem escreveu', async () => {
+      await expect(service.findByColeta(1, EX_COMPRADOR)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.mensagem.count).not.toHaveBeenCalled();
+    });
+
+    it('não lista a conversa para quem apenas escreveu nela', async () => {
+      await service.listarConversas(EX_COMPRADOR);
+
+      const where = (prisma.coleta.findMany as jest.Mock).mock.calls[0][0].where;
+      expect(where.OR).toEqual([
+        { geradorId: EX_COMPRADOR },
+        { compradorId: EX_COMPRADOR },
+        { transportadoraId: EX_COMPRADOR },
+      ]);
     });
   });
 });
