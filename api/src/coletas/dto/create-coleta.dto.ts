@@ -16,7 +16,6 @@ import {
   Min,
   ValidateNested,
   ArrayNotEmpty,
-  ArrayMinSize,
 } from 'class-validator';
 
 /**
@@ -52,6 +51,12 @@ export class MaterialDto {
   @Aparar()
   descricao: string;
 
+  /**
+   * Continua opcional — o vendedor raramente pesou o resíduo na hora de
+   * publicar. Mas passou a ser declarado de propósito: sem estar no DTO, o
+   * `whitelist` do ValidationPipe descartava o peso em silêncio, e a sugestão de
+   * frete assumia o peso padrão mesmo quando o vendedor tinha informado o real.
+   */
   @IsOptional()
   @IsNumber({}, { message: 'quantidadeEstimadaKg deve ser numérico' })
   @IsPositive({ message: 'quantidadeEstimadaKg deve ser maior que zero' })
@@ -78,14 +83,19 @@ export class DisponibilidadeDto {
   @Matches(HORA, { message: 'horaFim deve estar no formato HH:MM' })
   horaFim: string;
 
-  @IsOptional()
-  @IsArray()
-  @ArrayMinSize(1, { message: 'informe ao menos uma modalidade de entrega na janela' })
+  /**
+   * Obrigatório. Não existe coluna de modalidades no card: o que o comprador
+   * pode escolher é a união dos `tiposLogistica` das janelas. Enquanto o campo
+   * era opcional, a ausência virava `['retirada']` no serviço — o card passava a
+   * anunciar uma modalidade que o vendedor nunca escolheu.
+   */
+  @IsArray({ message: 'tiposLogistica deve ser uma lista' })
+  @ArrayNotEmpty({ message: 'informe ao menos uma modalidade de entrega na janela' })
   @IsIn(TIPOS_LOGISTICA, {
     each: true,
     message: `tiposLogistica aceita: ${TIPOS_LOGISTICA.join(', ')}`,
   })
-  tiposLogistica?: string[];
+  tiposLogistica: string[];
 }
 
 /**
@@ -141,6 +151,20 @@ export class CreateColetaDto {
   @IsPositive({ message: 'precoSugerido deve ser maior que zero' })
   precoSugerido?: number | null;
 
+  /**
+   * Preço do frete, em reais, definido pelo vendedor. Obrigatório.
+   *
+   * É o `F` do fechamento financeiro: sem ele a conta do que o comprador paga e
+   * do que o vendedor recebe não fecha, e o comprador só descobriria o custo do
+   * transporte depois de já ter fechado a compra.
+   *
+   * Zero é valor válido e quer dizer frete por conta do vendedor — bem
+   * diferente de campo em branco, que antes virava frete indefinido.
+   */
+  @IsNumber({}, { message: 'precoFrete deve ser numérico' })
+  @Min(0, { message: 'precoFrete não pode ser negativo' })
+  precoFrete: number;
+
   @IsString({ message: 'quantidadeEstimada é obrigatória' })
   @IsNotEmpty({ message: 'informe a quantidade aproximada do resíduo' })
   @MaxLength(100)
@@ -165,11 +189,17 @@ export class CreateColetaDto {
   @Type(() => MaterialDto)
   materiais: MaterialDto[];
 
-  @IsOptional()
-  @IsArray()
+  /**
+   * Pelo menos uma janela de data e hora. Deixou de ser opcional porque é dela
+   * que sai a modalidade de entrega do card: card sem janela nenhuma é card que
+   * ninguém consegue comprar, e isso só aparecia lá na frente, quando o
+   * comprador tentava agendar e não encontrava horário nenhum.
+   */
+  @IsArray({ message: 'disponibilidades deve ser uma lista' })
+  @ArrayNotEmpty({ message: 'informe ao menos uma janela de data e hora' })
   @ValidateNested({ each: true })
   @Type(() => DisponibilidadeDto)
-  disponibilidades?: DisponibilidadeDto[];
+  disponibilidades: DisponibilidadeDto[];
 
   @IsOptional()
   @IsBoolean()

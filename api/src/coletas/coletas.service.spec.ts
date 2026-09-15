@@ -3,6 +3,9 @@ import { ForbiddenException, BadRequestException } from '@nestjs/common';
 import { ColetasService } from './coletas.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
+import { FreteService } from '../frete/frete.service';
+import { ComprasService } from '../compras/compras.service';
+import { PagamentosService } from '../pagamentos/pagamentos.service';
 
 /**
  * `updateStatus` recebia `userId` e nunca o utilizava, de modo que qualquer
@@ -25,8 +28,32 @@ describe('ColetasService — updateStatus restrito aos participantes', () => {
     },
   };
 
+  // Dublê do portão de pagamento. O serviço real devolve a linha em custódia e
+  // lança `BadRequest` quando não há nenhuma — é esse contrato, e só ele, que
+  // `updateStatus` lê.
+  const pagamentos = {
+    exigirPagamentoEmCustodia: jest.fn(),
+  };
+
+  /** Coleta com o valor do comprador já retido. */
+  const comCustodia = () =>
+    pagamentos.exigirPagamentoEmCustodia.mockResolvedValue({
+      id: 7,
+      situacao: 'em_custodia',
+    });
+
+  /** Coleta que ninguém pagou. */
+  const semCustodia = () =>
+    pagamentos.exigirPagamentoEmCustodia.mockRejectedValue(
+      new BadRequestException('Esta compra não tem pagamento em custódia.'),
+    );
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    // `clearAllMocks` zera as chamadas, não as implementações: o padrão é
+    // reposto a cada teste para um `mockResolvedValue` de um caso não vazar
+    // para o seguinte.
+    semCustodia();
     coleta = {
       id: 1,
       ativo: true,
@@ -42,6 +69,9 @@ describe('ColetasService — updateStatus restrito aos participantes', () => {
         { provide: PrismaService, useValue: prisma },
         // updateStatus não geocodifica; o dublê existe só para satisfazer a injeção
         { provide: GeocodingService, useValue: { geocodificar: jest.fn() } },
+        { provide: FreteService, useValue: { sugerir: jest.fn(() => ({ valorSugerido: 0 })) } },
+        { provide: ComprasService, useValue: { verificarExpiracao: jest.fn() } },
+        { provide: PagamentosService, useValue: pagamentos },
       ],
     }).compile();
 
@@ -97,5 +127,63 @@ describe('ColetasService — updateStatus restrito aos participantes', () => {
     await expect(service.updateStatus(1, COMPRADOR, 'negotiate')).rejects.toBeInstanceOf(
       ForbiddenException,
     );
+  });
+
+  /**
+   * O pagamento é o portão do processo: o vendedor aceita, o comprador escolhe
+   * o transporte, o comprador paga, e só então a entrega anda.
+   *
+   * 'start_transit' ficou de fora da guarda que fechou 'approve' e 'complete', e
+   * por ele o vendedor levava a coleta de 'agendada' a 'em_transito' sem
+   * cobrança nenhuma — o que também matava a coleta, porque de 'em_transito'
+   * não se define logística, não se abre cobrança, não se finaliza e não se
+   * cancela.
+   */
+  describe('o pagamento como portão', () => {
+    beforeEach(() => {
+      coleta.status = 'agendada';
+    });
+
+    it('recusa start_transit enquanto ninguém pagou', async () => {
+      await expect(
+        service.updateStatus(1, GERADOR, 'start_transit'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.coleta.update).not.toHaveBeenCalled();
+    });
+
+    it('deixa a entrega começar com o valor em custódia', async () => {
+      comCustodia();
+      await expect(
+        service.updateStatus(1, GERADOR, 'start_transit'),
+      ).resolves.toMatchObject({ status: 'em_transito' });
+    });
+
+    it('recusa cancel com valor em custódia e aponta o caminho que estorna', async () => {
+      comCustodia();
+      // Cancelar por aqui só trocaria o status: o dinheiro do comprador ficaria
+      // preso, sem tela nenhuma para reavê-lo.
+      await expect(service.updateStatus(1, COMPRADOR, 'cancel')).rejects.toThrow(
+        /desist/i,
+      );
+      expect(prisma.coleta.update).not.toHaveBeenCalled();
+    });
+
+    it('mantém o cancelamento possível quando não há dinheiro preso', async () => {
+      await expect(
+        service.updateStatus(1, COMPRADOR, 'cancel', { motivo: 'desisti' }),
+      ).resolves.toMatchObject({ status: 'cancelada' });
+    });
+
+    it('não deixa uma mudança de status reescrever preço nem comprador', async () => {
+      comCustodia();
+      await service.updateStatus(1, GERADOR, 'start_transit', {
+        precoFinal: 1,
+        compradorId: ESTRANHO,
+      });
+
+      const { data } = prisma.coleta.update.mock.calls[0][0] as any;
+      expect(data).not.toHaveProperty('precoFinal');
+      expect(data).not.toHaveProperty('compradorId');
+    });
   });
 });

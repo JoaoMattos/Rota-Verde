@@ -1,10 +1,22 @@
 import {
   Injectable,
+  Inject,
+  forwardRef,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  HttpException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PagamentosService } from '../pagamentos/pagamentos.service';
+import { DefinirLogisticaDto } from './dto/definir-logistica.dto';
+import {
+  calcularFechamento,
+  fechamentoEmReais,
+  paraCentavos,
+  paraReais,
+  type TipoLogisticaFinanceiro,
+} from '../comum/calculo-financeiro';
 
 // ============================================================
 // CONSTANTES CONFIGURÁVEIS — Fácil de alterar
@@ -14,9 +26,43 @@ const TEMPO_LIMITE_COM_TRANSPORTE_MINUTOS: number | null = null; // null = sem l
 const MAX_RODADAS_NEGOCIACAO = 5;
 const TEMPO_EXPIRACAO_PROPOSTA_HORAS = 48;
 
+/**
+ * Prazo do vendedor para aceitar ou recusar a compra depois que o comprador
+ * escolhe data e hora.
+ *
+ * Os 30 minutos de `aceitarPrecoFixo` valem para o trecho em que a bola está
+ * com o comprador. Mantê-los correndo durante a espera do vendedor mata
+ * operação legítima: quem demora é o outro lado, e o comprador perde a compra
+ * sem ter feito nada. 48 h é o mesmo prazo já usado para propostas.
+ */
+const PRAZO_ACEITE_VENDEDOR_HORAS = 48;
+
+/**
+ * Mensagem única para quando a entrega é confirmada antes do pagamento.
+ *
+ * Fica em constante porque é ela que a tela mostra ao comprador, e o texto
+ * precisa dizer para onde ir — "pagamento pendente" sozinho não ajuda ninguém.
+ *
+ * O texto diz explicitamente que a entrega já a caminho não impede o
+ * pagamento: a compra que estava em trânsito quando este processo entrou no ar
+ * não tem linha de pagamento nenhuma, e quem lesse "conclua o pagamento" sem
+ * essa ressalva concluiria que perdeu a compra em vez de abrir a cobrança.
+ */
+const AVISO_PAGAMENTO_PENDENTE =
+  'Esta compra ainda não tem pagamento concluído. Abra a cobrança em Minhas ' +
+  'Compras e conclua o pagamento — mesmo que a entrega já esteja a caminho — ' +
+  'para então confirmar o recebimento.';
+
 @Injectable()
 export class ComprasService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // forwardRef porque os dois módulos se chamam: compras libera o pagamento
+    // na confirmação do recebimento, e pagamentos manda criar o card de
+    // transporte quando o valor entra em custódia.
+    @Inject(forwardRef(() => PagamentosService))
+    private readonly pagamentos: PagamentosService,
+  ) {}
 
   // ============================================================
   // COMPRA DIRETA — Preço Fixo
@@ -229,18 +275,14 @@ export class ComprasService {
       },
     });
 
-    // Recusar outras negociações pendentes da mesma coleta
-    await this.prisma.negociacao.updateMany({
-      where: {
-        coletaId: negociacao.coletaId,
-        id: { not: negociacao.id },
-        status: 'pendente',
-      },
-      data: {
-        status: 'recusada',
-        respondidaEm: new Date(),
-      },
-    });
+    // As demais propostas se encerram aqui, e cada proponente é avisado.
+    // Antes elas eram recusadas em massa sem notificação nenhuma: quem tinha
+    // proposta em aberto ficava esperando indefinidamente uma resposta que o
+    // sistema já sabia que não viria.
+    const perdedores = await this.encerrarPropostasPerdedoras(
+      negociacao.coletaId,
+      negociacao.proponenteId,
+    );
 
     // Notificação para o comprador
     await this.criarNotificacao(
@@ -255,7 +297,60 @@ export class ComprasService {
       message: 'Proposta aceita com sucesso',
       coleta,
       expiraEm,
+      propostasEncerradas: perdedores,
     };
+  }
+
+  /**
+   * Encerra as propostas que ainda estavam pendentes numa coleta já fechada e
+   * avisa cada proponente.
+   *
+   * O aviso é acolhedor de propósito: ninguém foi recusado por ter proposto
+   * mal — a coleta simplesmente foi fechada com outra pessoa, e quem chegou
+   * até aqui é exatamente o público que a plataforma quer de volta amanhã.
+   *
+   * @returns quantos compradores foram avisados
+   */
+  private async encerrarPropostasPerdedoras(
+    coletaId: number,
+    vencedorId: number | null,
+  ): Promise<number> {
+    const pendentes = await this.prisma.negociacao.findMany({
+      where: { coletaId, status: 'pendente' },
+      select: { id: true, proponenteId: true },
+    });
+
+    if (pendentes.length === 0) return 0;
+
+    // Fecha todas as pendências, inclusive as rodadas antigas de quem ganhou:
+    // proposta em aberto numa coleta já vendida continuaria aparecendo como
+    // "aguardando resposta" para sempre.
+    await this.prisma.negociacao.updateMany({
+      where: { id: { in: pendentes.map((n) => n.id) } },
+      data: { status: 'recusada', respondidaEm: new Date() },
+    });
+
+    // O aviso vai só para quem não ficou com a coleta. Um mesmo comprador pode
+    // ter mais de uma proposta em aberto (rodadas de negociação), então avisa
+    // uma vez por pessoa.
+    const perdedoras = pendentes.filter((n) => n.proponenteId !== vencedorId);
+    const avisados = new Set<number>();
+    for (const proposta of perdedoras) {
+      if (avisados.has(proposta.proponenteId)) continue;
+      avisados.add(proposta.proponenteId);
+
+      await this.criarNotificacao(
+        proposta.proponenteId,
+        'venda_fechada_outro',
+        'Esta coleta foi fechada',
+        'Obrigado pelo interesse nesta coleta — ela acabou de ser fechada com ' +
+          'outro comprador. Seu interesse conta, e material novo aparece no ' +
+          'mapa todo dia. Vale dar uma olhada por lá.',
+        { coletaId, negociacaoId: proposta.id },
+      );
+    }
+
+    return avisados.size;
   }
 
   private async recusarNegociacao(negociacao: any) {
@@ -275,8 +370,19 @@ export class ComprasService {
       },
     });
 
-    // Se não há mais negociações pendentes, voltar coleta para disponível
-    if (outrasPendentes === 0) {
+    // Só devolve a coleta ao mercado se ela ainda não tiver comprador.
+    //
+    // Antes a devolução era incondicional: recusar uma proposta perdida numa
+    // coleta já vendida por preço fixo apagava a compra fechada — zerava o
+    // compradorId de quem tinha pago o preço cheio. A leitura é feita agora,
+    // e não no snapshot de `responderProposta`, porque a compra pode ter
+    // fechado entre uma coisa e outra.
+    const coletaAgora = await this.prisma.coleta.findUnique({
+      where: { id: negociacao.coletaId },
+      select: { compradorId: true },
+    });
+
+    if (outrasPendentes === 0 && coletaAgora && !coletaAgora.compradorId) {
       await this.prisma.coleta.update({
         where: { id: negociacao.coletaId },
         data: {
@@ -403,6 +509,19 @@ export class ComprasService {
       throw new BadRequestException('Este horário já foi reservado');
     }
 
+    // A leitura endurecida vem ANTES da reserva de propósito: janela antiga
+    // pode ter `tiposLogistica` nulo, e ler direto como array quebrava com 500
+    // depois de o slot já estar preso — o horário ficava reservado para uma
+    // compra que a etapa da logística ia recusar de qualquer jeito.
+    const tiposLogistica = this.lerTiposLogistica(disponibilidade.tiposLogistica);
+
+    if (tiposLogistica.length === 0) {
+      throw new BadRequestException(
+        'Este horário foi cadastrado sem nenhuma forma de entrega. Escolha ' +
+          'outro horário ou peça ao vendedor para revisar as datas do anúncio.',
+      );
+    }
+
     // Reservar o slot
     await this.prisma.disponibilidade.update({
       where: { id: disponibilidadeId },
@@ -426,10 +545,18 @@ export class ComprasService {
     // nao compensa. O status segue em 'negociando' com agendadaPara preenchido,
     // o que representa "aguardando aceite do vendedor", e so o aceite dele leva
     // a 'agendada'.
+    //
+    // O relogio e regravado aqui porque a partir deste ponto quem precisa agir
+    // e o vendedor: o prazo de 30 minutos do comprador nao pode continuar
+    // correndo contra uma espera que nao depende dele.
+    const expiraEm = new Date();
+    expiraEm.setHours(expiraEm.getHours() + PRAZO_ACEITE_VENDEDOR_HORAS);
+
     const updated = await this.prisma.coleta.update({
       where: { id: coletaId },
       data: {
         agendadaPara,
+        expiraEm,
       },
       include: {
         materiais: true,
@@ -449,11 +576,11 @@ export class ComprasService {
     );
 
     // Retornar com info dos tipos de logística disponíveis no slot
-    const tiposLogistica = disponibilidade.tiposLogistica as string[];
-
     return {
       message: 'Data enviada. Aguardando o vendedor aceitar a compra.',
       coleta: updated,
+      expiraEm,
+      prazoAceiteHoras: PRAZO_ACEITE_VENDEDOR_HORAS,
       agendamento: {
         dia: disponibilidade.dia,
         horaInicio: disponibilidade.horaInicio,
@@ -469,13 +596,92 @@ export class ComprasService {
   // ============================================================
 
   /**
+   * As cobrancas desta coleta que ainda prendem dinheiro.
+   *
+   * 'aguardando' e 'em_custodia' sao as duas situacoes vivas: na primeira o
+   * comprador ainda pode pagar, na segunda ja pagou e o valor esta retido.
+   * Qualquer outra situacao ja se encerrou e nao prende nada.
+   */
+  private async buscarPagamentosVivos(coletaId: number) {
+    return this.prisma.pagamento.findMany({
+      where: {
+        coletaId,
+        situacao: { in: ['aguardando', 'em_custodia'] as any },
+      },
+      orderBy: { id: 'desc' },
+    });
+  }
+
+  /**
+   * Encerra o dinheiro vivo de uma coleta que esta saindo do fluxo de compra.
+   *
+   * Em custodia o valor ja saiu do bolso do comprador, entao a volta e por
+   * estorno; aguardando e cobranca que ninguem pagou, entao basta cancelar.
+   */
+  private async encerrarPagamentosVivos(
+    coletaId: number,
+    motivo: string,
+    atorId?: number,
+  ) {
+    const vivos = await this.buscarPagamentosVivos(coletaId);
+    if (vivos.length === 0) return;
+
+    // O estorno resolve a linha em custodia da coleta inteira, entao roda uma
+    // vez so — mesmo que alguma coleta antiga tenha mais de uma.
+    if (vivos.some((p) => p.situacao === 'em_custodia')) {
+      await this.pagamentos.estornar(coletaId, motivo, atorId);
+    }
+
+    for (const pendente of vivos.filter((p) => p.situacao === 'aguardando')) {
+      // `cancelar` confere o dono da cobranca, e quem reverte aqui pode ser o
+      // vendedor ou o proprio sistema na expiracao. Passar o comprador gravado
+      // na propria linha mantem a conferencia de pe em vez de abrir uma porta
+      // sem dono no modulo de pagamentos.
+      await this.pagamentos.cancelar(pendente.id, pendente.compradorId);
+    }
+  }
+
+  /**
+   * `tipos_logistica` e coluna JSON: o Prisma devolve o array convertido, mas
+   * linha gravada como texto volta string e janela antiga volta nula. Ler
+   * direto como array derrubava a requisicao com erro 500 — e como definir a
+   * logistica e hoje o unico caminho ate o pagamento, que e o portao de tudo, a
+   * compra nao avancava de jeito nenhum. Mesma leitura endurecida de
+   * coletas.service.
+   */
+  private lerTiposLogistica(valor: unknown): string[] {
+    let bruto = valor;
+    if (typeof bruto === 'string') {
+      try {
+        bruto = JSON.parse(bruto);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(bruto)) return [];
+    return bruto.filter((t): t is string => typeof t === 'string');
+  }
+
+  /**
    * Devolve a coleta ao mercado, desfazendo uma compra que nao se concluiu.
    *
    * Usado tanto pela desistencia do comprador quanto pela recusa do vendedor.
    * Libera a janela reservada: sem isso o horario ficava preso para sempre,
    * porque listarDisponibilidades filtra reservado = false.
+   *
+   * Encerrar o dinheiro vivo faz parte da reversao, e nao fica a cargo de quem
+   * chama: a coleta volta ao mercado sem comprador, e uma cobranca aberta ou um
+   * valor em custodia apontando para ela ficariam orfaos — ninguem mais teria
+   * tela para cancelar nem contrapartida para entregar. Nenhuma coleta pode
+   * voltar ao mercado com dinheiro preso atras dela.
    */
-  private async reverterParaDisponivel(coletaId: number) {
+  private async reverterParaDisponivel(
+    coletaId: number,
+    motivo: string,
+    atorId?: number,
+  ) {
+    await this.encerrarPagamentosVivos(coletaId, motivo, atorId);
+
     return this.prisma.$transaction(async (tx) => {
       await tx.disponibilidade.updateMany({
         where: { coletaId, reservado: true },
@@ -523,7 +729,11 @@ export class ComprasService {
       );
     }
 
-    await this.reverterParaDisponivel(coletaId);
+    await this.reverterParaDisponivel(
+      coletaId,
+      'Compra desfeita pelo comprador antes do aceite do vendedor.',
+      compradorId,
+    );
 
     return { message: 'Compra cancelada. A coleta voltou a ficar disponível.' };
   }
@@ -566,7 +776,13 @@ export class ComprasService {
     const compradorId = coleta.compradorId;
 
     if (!aceitar) {
-      await this.reverterParaDisponivel(coletaId);
+      await this.reverterParaDisponivel(
+        coletaId,
+        motivo
+          ? `Compra recusada pelo vendedor: ${motivo}`
+          : 'Compra recusada pelo vendedor.',
+        geradorId,
+      );
 
       await this.criarNotificacao(
         compradorId,
@@ -581,15 +797,30 @@ export class ComprasService {
       return { message: 'Compra recusada. A coleta voltou a ficar disponível.' };
     }
 
+    // O relógio morre no aceite.
+    //
+    // `expiraEm` foi gravado em agendarColeta como prazo DO VENDEDOR para
+    // responder. Ele acabou de responder: o que sobrasse desse prazo passaria a
+    // correr contra o comprador, e a compra já aceita expiraria no meio da
+    // escolha da logística ou do pagamento — devolvendo ao mercado uma coleta
+    // que já tem dono. A partir daqui quem manda é o fluxo de pagamento, não um
+    // relógio herdado de outra etapa.
     const atualizada = await this.prisma.coleta.update({
       where: { id: coletaId },
-      data: { status: 'agendada' },
+      data: { status: 'agendada', expiraEm: null },
       include: {
         gerador: { select: { id: true, nomeCompleto: true } },
         comprador: { select: { id: true, nomeCompleto: true } },
         materiais: true,
       },
     });
+
+    // A venda está fechada: nenhuma outra proposta desta coleta pode continuar
+    // esperando resposta, e quem estava na fila merece saber disso.
+    const propostasEncerradas = await this.encerrarPropostasPerdedoras(
+      coletaId,
+      compradorId,
+    );
 
     await this.criarNotificacao(
       compradorId,
@@ -599,17 +830,36 @@ export class ComprasService {
       { coletaId },
     );
 
-    return { message: 'Compra aceita.', coleta: atualizada };
+    // O comprador ainda não escolheu a modalidade, então o frete ainda não
+    // entrou na conta: este é o piso da cobrança, o que ele pagaria buscando o
+    // material. `definirLogistica` devolve o valor definitivo.
+    const previa = fechamentoEmReais(
+      calcularFechamento(coleta.precoFinal, coleta.precoFrete, 'retirada'),
+    );
+
+    return {
+      message: 'Compra aceita.',
+      coleta: atualizada,
+      propostasEncerradas,
+      pagamentoPendente: true,
+      valorAPagar: previa.totalComprador,
+      resumoFinanceiro: previa,
+      proximaEtapa: 'definir_logistica',
+    };
   }
 
+  /**
+   * Etapa 5: o comprador escolhe como o material chega até ele.
+   *
+   * Não cria mais o card de transporte. Pelo processo vigente o pagamento é o
+   * portão: chamar transportadora antes dele seria mobilizar um terceiro para
+   * uma operação que ainda pode não ser paga. Quem cria o card é a entrada do
+   * pagamento em custódia, via `criarCardTransporte`.
+   */
   async definirLogistica(
     coletaId: number,
     compradorId: number,
-    data: {
-      tipoLogistica: string;
-      modeloPrecoTransporte?: string;
-      valorFreteFixo?: number;
-    },
+    data: DefinirLogisticaDto,
   ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
@@ -630,6 +880,37 @@ export class ComprasService {
       );
     }
 
+    // O status 'agendada' sozinho não segura nada: ele continua valendo
+    // enquanto o Pix espera e continua valendo depois de pago. Trocar a
+    // modalidade nesse intervalo muda o valor devido — o frete entra ou sai da
+    // conta — e a cobrança aberta ficaria valendo para a modalidade errada.
+    const agora = new Date();
+    const cobrancaDePe = (await this.buscarPagamentosVivos(coletaId)).find(
+      (p) => {
+        if (p.situacao === 'em_custodia') return true;
+        // Pix vencido segue gravado como 'aguardando' até alguém ler a coleta
+        // de novo. Ele não cobra mais nada, então não pode travar a escolha.
+        return !p.pixExpiraEm || p.pixExpiraEm > agora;
+      },
+    );
+
+    // Reescolher a MESMA modalidade não muda valor nenhum, então passa: quem
+    // recarrega a tela do pagamento não pode ficar preso por um clique repetido.
+    if (cobrancaDePe && coleta.tipoLogistica !== data.tipoLogistica) {
+      if (cobrancaDePe.situacao === 'em_custodia') {
+        throw new BadRequestException(
+          'Esta compra já foi paga e o valor está em custódia para a forma de ' +
+            'entrega escolhida. Não é possível trocá-la depois do pagamento.',
+        );
+      }
+
+      throw new BadRequestException(
+        'Existe uma cobrança em aberto para esta compra. Cancele o pagamento ' +
+          'em Minhas Compras antes de trocar a forma de entrega — o valor ' +
+          'cobrado muda com ela.',
+      );
+    }
+
     // Verificar expiração
     if (coleta.expiraEm && new Date() > coleta.expiraEm) {
       if (coleta.tipoLogistica !== 'terceirizada') {
@@ -641,7 +922,22 @@ export class ComprasService {
     // Validar tipo de logística contra o slot reservado
     const slotReservado = coleta.disponibilidades[0];
     if (slotReservado) {
-      const tiposDisponiveis = slotReservado.tiposLogistica as string[];
+      // `tiposLogistica` é coluna JSON e volta nula em janela antiga. Ler
+      // direto como array estourava 500 bem aqui, no único caminho que leva ao
+      // pagamento — e como o pagamento é o portão de tudo, a compra não
+      // avançava de jeito nenhum.
+      const tiposDisponiveis = this.lerTiposLogistica(
+        slotReservado.tiposLogistica,
+      );
+
+      if (tiposDisponiveis.length === 0) {
+        throw new BadRequestException(
+          'O horário reservado não tem nenhuma forma de entrega cadastrada. ' +
+            'Peça ao vendedor para revisar as datas do anúncio ou desista da ' +
+            'compra para escolher outro horário.',
+        );
+      }
+
       if (!tiposDisponiveis.includes(data.tipoLogistica)) {
         throw new BadRequestException(
           `Tipo de logística '${data.tipoLogistica}' não está disponível neste horário. Opções: ${tiposDisponiveis.join(', ')}`,
@@ -649,18 +945,19 @@ export class ComprasService {
       }
     }
 
-    // Validar campos para transporte terceirizado
-    if (data.tipoLogistica === 'terceirizada') {
-      if (!data.modeloPrecoTransporte || !['fixo', 'negociavel'].includes(data.modeloPrecoTransporte)) {
-        throw new BadRequestException(
-          'Para transporte terceirizado, informe modeloPrecoTransporte: "fixo" ou "negociavel"',
-        );
-      }
-      if (data.modeloPrecoTransporte === 'fixo' && (!data.valorFreteFixo || data.valorFreteFixo <= 0)) {
-        throw new BadRequestException(
-          'Para preço fixo de transporte, informe valorFreteFixo maior que zero',
-        );
-      }
+    // Contratar transportadora exige preço de frete, e quem informa esse preço
+    // é o vendedor na criação do card. Anúncio publicado antes desta regra não
+    // tem o valor, e zero aqui seria prometer frete grátis a um terceiro que
+    // não concordou com isso.
+    if (
+      data.tipoLogistica === 'terceirizada' &&
+      paraCentavos(coleta.precoFrete) <= 0
+    ) {
+      throw new BadRequestException(
+        'O vendedor não informou um preço de frete neste anúncio, então não é ' +
+          'possível contratar transporte por ele. Escolha retirar o material no ' +
+          'local ou combinar a entrega com o vendedor.',
+      );
     }
 
     // Atualizar coleta com tipo de logística
@@ -683,33 +980,61 @@ export class ComprasService {
       },
     });
 
-    // Se terceirizada, criar card de transporte automaticamente
-    let propostaTransporte = null;
-    if (data.tipoLogistica === 'terceirizada') {
-      propostaTransporte = await this.criarCardTransporte(coleta, compradorId, data);
-    }
+    // A conta sai daqui pronta, em reais, para a tela só exibir. Recalcular
+    // frete e comissão no front abriria espaço para a tela mostrar um valor e
+    // a cobrança usar outro.
+    const fechamento = calcularFechamento(
+      coleta.precoFinal,
+      coleta.precoFrete,
+      data.tipoLogistica,
+    );
 
     return {
       message: `Tipo de entrega definido: ${data.tipoLogistica}`,
       coleta: updated,
-      propostaTransporte,
-      proximaEtapa: data.tipoLogistica === 'terceirizada'
-        ? 'aguardando_transportadora'
-        : 'finalizar_entrega',
+      resumoFinanceiro: fechamentoEmReais(fechamento),
+      pagamentoPendente: true,
+      valorAPagar: paraReais(fechamento.totalComprador),
+      proximaEtapa: 'pagamento',
     };
   }
 
-  private async criarCardTransporte(
-    coleta: any,
-    solicitanteId: number,
-    data: { modeloPrecoTransporte?: string; valorFreteFixo?: number },
-  ) {
+  /**
+   * Cria a solicitação de transporte que as transportadoras enxergam.
+   *
+   * Público porque quem dispara isto agora é a entrada do pagamento em
+   * custódia, e não mais a escolha da modalidade: chamar transportadora antes
+   * do pagamento mobilizaria um terceiro para uma operação que ainda pode não
+   * ser paga.
+   */
+  async criarCardTransporte(coletaId: number, solicitanteId: number) {
+    const coleta = await this.prisma.coleta.findUnique({
+      where: { id: coletaId },
+    });
+
+    if (!coleta) {
+      throw new NotFoundException('Coleta não encontrada');
+    }
+
+    // Idempotente de propósito: a confirmação do pagamento pode chegar mais de
+    // uma vez (retentativa do provedor, reenvio da tela), e duas propostas para
+    // a mesma coleta apareceriam como duas viagens no painel da transportadora.
+    const existente = await this.prisma.propostaTransporte.findFirst({
+      where: { coletaId, status: { in: ['pendente', 'aceita'] } },
+    });
+
+    if (existente) {
+      return existente;
+    }
+
     const proposta = await this.prisma.propostaTransporte.create({
       data: {
-        coletaId: coleta.id,
+        coletaId,
         solicitanteId,
-        modeloPrecoTransporte: data.modeloPrecoTransporte || 'fixo',
-        valorFrete: data.modeloPrecoTransporte === 'fixo' ? data.valorFreteFixo : null,
+        // O valor já foi definido pelo vendedor e já foi pago pelo comprador:
+        // não há o que negociar com a transportadora nesta etapa.
+        modeloPrecoTransporte: 'fixo',
+        valorFrete: coleta.precoFrete,
         status: 'pendente',
       },
     });
@@ -720,8 +1045,8 @@ export class ComprasService {
       coleta.geradorId,
       'proposta_transporte',
       'Transporte solicitado',
-      `Foi criada uma solicitação de transporte para sua coleta.`,
-      { coletaId: coleta.id, propostaTransporteId: proposta.id },
+      'O pagamento foi confirmado e a solicitação de transporte desta coleta já está no ar.',
+      { coletaId, propostaTransporteId: proposta.id },
     );
 
     return proposta;
@@ -731,6 +1056,13 @@ export class ComprasService {
   // FINALIZAÇÃO DA ENTREGA E PAGAMENTO (Sprint 4)
   // ============================================================
 
+  /**
+   * Confirmação de recebimento (etapa 9).
+   *
+   * Deixou de criar a `Transacao` — ela nasce no pagamento, com os valores que
+   * o comprador efetivamente pagou. O que acontece aqui é a liberação da
+   * custódia: o dinheiro parado desde a etapa 6 segue para o vendedor.
+   */
   async finalizarEntrega(
     coletaId: number,
     userId: number,
@@ -740,21 +1072,27 @@ export class ComprasService {
       fotos?: string[];
     },
   ) {
+    // A proposta de transporte deixou de ser carregada aqui: o frete já vem do
+    // card do vendedor, e quem apura a comissão é o pagamento.
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
-      include: {
-        materiais: true,
-        propostasTransporte: { where: { status: 'aceita' } },
-      },
+      include: { materiais: true },
     });
 
     if (!coleta || !coleta.ativo) {
       throw new NotFoundException('Coleta não encontrada');
     }
 
-    // Tanto comprador quanto gerador podem finalizar
-    if (coleta.compradorId !== userId && coleta.geradorId !== userId) {
-      throw new ForbiddenException('Você não tem permissão para finalizar esta entrega');
+    // Só o comprador confirma o recebimento.
+    //
+    // Antes o vendedor também podia, e a foto só era exigida do comprador —
+    // ou seja, o vendedor liberava o próprio repasse sem prova nenhuma de que
+    // a entrega aconteceu. Com o valor em custódia isso é a garantia inteira
+    // do comprador indo embora.
+    if (coleta.compradorId !== userId) {
+      throw new ForbiddenException(
+        'Quem confirma o recebimento é o comprador, com a foto do material.',
+      );
     }
 
     if (!['agendada', 'em_transito'].includes(coleta.status)) {
@@ -763,15 +1101,26 @@ export class ComprasService {
       );
     }
 
-    // Quem confirma o recebimento e o comprador, e precisa comprovar. Sem
-    // evidencia a confirmacao vira palavra contra palavra, e e ela que fecha a
-    // transacao e dispara a comissao.
-    const ehComprador = coleta.compradorId === userId;
+    // O pagamento é o portão do processo: sem valor em custódia não há o que
+    // liberar, e confirmar o recebimento antes dele deixaria o vendedor sem
+    // garantia de receber. A mensagem é normalizada aqui porque é ela que a
+    // tela mostra ao comprador, e precisa dizer para onde ele deve ir.
+    try {
+      await this.pagamentos.exigirPagamentoEmCustodia(coletaId);
+    } catch (erro) {
+      if (erro instanceof HttpException) {
+        throw new BadRequestException(AVISO_PAGAMENTO_PENDENTE);
+      }
+      throw erro;
+    }
+
+    // A confirmação precisa de prova. Sem evidência ela vira palavra contra
+    // palavra, e é ela que solta o dinheiro da custódia.
     const fotos = (data.fotos ?? []).filter(
       (f) => typeof f === 'string' && f.trim().length > 0,
     );
 
-    if (ehComprador && fotos.length === 0) {
+    if (fotos.length === 0) {
       throw new BadRequestException(
         'Anexe ao menos uma imagem comprovando o recebimento do material.',
       );
@@ -813,33 +1162,42 @@ export class ComprasService {
       },
     });
 
-    // Calcular e registrar comissão
-    const transacao = await this.calcularComissao(coleta);
+    // Solta o dinheiro da custódia. A comissão já foi calculada e gravada no
+    // pagamento; aqui só se confirma que a contrapartida chegou.
+    const pagamento = await this.pagamentos.liberarPorEntregaConfirmada(
+      coletaId,
+      userId,
+    );
 
-    // Notificações
-    if (coleta.compradorId && coleta.compradorId !== userId) {
-      await this.criarNotificacao(
-        coleta.compradorId,
-        'compra_finalizada',
-        'Compra finalizada!',
-        'A entrega foi confirmada. Sua compra foi concluída com sucesso.',
-        { coletaId },
-      );
+    // Rede de segurança: a `Transacao` deveria ter nascido na aprovação do
+    // pagamento. Se por algum motivo ela não existe, a compra não pode terminar
+    // sem registro de comissão — o extrato ficaria com um buraco.
+    let transacao = await this.prisma.transacao.findUnique({
+      where: { coletaId },
+    });
+
+    if (!transacao) {
+      await this.registrarTransacaoDoPagamento({
+        coletaId,
+        pagamentoId: (pagamento as any)?.id ?? null,
+        tipoLogistica: coleta.tipoLogistica as TipoLogisticaFinanceiro,
+      });
+      transacao = await this.prisma.transacao.findUnique({ where: { coletaId } });
     }
 
-    if (coleta.geradorId !== userId) {
-      await this.criarNotificacao(
-        coleta.geradorId,
-        'coleta_finalizada',
-        'Coleta finalizada!',
-        'A entrega foi confirmada. Sua venda foi concluída com sucesso.',
-        { coletaId },
-      );
-    }
+    // Só o comprador chega aqui, então o vendedor é sempre quem precisa saber.
+    await this.criarNotificacao(
+      coleta.geradorId,
+      'coleta_finalizada',
+      'Coleta finalizada!',
+      'O comprador confirmou o recebimento. O valor da venda foi liberado para você.',
+      { coletaId },
+    );
 
     return {
       message: 'Entrega finalizada com sucesso',
       coleta: updated,
+      pagamento,
       transacao,
     };
   }
@@ -848,47 +1206,95 @@ export class ComprasService {
   // CÁLCULO DE COMISSÃO
   // ============================================================
 
-  private async calcularComissao(coleta: any) {
-    const valorCompra = Number(coleta.precoFinal) || 0;
+  /**
+   * Grava a `Transacao` da coleta com a conta fechada do dinheiro.
+   *
+   * Público para que o módulo de pagamentos chame na entrada em custódia: pelo
+   * processo vigente a comissão é apurada no pagamento, com os valores que o
+   * comprador de fato pagou, e não na entrega.
+   *
+   * A aritmética inteira vem de `calculo-financeiro`. Refazê-la aqui deixaria
+   * o sistema livre para cobrar um valor e registrar outro, que foi exatamente
+   * o que aconteceu enquanto a conta estava repetida em três lugares.
+   *
+   * É idempotente por `coletaId`: uma confirmação de pagamento repetida não
+   * pode duplicar a comissão da plataforma.
+   */
+  async registrarTransacaoDoPagamento(params: {
+    coletaId: number;
+    pagamentoId?: number | null;
+    tipoLogistica?: TipoLogisticaFinanceiro | null;
+  }) {
+    const coleta = await this.prisma.coleta.findUnique({
+      where: { id: params.coletaId },
+    });
 
-    // Buscar valor do frete (se houver transporte aceito)
-    let valorFrete = 0;
-    if (coleta.propostasTransporte && coleta.propostasTransporte.length > 0) {
-      const propostaAceita = coleta.propostasTransporte[0];
-      valorFrete = Number(propostaAceita.valorFrete) || 0;
+    if (!coleta) {
+      throw new NotFoundException('Coleta não encontrada');
     }
 
-    // Comissões: 2% comprador, 2% vendedor, 1% transporte
-    const comissaoComprador = valorCompra * 0.02;
-    const comissaoVendedor = valorCompra * 0.02;
-    const comissaoTransporte = valorFrete > 0 ? valorFrete * 0.01 : 0;
-    const totalPlataforma = comissaoComprador + comissaoVendedor + comissaoTransporte;
+    if (!coleta.compradorId) {
+      throw new BadRequestException(
+        'Esta coleta não tem comprador definido: não há transação a registrar.',
+      );
+    }
 
-    const transacao = await this.prisma.transacao.create({
-      data: {
-        coletaId: coleta.id,
-        compradorId: coleta.compradorId,
-        vendedorId: coleta.geradorId,
-        transportadoraId: coleta.transportadoraId || null,
-        valorCompra,
-        comissaoComprador,
-        comissaoVendedor,
-        valorFrete: valorFrete > 0 ? valorFrete : null,
-        comissaoTransporte: comissaoTransporte > 0 ? comissaoTransporte : null,
-        totalPlataforma,
-      },
+    // Na ausência da modalidade vale 'retirada', que é a única sem frete: supor
+    // frete onde ninguém escolheu modalidade cobraria por um transporte que não
+    // vai acontecer.
+    const tipoLogistica: TipoLogisticaFinanceiro =
+      params.tipoLogistica ??
+      (coleta.tipoLogistica as TipoLogisticaFinanceiro) ??
+      'retirada';
+
+    const f = calcularFechamento(
+      coleta.precoFinal,
+      coleta.precoFrete,
+      tipoLogistica,
+    );
+
+    const dados = {
+      compradorId: coleta.compradorId,
+      vendedorId: coleta.geradorId,
+      transportadoraId: coleta.transportadoraId || null,
+      pagamentoId: params.pagamentoId ?? null,
+      tipoLogistica,
+      valorCompra: paraReais(f.valorMaterial),
+      comissaoComprador: paraReais(f.comissaoComprador),
+      comissaoVendedor: paraReais(f.comissaoVendedor),
+      // Só a modalidade terceirizada tem frete pago a terceiro; o frete que o
+      // vendedor banca fica em coluna própria para a comissão de transporte
+      // não ser cobrada duas vezes.
+      valorFrete:
+        f.fretePagoTerceiro > 0 ? paraReais(f.fretePagoTerceiro) : null,
+      freteAbsorvidoVendedor:
+        f.freteAbsorvidoVendedor > 0
+          ? paraReais(f.freteAbsorvidoVendedor)
+          : null,
+      comissaoTransporte:
+        f.comissaoTransporte > 0 ? paraReais(f.comissaoTransporte) : null,
+      totalPlataforma: paraReais(f.totalPlataforma),
+    };
+
+    // Chamada repetida sem o id do pagamento não pode apagar o vínculo já
+    // gravado: perder qual pagamento valeu obrigaria a adivinhar entre as
+    // tentativas na hora de auditar o dinheiro.
+    const atualizacao: any = { ...dados };
+    if (params.pagamentoId === null || params.pagamentoId === undefined) {
+      delete atualizacao.pagamentoId;
+    }
+
+    const transacao = await this.prisma.transacao.upsert({
+      where: { coletaId: params.coletaId },
+      create: { coletaId: params.coletaId, ...dados },
+      update: atualizacao,
     });
 
     return {
       id: transacao.id,
-      valorCompra,
-      comissaoComprador,
-      comissaoVendedor,
-      valorFrete: valorFrete > 0 ? valorFrete : null,
-      comissaoTransporte: comissaoTransporte > 0 ? comissaoTransporte : null,
-      totalPlataforma,
-      liquidoVendedor: valorCompra - comissaoVendedor,
-      totalComprador: valorCompra + comissaoComprador,
+      coletaId: transacao.coletaId,
+      pagamentoId: transacao.pagamentoId,
+      ...fechamentoEmReais(f),
     };
   }
 
@@ -919,16 +1325,47 @@ export class ComprasService {
       throw new NotFoundException('Transação não encontrada. A compra ainda não foi finalizada.');
     }
 
+    // Os valores gravados são a verdade histórica desta compra: refazer o
+    // cálculo aqui reescreveria, na tela, compras fechadas sob a regra antiga
+    // de comissão. O que se faz é somar em centavos o que já está gravado, para
+    // os derivados não nascerem com sobra de ponto flutuante.
+    const valorCompra = paraCentavos(transacao.valorCompra);
+    const comissaoComprador = paraCentavos(transacao.comissaoComprador);
+    const comissaoVendedor = paraCentavos(transacao.comissaoVendedor);
+    const comissaoTransporte = paraCentavos(transacao.comissaoTransporte);
+    const fretePagoTerceiro = paraCentavos(transacao.valorFrete);
+    const freteAbsorvidoVendedor = paraCentavos(transacao.freteAbsorvidoVendedor);
+
+    // Nas duas modalidades com frete quem paga é sempre o comprador; o que
+    // muda é quem recebe. Só uma das duas colunas vem preenchida por linha,
+    // então a soma é o frete cobrado.
+    const freteCobrado = fretePagoTerceiro + freteAbsorvidoVendedor;
+
     return {
       ...transacao,
-      valorCompra: Number(transacao.valorCompra),
-      comissaoComprador: Number(transacao.comissaoComprador),
-      comissaoVendedor: Number(transacao.comissaoVendedor),
-      valorFrete: transacao.valorFrete ? Number(transacao.valorFrete) : null,
-      comissaoTransporte: transacao.comissaoTransporte ? Number(transacao.comissaoTransporte) : null,
-      totalPlataforma: Number(transacao.totalPlataforma),
-      liquidoVendedor: Number(transacao.valorCompra) - Number(transacao.comissaoVendedor),
-      totalComprador: Number(transacao.valorCompra) + Number(transacao.comissaoComprador),
+      valorCompra: paraReais(valorCompra),
+      comissaoComprador: paraReais(comissaoComprador),
+      comissaoVendedor: paraReais(comissaoVendedor),
+      valorFrete: transacao.valorFrete ? paraReais(fretePagoTerceiro) : null,
+      freteAbsorvidoVendedor: transacao.freteAbsorvidoVendedor
+        ? paraReais(freteAbsorvidoVendedor)
+        : null,
+      freteCobrado: paraReais(freteCobrado),
+      comissaoTransporte: transacao.comissaoTransporte
+        ? paraReais(comissaoTransporte)
+        : null,
+      totalPlataforma: paraReais(paraCentavos(transacao.totalPlataforma)),
+      liquidoVendedor: paraReais(
+        valorCompra -
+          comissaoVendedor +
+          (freteAbsorvidoVendedor > 0
+            ? freteAbsorvidoVendedor - comissaoTransporte
+            : 0),
+      ),
+      liquidoTransportadora: paraReais(
+        fretePagoTerceiro > 0 ? fretePagoTerceiro - comissaoTransporte : 0,
+      ),
+      totalComprador: paraReais(valorCompra + comissaoComprador + freteCobrado),
     };
   }
 
@@ -951,17 +1388,35 @@ export class ComprasService {
     }
 
     if (agora > coleta.expiraEm) {
-      // Expirou — cancelar
-      await this.prisma.coleta.update({
-        where: { id: coletaId },
-        data: {
-          status: 'disponivel',
-          compradorId: null,
-          precoFinal: null,
-          expiraEm: null,
-          tipoLogistica: null,
+      // Compra paga não expira. O valor já saiu do bolso do comprador e está
+      // em custódia: devolver a coleta ao mercado aqui criaria uma coleta
+      // disponível com dinheiro parado atrás dela.
+      const pago = await this.prisma.pagamento.count({
+        where: {
+          coletaId,
+          situacao: { in: ['em_custodia', 'liberado'] },
         },
       });
+
+      if (pago > 0) {
+        return false;
+      }
+
+      // Expirou — cancelar.
+      //
+      // Reaproveita reverterParaDisponivel porque a limpeza manual que estava
+      // aqui esquecia duas coisas: a janela reservada continuava presa (e
+      // listarDisponibilidades só mostra reservado = false, então o horário
+      // sumia para sempre) e agendadaPara ficava apontando para uma data que
+      // ninguém mais tinha marcado.
+      //
+      // A cobrança ainda aberta (Pix que ninguém pagou) é cancelada dentro da
+      // reversão: deixá-la viva devolveria a coleta ao mercado com um código de
+      // pagamento válido nas mãos de quem já perdeu a compra.
+      await this.reverterParaDisponivel(
+        coletaId,
+        'Compra expirada por tempo limite.',
+      );
 
       // Notificar comprador
       if (coleta.compradorId) {

@@ -12,6 +12,8 @@ import { MensagensModule } from './mensagens/mensagens.module';
 import { MateriaisModule } from './materiais/materiais.module';
 import { ComprasModule } from './compras/compras.module';
 import { TransporteModule } from './transporte/transporte.module';
+import { PagamentosModule } from './pagamentos/pagamentos.module';
+import { FreteModule } from './frete/frete.module';
 
 @Module({
   imports: [
@@ -26,6 +28,12 @@ import { TransporteModule } from './transporte/transporte.module';
     MateriaisModule,
     ComprasModule,
     TransporteModule,
+    // O pagamento é o portão do fluxo: sem este módulo registrado não há rota de
+    // cobrança, e a entrega nunca sairia da custódia.
+    PagamentosModule,
+    // O frete precisa estar no grafo porque a criação da coleta chama o serviço
+    // direto para congelar a sugestão, além de expor a rota de consulta.
+    FreteModule,
   ],
   // O AppController veio do scaffold do Nest e nunca foi registrado, o que
   // deixava a API sem nenhuma rota que revelasse versão ou estado.

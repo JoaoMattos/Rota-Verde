@@ -3,9 +3,15 @@
 // O gerador vê todas as propostas que recebeu nas suas coletas
 // Pode aceitar (define comprador) ou recusar (libera para outros)
 // ===================================================================
-const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar }) => {
+const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, atualizadoEm }) => {
     const [iniciando, setIniciando] = useState(null);
     const [respondendo, setRespondendo] = useState(null);
+
+    // Pagamento de cada venda agendada, por coleta. Não vem dentro da coleta:
+    // é consultado à parte, e o vendedor pode vê-lo porque participa da
+    // operação. É ele que decide se a entrega pode começar.
+    const [pagamentos, setPagamentos] = useState({});
+    const [pagamentosCarregados, setPagamentosCarregados] = useState(false);
 
     // Compras que escolheram data e hora e esperam a decisão do vendedor.
     //
@@ -67,6 +73,55 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar })
         // o que aguarda decisão aparece na seção de cima, não aqui
         && !(c.status === 'Negociando' && c.scheduled_date)
     );
+
+    // Só as agendadas: são as únicas em que a entrega pode começar, e portanto
+    // as únicas cujo pagamento precisa ser conhecido aqui. Perguntar pelas
+    // outras seria bater no servidor à toa.
+    const chavePagamentos = comprasDiretas
+        .filter(c => c.status === 'Agendada')
+        .map(c => c.collection_id)
+        .join(',');
+
+    // Reconsulta quando `atualizadoEm` muda: é assim que o pagamento que o
+    // comprador acabou de fazer chega a esta tela sem recarregar a página.
+    useEffect(() => {
+        // A camada de API pode ainda não expor a consulta numa versão antiga do
+        // arquivo guardada pelo navegador; sem esta guarda a tela inteira
+        // quebraria em vez de só não saber do pagamento.
+        if (!chavePagamentos || !fakeApi || typeof fakeApi.getPagamento !== 'function') {
+            setPagamentosCarregados(true);
+            return;
+        }
+
+        let cancelado = false;
+        Promise.all(chavePagamentos.split(',').map(id =>
+            fakeApi.getPagamento(id)
+                // A rota devolve a cobrança solta ou embrulhada, e devolve
+                // vazio quando a compra ainda não tem nenhuma.
+                .then(resposta => {
+                    const registro = resposta && (resposta.pagamento || resposta);
+                    return [id, registro && registro.id ? registro : null];
+                })
+                .catch(() => [id, null])
+        )).then(pares => {
+            if (cancelado) return;
+            const mapa = {};
+            pares.forEach(par => { mapa[par[0]] = par[1]; });
+            setPagamentos(mapa);
+            setPagamentosCarregados(true);
+        });
+
+        return () => { cancelado = true; };
+    }, [chavePagamentos, atualizadoEm]);
+
+    // Em custódia já é pago: o dinheiro saiu do comprador e está retido.
+    // Liberado é o mesmo pagamento depois da confirmação de recebimento.
+    const vendaEstaPaga = (coleta) => {
+        const pag = pagamentos[coleta.collection_id];
+        const situacao = pag && (pag.situacao || pag.status);
+        return situacao === 'em_custodia' || situacao === 'liberado';
+    };
+
     const [propostas, setPropostas] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(null);
@@ -349,12 +404,28 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar })
                                             Abrir conversa
                                         </button>
                                     )}
+                                    {/* O pagamento é portão: enquanto o valor não
+                                        está em custódia, a entrega não pode
+                                        começar. Oferecer o botão antes disso
+                                        prendia a compra — a coleta ia para "Em
+                                        Trânsito" e o comprador perdia a única
+                                        porta de pagamento que existe, que fica
+                                        no status 'Agendada' de Minhas Compras. */}
                                     {c.status === 'Agendada' && (
-                                        <button onClick={() => iniciarEntrega(c.collection_id)}
-                                            disabled={iniciando === c.collection_id}
-                                            className="mt-2 px-3 py-2 bg-green-600 text-white text-xs font-semibold rounded-lg disabled:bg-gray-300">
-                                            {iniciando === c.collection_id ? 'Iniciando...' : 'Iniciar entrega'}
-                                        </button>
+                                        vendaEstaPaga(c) ? (
+                                            <button onClick={() => iniciarEntrega(c.collection_id)}
+                                                disabled={iniciando === c.collection_id}
+                                                className="mt-2 px-3 py-2 bg-green-600 text-white text-xs font-semibold rounded-lg disabled:bg-gray-300">
+                                                {iniciando === c.collection_id ? 'Iniciando...' : 'Iniciar entrega'}
+                                            </button>
+                                        ) : (
+                                            <p className="mt-2 text-xs text-amber-700 text-right max-w-[16rem] ml-auto">
+                                                <i className="fas fa-hourglass-half mr-1"></i>
+                                                {pagamentosCarregados
+                                                    ? 'Aguardando o pagamento do comprador. A entrega libera assim que o valor entrar em custódia.'
+                                                    : 'Conferindo o pagamento...'}
+                                            </p>
+                                        )
                                     )}
                                 </div>
                             </div>

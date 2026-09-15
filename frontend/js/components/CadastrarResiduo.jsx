@@ -1,6 +1,10 @@
 // ===================================================================
 // CADASTRAR RESÍDUO — Fluxo completo de venda (conforme diagrama)
 // Etapas: Info → Preço → Disponibilidade → Pagamento → Confirmação
+//
+// O preço do frete é definido aqui, na criação do card. Quando o comprador
+// escolhe a modalidade de transporte já não existe ninguém para cotar o frete,
+// e é esse valor que entra no fechamento financeiro da compra.
 // ===================================================================
 const CadastrarResiduo = ({ user, onColetaCriada }) => {
     const [etapa, setEtapa] = useState(1);
@@ -10,6 +14,10 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
 
     // Etapa 1: Informações do resíduo
     const [selectedMaterials, setSelectedMaterials] = useState(new Set());
+    // Peso por material, em kg, indexado pela descrição do material — que é a
+    // chave que a lista de seleção manipula. Sem peso informado a sugestão de
+    // frete cai no valor padrão do servidor, e o vendedor precisa saber disso.
+    const [pesosMateriais, setPesosMateriais] = useState({});
     const [quantidade, setQuantidade] = useState('');
     const [observacoes, setObservacoes] = useState('');
     const [endereco, setEndereco] = useState(user.address || '');
@@ -45,15 +53,140 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
     const [modeloPreco, setModeloPreco] = useState('fixo');
     const [precoSugerido, setPrecoSugerido] = useState('');
 
+    // Etapa 2: Frete
+    //
+    // A fórmula do frete mora só no servidor. Esta tela pede a sugestão, mostra
+    // a memória de cálculo que veio e nunca refaz a conta: duas implementações
+    // da mesma regra divergiriam no primeiro ajuste de parâmetro, e é o número
+    // do servidor que fica gravado em frete_sugerido para calibração futura.
+    const [precoFrete, setPrecoFrete] = useState('');
+    const [sugestaoFrete, setSugestaoFrete] = useState(null);
+    const [buscandoFrete, setBuscandoFrete] = useState(false);
+    const [erroFrete, setErroFrete] = useState('');
+
     // Etapa 3: Disponibilidade
     const [disponibilidades, setDisponibilidades] = useState([]);
 
     // Etapa 4: Pagamento
     const [formasPagamento, setFormasPagamento] = useState(new Set(['pix']));
 
+    // Rótulos das modalidades em um lugar só: a etapa 3 marca e a etapa 5
+    // resume, e duas listas soltas acabariam com nomes diferentes na mesma tela.
+    const OPCOES_LOGISTICA = [
+        { id: 'retirada', icon: '🚗', label: 'Retirada' },
+        { id: 'entrega_gerador', icon: '📦', label: 'Eu entrego' },
+        { id: 'terceirizada', icon: '🚚', label: 'Transportadora' }
+    ];
+
+    const rotuloLogistica = (id) => {
+        const opcao = OPCOES_LOGISTICA.find(o => o.id === id);
+        return opcao ? opcao.label : id;
+    };
+
+    // O que o comprador poderá escolher é a união das modalidades das janelas —
+    // não existe campo separado de modalidade no card, justamente para não haver
+    // duas fontes da mesma verdade.
+    const modalidadesOferecidas = () => {
+        const uniao = [];
+        disponibilidades.forEach(d => {
+            (d.tiposLogistica || []).forEach(t => {
+                if (!uniao.includes(t)) uniao.push(t);
+            });
+        });
+        return uniao;
+    };
+
     useEffect(() => {
         fakeApi.getMaterialTypes().then(setMaterialTypes);
     }, []);
+
+    // Campo de peso vazio significa "não sei", não zero: o servidor tem um peso
+    // padrão para esse caso e avisa na tela que estimou.
+    const pesoEmKg = (material) => {
+        const bruto = pesosMateriais[material];
+        if (bruto === undefined || bruto === null || String(bruto).trim() === '') return undefined;
+        const numero = parseFloat(String(bruto).replace(',', '.'));
+        return Number.isFinite(numero) && numero > 0 ? numero : undefined;
+    };
+
+    const setPesoMaterial = (material, valor) => {
+        setPesosMateriais(prev => ({ ...prev, [material]: valor }));
+    };
+
+    // Mesma lista de materiais serve para pedir a sugestão e para publicar o
+    // card. Montar nos dois lugares deixaria a sugestão calculada sobre um peso
+    // diferente do que acaba gravado.
+    const montarMateriais = () => Array.from(selectedMaterials).map(material => {
+        const kg = pesoEmKg(material);
+        const item = { categoria: mapCategoria(material), descricao: material };
+        if (kg !== undefined) item.quantidadeEstimadaKg = kg;
+        return item;
+    });
+
+    // O CEP entra só como registro na memória de cálculo e fica fora da conta,
+    // mas o servidor valida o formato: mandar um CEP pela metade derrubaria a
+    // sugestão com um erro vindo de um campo que nem pesa no resultado.
+    const cepParaSugestao = () => {
+        const digitos = String(cep || '').replace(/\D/g, '');
+        return digitos.length === 8 ? digitos : undefined;
+    };
+
+    const buscarSugestaoFrete = async () => {
+        if (selectedMaterials.size === 0) return;
+        setBuscandoFrete(true);
+        setErroFrete('');
+        try {
+            const resposta = await fakeApi.sugerirFrete(montarMateriais(), cepParaSugestao());
+            setSugestaoFrete(resposta || null);
+        } catch (e) {
+            setSugestaoFrete(null);
+            setErroFrete(e && e.message ? e.message : 'serviço indisponível');
+        } finally {
+            setBuscandoFrete(false);
+        }
+    };
+
+    // A sugestão depende dos materiais e dos pesos escolhidos na etapa 1, então
+    // só é pedida quando o vendedor chega na etapa do preço — e de novo a cada
+    // volta, para acompanhar quem corrigiu o peso lá atrás.
+    useEffect(() => {
+        if (etapa !== 2) return;
+        buscarSugestaoFrete();
+    }, [etapa]);
+
+    // A resposta do serviço é { valorSugerido, memoria, estimouPeso, aviso }.
+    const memoriaFrete = sugestaoFrete ? sugestaoFrete.memoria : null;
+    const valorSugeridoFrete = Number(sugestaoFrete ? sugestaoFrete.valorSugerido : NaN);
+    const temSugestaoFrete = Number.isFinite(valorSugeridoFrete);
+    const estimouPeso = Boolean(sugestaoFrete && sugestaoFrete.estimouPeso);
+
+    const emReais = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
+    const semZeroAtoa = (v) => String(Number(v)).replace('.', ',');
+
+    // Os parâmetros da fórmula, um a um. O vendedor tem que enxergar de onde
+    // saiu o número antes de aceitá-lo, senão a sugestão vira caixa-preta — e
+    // são estes parâmetros que ainda vão ser calibrados com frete real.
+    const parametrosDaSugestao = () => {
+        if (!memoriaFrete) return [];
+        const p = memoriaFrete.parametros || {};
+        const linhas = [];
+        const acrescenta = (rotulo, valor, formata) => {
+            const numero = Number(valor);
+            if (Number.isFinite(numero)) linhas.push({ rotulo, texto: formata(numero) });
+        };
+        acrescenta('Tarifa base', p.tarifaBase, emReais);
+        acrescenta('Custo por km', p.custoPorKm, emReais);
+        acrescenta('Raio considerado', p.raioKm, (v) => `${semZeroAtoa(v)} km`);
+        acrescenta('Custo por kg', p.custoPorKg, emReais);
+        acrescenta('Peso usado no cálculo', memoriaFrete.pesoTotalKg, (v) => `${semZeroAtoa(v)} kg`);
+        acrescenta('Fator da categoria', memoriaFrete.fatorAplicado, (v) => {
+            const categoria = memoriaFrete.categoriaDoFator;
+            return categoria ? `× ${semZeroAtoa(v)} (${categoria})` : `× ${semZeroAtoa(v)}`;
+        });
+        acrescenta('Piso do frete', memoriaFrete.piso, emReais);
+        acrescenta('Múltiplo do arredondamento', memoriaFrete.multiplo, emReais);
+        return linhas;
+    };
 
     const handleMaterialChange = (material) => {
         const newSet = new Set(selectedMaterials);
@@ -105,6 +238,13 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             if ((modeloPreco === 'fixo' || modeloPreco === 'fixo_negociavel') && !precoSugerido) {
                 setError('Informe o preço.'); return false;
             }
+            // O frete é obrigatório desde a criação: o comprador escolhe a
+            // modalidade de transporte sem ninguém para cotar, e o servidor
+            // recusa a criação do card sem este valor.
+            const frete = parseFloat(String(precoFrete).replace(',', '.'));
+            if (!Number.isFinite(frete) || frete < 0) {
+                setError('Informe o preço do frete. Use a sugestão do sistema se preferir.'); return false;
+            }
         }
         if (etapa === 3) {
             if (disponibilidades.length === 0) { setError('Adicione pelo menos uma disponibilidade.'); return false; }
@@ -141,13 +281,14 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                 lngOrigem: local ? local.lng : undefined,
                 modeloPreco: modeloPreco,
                 precoSugerido: (modeloPreco === 'fixo' || modeloPreco === 'fixo_negociavel') ? parseFloat(precoSugerido) : null,
+                // Obrigatório no servidor: sem ele a criação volta 400. Vai em
+                // reais, como o preço do material — a conversão para centavos é
+                // feita do lado de lá, onde a aritmética do dinheiro mora.
+                precoFrete: parseFloat(String(precoFrete).replace(',', '.')),
                 quantidadeEstimada: quantidade,
                 observacoes: observacoes || null,
                 formasPagamento: Array.from(formasPagamento),
-                materiais: Array.from(selectedMaterials).map(m => ({
-                    categoria: mapCategoria(m),
-                    descricao: m
-                })),
+                materiais: montarMateriais(),
                 disponibilidades: disponibilidades.map(d => ({
                     dia: d.dia,
                     horaInicio: d.horaInicio,
@@ -234,6 +375,26 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                             ))}
                         </div>
                     </div>
+                    {selectedMaterials.size > 0 && (
+                        <div>
+                            <label className="block text-base font-medium text-gray-700 mb-1">Peso por material (kg) — opcional</label>
+                            <p className="text-xs text-gray-600 mb-2">
+                                Sem o peso o sistema calcula o frete por um valor padrão. Preencher
+                                aqui deixa a sugestão da próxima etapa mais perto do real.
+                            </p>
+                            <div className="space-y-2">
+                                {Array.from(selectedMaterials).map(material => (
+                                    <div key={material} className="flex items-center gap-3">
+                                        <span className="flex-1 text-sm text-gray-700">{material}</span>
+                                        <input type="number" min="0" step="0.1" className="w-32 px-3 py-2 border rounded-lg text-sm"
+                                            placeholder="kg"
+                                            value={pesosMateriais[material] || ''}
+                                            onChange={e => setPesoMaterial(material, e.target.value)} />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                     <div>
                         <label className="block text-base font-medium text-gray-700 mb-2">Quantidade Aproximada *</label>
                         <input type="text" className="w-full px-4 py-3 border rounded-lg" placeholder="Ex: Aprox. 50kg, 2 sacolas" value={quantidade} onChange={e => setQuantidade(e.target.value)} />
@@ -298,6 +459,103 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                             <input type="number" min="0" step="0.01" className="w-full px-4 py-3 border rounded-lg" placeholder="Ex: 150.00" value={precoSugerido} onChange={e => setPrecoSugerido(e.target.value)} />
                         </div>
                     )}
+
+                    {/* FRETE — definido aqui porque na hora da compra não há mais quem cote */}
+                    <div className="border-t pt-5">
+                        <label className="block text-base font-medium text-gray-700 mb-1">Preço do frete (R$) *</label>
+                        <p className="text-xs text-gray-600 mb-2">
+                            Cobrado do comprador quando ele escolhe entrega ou transportadora. Na
+                            retirada ninguém paga frete, mas o card precisa ter o valor definido.
+                        </p>
+                        <input type="number" min="0" step="0.01" className="w-full px-4 py-3 border rounded-lg" placeholder="Ex: 80.00" value={precoFrete} onChange={e => setPrecoFrete(e.target.value)} />
+
+                        <div className="mt-3 bg-gray-50 border border-gray-200 rounded-lg p-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <p className="text-sm font-medium text-gray-800">Sugestão do sistema</p>
+                                <button type="button" onClick={buscarSugestaoFrete} disabled={buscandoFrete} className="text-xs text-green-700 hover:underline disabled:text-gray-400 disabled:no-underline">
+                                    {buscandoFrete ? 'Calculando...' : 'Recalcular'}
+                                </button>
+                            </div>
+
+                            {buscandoFrete && (
+                                <p className="text-xs text-gray-500">Consultando o serviço de frete...</p>
+                            )}
+
+                            {!buscandoFrete && erroFrete && (
+                                <p className="text-xs text-red-600">
+                                    Não foi possível calcular agora ({erroFrete}). Informe o valor do frete manualmente.
+                                </p>
+                            )}
+
+                            {!buscandoFrete && !erroFrete && !sugestaoFrete && (
+                                <p className="text-xs text-gray-500">Clique em recalcular para ver a sugestão do sistema.</p>
+                            )}
+
+                            {!buscandoFrete && !erroFrete && sugestaoFrete && (
+                                <div>
+                                    <div className="flex items-center justify-between gap-3">
+                                        <p className="text-xl font-bold text-green-700">
+                                            {temSugestaoFrete ? emReais(valorSugeridoFrete) : 'Sem valor'}
+                                        </p>
+                                        {temSugestaoFrete && (
+                                            <button type="button" onClick={() => setPrecoFrete(Number(valorSugeridoFrete).toFixed(2))} className="px-3 py-1.5 bg-green-600 text-white text-xs font-semibold rounded-lg hover:bg-green-700">
+                                                Usar este valor
+                                            </button>
+                                        )}
+                                    </div>
+                                    <p className="text-xs text-gray-500 mt-2">
+                                        É uma sugestão: o valor que vale é o que ficar no campo acima.
+                                        Como o sistema chegou nele:
+                                    </p>
+                                    <ul className="mt-1 space-y-1.5 text-xs text-gray-600">
+                                        {(memoriaFrete && memoriaFrete.itens ? memoriaFrete.itens : []).map(item => (
+                                            <li key={item.rotulo}>
+                                                <div className="flex justify-between gap-2">
+                                                    <span className="text-gray-700">{item.rotulo}</span>
+                                                    <span className="font-medium text-gray-800">{emReais(item.valor)}</span>
+                                                </div>
+                                                {item.detalhe && <p className="text-gray-500">{item.detalhe}</p>}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    {memoriaFrete && Number.isFinite(Number(memoriaFrete.bruto)) && (
+                                        <div className="flex justify-between gap-2 text-xs text-gray-700 border-t mt-2 pt-2">
+                                            <span>Soma antes do arredondamento</span>
+                                            <span className="font-medium">{emReais(memoriaFrete.bruto)}</span>
+                                        </div>
+                                    )}
+                                    {memoriaFrete && memoriaFrete.arredondamento && (
+                                        <p className="text-xs text-gray-500 mt-1">{memoriaFrete.arredondamento}</p>
+                                    )}
+
+                                    {parametrosDaSugestao().length > 0 && (
+                                        <div className="mt-3 border-t pt-2">
+                                            <p className="text-xs font-medium text-gray-700 mb-1">Parâmetros usados</p>
+                                            <ul className="space-y-1 text-xs text-gray-600">
+                                                {parametrosDaSugestao().map(linha => (
+                                                    <li key={linha.rotulo} className="flex justify-between gap-2">
+                                                        <span>{linha.rotulo}</span>
+                                                        <span className="font-medium text-gray-800">{linha.texto}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
+                                    {memoriaFrete && memoriaFrete.origemDosParametros && (
+                                        <p className="mt-2 text-xs text-gray-500 italic">{memoriaFrete.origemDosParametros}</p>
+                                    )}
+
+                                    {estimouPeso && (
+                                        <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
+                                            {sugestaoFrete.aviso || 'Nenhum peso foi informado nos materiais e o sistema assumiu um peso padrão.'}
+                                            {' '}Volte à etapa de informações para preencher o peso por material.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -305,6 +563,11 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             {etapa === 3 && (
                 <div className="space-y-5">
                     <p className="text-gray-600 text-sm">Informe os dias e horários que você está disponível para entrega/retirada.</p>
+                    <p className="text-xs text-gray-700 bg-green-50 border border-green-200 rounded-lg p-3">
+                        Cada horário precisa de pelo menos uma modalidade marcada. O comprador só
+                        poderá escolher entre as modalidades do horário que ele reservar — o que
+                        não estiver marcado aqui não aparece para ele.
+                    </p>
                     {disponibilidades.map((d, index) => (
                         <div key={index} className="border rounded-lg p-4 space-y-3 relative">
                             <button onClick={() => removeDisponibilidade(index)} className="absolute top-2 right-2 text-red-400 hover:text-red-600 text-sm">✕</button>
@@ -323,9 +586,9 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs text-gray-500 mb-1">Tipo de logística aceito neste horário:</label>
+                                <label className="block text-xs text-gray-500 mb-1">Modalidades que o comprador poderá escolher neste horário: *</label>
                                 <div className="flex flex-wrap gap-2">
-                                    {[{id: 'retirada', icon: '🚗', label: 'Retirada'}, {id: 'entrega_gerador', icon: '📦', label: 'Eu entrego'}, {id: 'terceirizada', icon: '🚚', label: 'Transportadora'}].map(tipo => (
+                                    {OPCOES_LOGISTICA.map(tipo => (
                                         <label key={tipo.id} className={`flex items-center gap-1 px-3 py-1.5 border rounded-full text-xs cursor-pointer ${d.tiposLogistica.includes(tipo.id) ? 'bg-green-100 border-green-400 text-green-800' : 'bg-gray-50 border-gray-200 text-gray-600'}`}>
                                             <input type="checkbox" className="hidden" checked={d.tiposLogistica.includes(tipo.id)} onChange={() => toggleLogistica(index, tipo.id)} />
                                             <span>{tipo.icon}</span> {tipo.label}
@@ -367,7 +630,9 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                         <p><strong>Endereço:</strong> {endereco}, {numero}</p>
                         {observacoes && <p><strong>Observações:</strong> {observacoes}</p>}
                         <p><strong>Preço:</strong> {modeloPreco === 'fixo' ? `R$ ${precoSugerido} (fixo)` : modeloPreco === 'fixo_negociavel' ? `R$ ${precoSugerido} (aceita propostas)` : 'Apenas propostas'}</p>
+                        <p><strong>Frete:</strong> {emReais(parseFloat(String(precoFrete).replace(',', '.')) || 0)} <span className="text-gray-500">(cobrado só em entrega ou transportadora)</span></p>
                         <p><strong>Disponibilidades:</strong> {disponibilidades.length} horário(s)</p>
+                        <p><strong>Modalidades oferecidas:</strong> {modalidadesOferecidas().length > 0 ? modalidadesOferecidas().map(rotuloLogistica).join(', ') : 'Nenhuma'}</p>
                         <p><strong>Pagamento:</strong> {Array.from(formasPagamento).map(f => f.charAt(0).toUpperCase() + f.slice(1)).join(', ')}</p>
                     </div>
                 </div>

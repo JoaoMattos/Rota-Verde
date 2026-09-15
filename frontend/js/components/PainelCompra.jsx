@@ -20,10 +20,9 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     const [erroJanelas, setErroJanelas] = useState('');
     const [selectedSlot, setSelectedSlot] = useState(null);
 
-    // Entrega
-    const [selectedTipo, setSelectedTipo] = useState(null);
-    const [modeloPrecoTransporte, setModeloPrecoTransporte] = useState('fixo');
-    const [valorFreteFixo, setValorFreteFixo] = useState('');
+    // A escolha do tipo de transporte nao mora mais aqui. Ela so faz sentido
+    // depois que o vendedor aceita a compra, e acontece em Minhas Compras,
+    // colada no pagamento — e o pagamento depende do frete que ela define.
 
     // Carrega as janelas sempre que a etapa de agendamento estiver ativa.
     //
@@ -95,48 +94,15 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         if (!selectedSlot) return;
         setIsLoading(true); setError('');
         try {
-            const result = await fakeApi.agendarColeta(coleta.collection_id, selectedSlot.id);
+            await fakeApi.agendarColeta(coleta.collection_id, selectedSlot.id);
             addNotif('Data enviada. Aguardando o vendedor aceitar a compra.', 'success');
             if (onUpdate) onUpdate();
-            const tipos = result.agendamento?.tiposLogistica || ['retirada'];
-            if (tipos.length === 1) {
-                await fakeApi.definirLogistica(coleta.collection_id, tipos[0]);
-                onExpandir('aguardando-entrega');
-            } else { onExpandir('entrega'); }
-        } catch (err) {
-            setError(err.message || 'Erro');
-            addNotif(err.message || 'Erro', 'error');
-        } finally { setIsLoading(false); }
-    };
-
-    const handleDefinirEntrega = async () => {
-        if (!selectedTipo) return;
-        setIsLoading(true); setError('');
-        try {
-            let mpt = undefined, vf = undefined;
-            if (selectedTipo === 'terceirizada') {
-                mpt = modeloPrecoTransporte;
-                if (modeloPrecoTransporte === 'fixo') {
-                    if (!valorFreteFixo) { setError('Informe o valor do frete'); setIsLoading(false); return; }
-                    vf = parseFloat(valorFreteFixo);
-                }
-            }
-            await fakeApi.definirLogistica(coleta.collection_id, selectedTipo, mpt, vf);
-            addNotif('Modalidade de entrega definida.', 'success');
+            // Depois de agendar a bola e sempre do vendedor. Aqui antes se
+            // chamava definirLogistica quando havia uma modalidade so, mas o
+            // aceite do vendedor deixa a coleta em 'negociando' e
+            // definirLogistica exige 'agendada': a acao dava certo e o
+            // comprador via uma mensagem de erro no fim dela.
             onExpandir('aguardando-entrega');
-        } catch (err) {
-            setError(err.message || 'Erro');
-            addNotif(err.message || 'Erro', 'error');
-        } finally { setIsLoading(false); }
-    };
-
-    const handleFinalizar = async () => {
-        setIsLoading(true); setError('');
-        try {
-            await fakeApi.finalizarEntrega(coleta.collection_id);
-            addNotif('Recebimento confirmado. Operação concluída.', 'success');
-            if (onUpdate) onUpdate();
-            onExpandir('concluida');
         } catch (err) {
             setError(err.message || 'Erro');
             addNotif(err.message || 'Erro', 'error');
@@ -152,6 +118,27 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
 
     const formatDate = (d) => new Date(d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
     const formatTime = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const formatReais = (v) => Number(v || 0).toFixed(2).replace('.', ',');
+
+    // As modalidades chegam como lista, mas o backend guarda JSON e em algum
+    // ponto da cadeia elas ja vieram como texto. Aceitar os dois evita a tela
+    // quebrar por causa do formato.
+    const parseLista = (valor) => {
+        if (Array.isArray(valor)) return valor;
+        if (typeof valor === 'string') { try { return JSON.parse(valor); } catch (e) { return []; } }
+        return [];
+    };
+
+    const modalidades = parseLista(coleta.modalidades_entrega);
+    const temFrete = coleta.preco_frete !== null && coleta.preco_frete !== undefined && coleta.preco_frete !== '';
+
+    // O comprador precisa saber do frete ANTES de comprar: ele muda o total e a
+    // escolha da modalidade so acontece depois, em Minhas Compras.
+    const ROTULO_MODALIDADE = {
+        retirada: { icone: '🚗', titulo: 'Você retira no local', detalhe: 'Sem frete.' },
+        entrega_gerador: { icone: '📦', titulo: 'O vendedor entrega', detalhe: 'O frete acima entra no total.' },
+        terceirizada: { icone: '🚚', titulo: 'Transportadora', detalhe: 'O frete acima entra no total.' }
+    };
 
     return (
         <div className="absolute inset-0 z-[800] flex items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
@@ -214,7 +201,39 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                             {coleta.preco_final ? 'Valor acordado' : 'Valor anunciado'}
                                         </p>
                                         <p className="text-xl font-bold text-green-700 mt-0.5">
-                                            R$ {Number(coleta.preco_final || coleta.preco_sugerido).toFixed(2).replace('.', ',')}
+                                            R$ {formatReais(coleta.preco_final || coleta.preco_sugerido)}
+                                        </p>
+                                    </div>
+                                )}
+                                {temFrete && (
+                                    <div>
+                                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Frete</p>
+                                        <p className="text-base font-bold text-gray-800 mt-0.5">
+                                            R$ {formatReais(coleta.preco_frete)}
+                                        </p>
+                                        <p className="text-xs text-gray-500 mt-0.5">
+                                            Valor definido pelo vendedor. Só é cobrado se o material for
+                                            entregue ou transportado.
+                                        </p>
+                                    </div>
+                                )}
+                                {modalidades.length > 0 && (
+                                    <div>
+                                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Como o material sai</p>
+                                        <div className="space-y-1 mt-1">
+                                            {modalidades.map(m => {
+                                                const r = ROTULO_MODALIDADE[m];
+                                                if (!r) return null;
+                                                return (
+                                                    <div key={m} className="text-sm text-gray-800">
+                                                        <span className="font-medium">{r.icone} {r.titulo}</span>
+                                                        <span className="text-xs text-gray-500 ml-1">{r.detalhe}</span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                        <p className="text-xs text-gray-400 mt-1">
+                                            Você escolhe entre estas opções depois que o vendedor aceitar a compra.
                                         </p>
                                     </div>
                                 )}
@@ -336,31 +355,12 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                 </div>
                             )}
 
-                            {fluxoEtapa === 'entrega' && (
-                                <div className="space-y-4">
-                                    <h4 className="font-bold text-gray-800">Tipo de entrega</h4>
-                                    {[{id:'retirada',icon:'🚗',label:'Eu retiro',desc:'Você vai até o local buscar'},{id:'entrega_gerador',icon:'📦',label:'Vendedor entrega',desc:'O vendedor traz até você'},{id:'terceirizada',icon:'🚚',label:'Transportadora',desc:'Contratar transporte'}].map(t => (
-                                        <button key={t.id} onClick={() => setSelectedTipo(t.id)} className={`w-full p-4 border rounded-lg text-left ${selectedTipo === t.id ? 'border-green-500 bg-green-50' : 'hover:bg-white border-gray-200'}`}>
-                                            <span className="font-medium text-sm">{t.icon} {t.label}</span>
-                                            <p className="text-xs text-gray-500 mt-0.5">{t.desc}</p>
-                                        </button>
-                                    ))}
-                                    {selectedTipo === 'terceirizada' && (
-                                        <div className="space-y-2 pl-4 border-l-2 border-green-200">
-                                            <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="mft" checked={modeloPrecoTransporte==='fixo'} onChange={()=>setModeloPrecoTransporte('fixo')} /> Preço fixo</label>
-                                            <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="mft" checked={modeloPrecoTransporte==='negociavel'} onChange={()=>setModeloPrecoTransporte('negociavel')} /> Aceitar propostas</label>
-                                            {modeloPrecoTransporte === 'fixo' && <input type="number" placeholder="Valor frete (R$)" value={valorFreteFixo} onChange={e=>setValorFreteFixo(e.target.value)} className="w-full px-4 py-3 border rounded-lg text-sm" />}
-                                        </div>
-                                    )}
-                                    {selectedTipo && <button onClick={handleDefinirEntrega} disabled={isLoading} className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg disabled:bg-gray-400">{isLoading ? '...' : 'Confirmar'}</button>}
-                                </div>
-                            )}
-
-                            {/* A confirmacao de recebimento NAO mora aqui.
-                                Ela pertence a "Minhas Compras", na aba Em
-                                Transito, onde o comprador anexa a evidencia.
-                                No card do mapa ela aparecia antes de a entrega
-                                sequer comecar. */}
+                            {/* A escolha do transporte e a confirmacao de
+                                recebimento NAO moram aqui. As duas pertencem a
+                                "Minhas Compras": o transporte porque so pode ser
+                                escolhido depois do aceite do vendedor e define o
+                                que o comprador paga; o recebimento porque exige a
+                                foto anexada e o pagamento ja em custodia. */}
                             {fluxoEtapa === 'aguardando-entrega' && (
                                 <div className="text-center py-8 space-y-4">
                                     <i className="fas fa-hourglass-half text-yellow-500 text-3xl"></i>
@@ -369,17 +369,10 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                         Ele ainda precisa aceitar a compra na data que você escolheu.
                                     </p>
                                     <p className="text-xs text-gray-500 mt-2">
-                                        Assim que ele aceitar, você escolhe como o material será
-                                        retirado ou entregue, e conclui o pagamento.
+                                        Assim que ele aceitar, você escolhe o transporte e faz o
+                                        pagamento em <span className="font-semibold">Minhas Compras</span>.
+                                        O transporte só começa depois do pagamento.
                                     </p>
-                                </div>
-                            )}
-
-                            {fluxoEtapa === 'concluida' && (
-                                <div className="text-center py-8">
-                                    <i className="fas fa-check-circle text-green-500 text-4xl mb-3"></i>
-                                    <h4 className="font-bold text-gray-800 text-lg">Compra Concluída!</h4>
-                                    <p className="text-sm text-gray-500 mt-2">Operação finalizada com sucesso.</p>
                                 </div>
                             )}
                         </div>

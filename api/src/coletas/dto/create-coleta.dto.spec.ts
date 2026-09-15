@@ -6,8 +6,19 @@ const base = () => ({
   enderecoOrigem: 'Rua das Flores, 100',
   modeloPreco: 'fixo',
   precoSugerido: 150,
+  // Etapa 6 do processo: informar o preço do frete passou a ser obrigatório na
+  // criação do card, e o card precisa nascer com ao menos uma janela.
+  precoFrete: 80,
   quantidadeEstimada: 'Aprox. 50kg',
   materiais: [{ categoria: 'plastico', descricao: 'PET' }],
+  disponibilidades: [
+    {
+      dia: '2026-10-01',
+      horaInicio: '08:00',
+      horaFim: '12:00',
+      tiposLogistica: ['retirada'],
+    },
+  ],
 });
 
 const erros = (corpo: any): string[] => {
@@ -136,5 +147,44 @@ describe('CreateColetaDto', () => {
     it('recusa forma desconhecida', () => {
       expect(erros({ ...base(), formasPagamento: ['bitcoin'] }).length).toBeGreaterThan(0);
     });
+  });
+});
+
+/**
+ * Etapa 6 do processo: quem define o frete é o vendedor, na criação do card, e
+ * o card precisa dizer por quais modalidades o material pode sair. Sem isso o
+ * comprador escolheria um transporte que não existe.
+ */
+describe('CreateColetaDto — as exigências da etapa 6', () => {
+  it('recusa card sem preço de frete', () => {
+    const corpo: any = base();
+    delete corpo.precoFrete;
+    expect(erros(corpo).join(' ')).toContain('precoFrete');
+  });
+
+  it('recusa preço de frete negativo', () => {
+    expect(erros({ ...base(), precoFrete: -1 }).join(' ')).toContain('negativo');
+  });
+
+  it('aceita frete zero, que é o vendedor dizendo que não cobra', () => {
+    expect(erros({ ...base(), precoFrete: 0 })).toHaveLength(0);
+  });
+
+  it('recusa card sem nenhuma janela de data e hora', () => {
+    expect(erros({ ...base(), disponibilidades: [] }).join(' ')).toContain(
+      'janela',
+    );
+  });
+
+  it('recusa janela sem modalidade de entrega', () => {
+    const corpo = base();
+    corpo.disponibilidades[0].tiposLogistica = [];
+    expect(erros(corpo).length).toBeGreaterThan(0);
+  });
+
+  it('aceita peso por material, que alimenta a sugestão de frete', () => {
+    const corpo: any = base();
+    corpo.materiais[0].quantidadeEstimadaKg = 500;
+    expect(erros(corpo)).toHaveLength(0);
   });
 });
