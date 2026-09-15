@@ -9,6 +9,27 @@
 -- que tenha se movimentado. Não há provedor de pagamento
 -- contratado neste projeto.
 --
+-- =============================================================
+-- SELECIONE O BANCO ANTES DE RODAR.
+--
+-- Este arquivo NÃO tem `USE banco;` de propósito: ele serve aos
+-- três ambientes (dev, qas, prd), e fixar o nome aqui faria o
+-- arquivo rodar no lugar errado se alguém esquecesse de trocar.
+--
+-- A consequência é que ele precisa de um banco já selecionado na
+-- conexão. Sem isso, `DATABASE()` volta NULL e a primeira
+-- instrução falha com:
+--     #1046 - Nenhum banco de dados foi selecionado
+--
+-- No phpMyAdmin: clique no NOME DO BANCO na barra lateral antes
+-- de abrir a aba Importar. O topo da página tem que dizer
+-- "Servidor: localhost » Banco de dados: joao1748_rotaverde_dev".
+-- Se disser "Importando para o servidor atual", está no lugar
+-- errado e vai falhar.
+--
+-- Na linha de comando:  mysql NOME_DO_BANCO < este-arquivo.sql
+-- =============================================================
+--
 -- PODE RODAR MAIS DE UMA VEZ. Cada passo confere antes se já foi
 -- aplicado, via information_schema, e pula o que já existe. Se a
 -- execução for interrompida no meio — timeout, conexão caindo —
