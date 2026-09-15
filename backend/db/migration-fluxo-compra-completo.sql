@@ -45,6 +45,29 @@
 
 SET NAMES utf8mb4;
 
+-- -------------------------------------------------------------
+-- O nome do banco e capturado AQUI, uma vez so, e nao consultado
+-- com DATABASE() a cada passo.
+--
+-- Motivo, descoberto ao rodar isto de verdade em 15/09/2026: o
+-- phpMyAdmin troca o contexto da conexao para `information_schema`
+-- quando a consulta aponta para la. A partir daquele ponto
+-- DATABASE() deixa de valer o banco escolhido, as guardas passam a
+-- dizer "nao existe" para coluna que existe, e a segunda execucao
+-- tentaria criar tudo de novo — quebrando exatamente a
+-- idempotencia que este arquivo promete.
+--
+-- Esta linha nao consulta tabela nenhuma, entao roda no contexto
+-- certo.
+-- -------------------------------------------------------------
+SET @bd := DATABASE();
+
+-- Primeira coisa que aparece na saída: em qual banco isto vai mexer.
+-- Confira antes de ler o resto. Se disser que não há banco escolhido,
+-- pare aqui — o que vem depois vai falhar com #1046 de qualquer jeito.
+SELECT CONCAT('Aplicando no banco: ',
+              IFNULL(@bd, '>>> NENHUM BANCO SELECIONADO — PARE <<<')) AS passo;
+
 -- =============================================================
 -- BLOCO 1: Preço do frete na coleta (etapa 6)
 --
@@ -55,7 +78,7 @@ SET NAMES utf8mb4;
 -- =============================================================
 
 SET @ja := (SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'coleta' AND COLUMN_NAME = 'preco_frete');
 SET @sql := IF(@ja = 0,
   'ALTER TABLE coleta ADD COLUMN preco_frete DECIMAL(12,2) NULL AFTER preco_final',
@@ -66,7 +89,7 @@ PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 -- Existe para calibrar os parâmetros da fórmula com dado real
 -- mais adiante, sem reescrever o histórico quando eles mudarem.
 SET @ja := (SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'coleta' AND COLUMN_NAME = 'frete_sugerido');
 SET @sql := IF(@ja = 0,
   'ALTER TABLE coleta ADD COLUMN frete_sugerido DECIMAL(12,2) NULL AFTER preco_frete',
@@ -104,7 +127,7 @@ SELECT CONCAT('Coletas que herdaram o frete ja acordado: ', ROW_COUNT()) AS pass
 -- na hora de exibir o extrato deixaria o histórico financeiro
 -- mudar junto com qualquer alteração posterior na coleta.
 SET @ja := (SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'transacao' AND COLUMN_NAME = 'tipo_logistica');
 SET @sql := IF(@ja = 0,
   'ALTER TABLE transacao ADD COLUMN tipo_logistica ENUM(''retirada'',''entrega_gerador'',''terceirizada'') NULL AFTER transportadora_id',
@@ -119,7 +142,7 @@ PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 -- comissão passaria a ser cobrada sobre a entrega feita pelo
 -- vendedor, que já paga o 1% do transporte por outra via.
 SET @ja := (SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'transacao' AND COLUMN_NAME = 'frete_absorvido_vendedor');
 SET @sql := IF(@ja = 0,
   'ALTER TABLE transacao ADD COLUMN frete_absorvido_vendedor DECIMAL(12,2) NULL AFTER valor_frete',
@@ -130,7 +153,7 @@ PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 -- para ninguém precisar cruzar por coleta_id e adivinhar qual
 -- tentativa de pagamento foi a boa.
 SET @ja := (SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'transacao' AND COLUMN_NAME = 'pagamento_id');
 SET @sql := IF(@ja = 0,
   'ALTER TABLE transacao ADD COLUMN pagamento_id INTEGER NULL AFTER coleta_id',
@@ -226,7 +249,7 @@ CREATE TABLE IF NOT EXISTS pagamento (
 -- Se a tabela já existia de uma execução anterior a esta revisão,
 -- ela pode não ter a coluna gerada nem o índice único.
 SET @ja := (SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'pagamento' AND COLUMN_NAME = 'coleta_viva');
 SET @sql := IF(@ja = 0,
   'ALTER TABLE pagamento ADD COLUMN coleta_viva INT GENERATED ALWAYS AS (CASE WHEN situacao IN (''aguardando'',''em_custodia'') THEN coleta_id ELSE NULL END) VIRTUAL',
@@ -234,7 +257,7 @@ SET @sql := IF(@ja = 0,
 PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 
 SET @ja := (SELECT COUNT(*) FROM information_schema.STATISTICS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'pagamento' AND INDEX_NAME = 'uk_pagamento_vivo');
 SET @sql := IF(@ja = 0,
   'ALTER TABLE pagamento ADD UNIQUE KEY uk_pagamento_vivo (coleta_viva)',
@@ -243,7 +266,7 @@ PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 
 -- Amarra a transação ao pagamento, agora que a tabela existe.
 SET @ja := (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'transacao' AND CONSTRAINT_NAME = 'fk_transacao_pagamento');
 SET @sql := IF(@ja = 0,
   'ALTER TABLE transacao ADD CONSTRAINT fk_transacao_pagamento FOREIGN KEY (pagamento_id) REFERENCES pagamento(id) ON DELETE SET NULL',
@@ -251,7 +274,7 @@ SET @sql := IF(@ja = 0,
 PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 
 SET @ja := (SELECT COUNT(*) FROM information_schema.STATISTICS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_SCHEMA = @bd
               AND TABLE_NAME = 'transacao' AND INDEX_NAME = 'uk_transacao_pagamento');
 SET @sql := IF(@ja = 0,
   'CREATE UNIQUE INDEX uk_transacao_pagamento ON transacao(pagamento_id)',
@@ -364,37 +387,37 @@ SELECT 'CONFERENCIA DA MIGRATION' AS '';
 SELECT 'coleta: preco_frete e frete_sugerido' AS item,
        IF(COUNT(*) = 2, 'ok', CONCAT('FALTA (', COUNT(*), ' de 2)')) AS situacao
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'coleta'
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'coleta'
    AND COLUMN_NAME IN ('preco_frete','frete_sugerido')
 UNION ALL
 SELECT 'transacao: tipo_logistica, frete_absorvido_vendedor, pagamento_id',
        IF(COUNT(*) = 3, 'ok', CONCAT('FALTA (', COUNT(*), ' de 3)'))
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transacao'
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'transacao'
    AND COLUMN_NAME IN ('tipo_logistica','frete_absorvido_vendedor','pagamento_id')
 UNION ALL
 SELECT 'tabelas pagamento, pagamento_evento, conversa_leitura',
        IF(COUNT(*) = 3, 'ok', CONCAT('FALTA (', COUNT(*), ' de 3)'))
   FROM information_schema.TABLES
- WHERE TABLE_SCHEMA = DATABASE()
+ WHERE TABLE_SCHEMA = @bd
    AND TABLE_NAME IN ('pagamento','pagamento_evento','conversa_leitura')
 UNION ALL
 SELECT 'uk_pagamento_vivo (impede duas cobrancas vivas)',
        IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.STATISTICS
- WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pagamento'
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'pagamento'
    AND INDEX_NAME = 'uk_pagamento_vivo'
 UNION ALL
 SELECT 'fk_transacao_pagamento',
        IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.TABLE_CONSTRAINTS
- WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transacao'
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'transacao'
    AND CONSTRAINT_NAME = 'fk_transacao_pagamento'
 UNION ALL
 SELECT 'uk_transacao_pagamento',
        IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.STATISTICS
- WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transacao'
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'transacao'
    AND INDEX_NAME = 'uk_transacao_pagamento'
 UNION ALL
 SELECT 'notificacao.tipo com os 25 valores',
@@ -402,7 +425,7 @@ SELECT 'notificacao.tipo com os 25 valores',
           'ok',
           CONCAT('FALTA (', (LENGTH(COLUMN_TYPE) - LENGTH(REPLACE(COLUMN_TYPE, ',', ''))) + 1, ' de 25)'))
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notificacao'
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'notificacao'
    AND COLUMN_NAME = 'tipo';
 
 -- Coletas terceirizadas que seguem sem preço de frete. Se houver
