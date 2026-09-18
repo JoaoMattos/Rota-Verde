@@ -1,7 +1,7 @@
 # 1 Apresentação
 
 
-A crescente preocupação com a sustentabilidade e a gestão eficiente de resíduos sólidos tem impulsionado iniciativas que buscam aliar tecnologia e responsabilidade ambiental. Segundo dados da Associação Brasileira de Empresas de Limpeza Pública e Resíduos Especiais (Abrelpe), o Brasil gera mais de 79 milhões de toneladas de resíduos sólidos urbanos por ano, dos quais apenas cerca de 4% são reciclados (Abrelpe, 2022). Esse cenário evidencia a necessidade de soluções que promovam a coleta seletiva e a valorização dos materiais recicláveis.
+A crescente preocupação com a sustentabilidade e a gestão eficiente de resíduos sólidos tem impulsionado iniciativas que buscam aliar tecnologia e responsabilidade ambiental. Segundo dados da Associação Brasileira de Empresas de Limpeza Pública e Resíduos Especiais (Abrelpe), o Brasil gera mais de 79 milhões de toneladas de resíduos sólidos urbanos por ano, dos quais apenas cerca de 4% são reciclados (Abrelpe, 2022). Esse cenário evidencia a necessidade de soluções que promovam a coleta seletiva e a valorização dos materiais que são recicláveis.
 
 Neste contexto, o projeto Rota Verde propõe o desenvolvimento de um aplicativo voltado à gestão e coleta de resíduos recicláveis, com o objetivo de conectar empresas geradoras de resíduos com cooperativas de reciclagem. A iniciativa busca fomentar práticas sustentáveis, facilitar a logística de coleta e promover a inclusão socioeconômica de trabalhadores da reciclagem. O projeto se insere na disciplina extensionista, com foco em impacto social e ambiental positivo.
 
