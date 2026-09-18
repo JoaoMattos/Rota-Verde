@@ -1,0 +1,168 @@
+===============================================================
+RESUMO DA CONVERSA — Processo de Compras Rota Verde
+Data: 14/05/2026
+===============================================================
+
+CONTEXTO:
+- Sistema Rota Verde: marketplace de coleta de resíduos recicláveis
+- Stack: NestJS (API no Render), MySQL (HostGator), React via CDN (HostGator)
+- Repositório: https://github.com/JoaoMattos/Rota-Verde (branches: main, Dev, QAS)
+- Banco dev: joao1748_rotaverde_dev (HostGator phpMyAdmin)
+- API: https://rota-verde-api.onrender.com (branch Dev)
+- Frontend dev: https://dev.rottaverde.com
+
+===============================================================
+PLANO DE SPRINTS IMPLEMENTADO
+===============================================================
+
+REGRA GERAL — Limite de Tempo:
+- 30 minutos para finalizar compra (sem transporte terceirizado)
+- Sem limite se transporte terceirizado (configurável)
+- Verificação dupla: no request + constantes configuráveis
+
+---------------------------------------------------------------
+SPRINT 0 — Atualização do Fluxo de Venda (Schema + Frontend)
+---------------------------------------------------------------
+✅ Enum ModeloPreco: fixo | fixo_negociavel | negociavel
+✅ Campo formasPagamento (JSON) na coleta
+✅ Campo expiraEm (DateTime) na coleta
+✅ Campo tiposLogistica (JSON) na disponibilidade
+✅ Modelo PropostaTransporte alterado (transportadoraId opcional, solicitanteId, modeloPrecoTransporte)
+✅ Novos tipos de notificação
+✅ Modelo Transacao criado (comissões)
+✅ Endpoint de criação de coleta atualizado
+✅ Frontend CadastrarResiduo reformulado (5 etapas: Info → Preço → Disponibilidade → Pagamento → Confirmar)
+
+---------------------------------------------------------------
+SPRINT 1 — Módulo de Compras: Negociação e Compra Direta
+---------------------------------------------------------------
+✅ Módulo compras (controller + service)
+✅ POST /compras/:coletaId/aceitar (preço fixo)
+✅ POST /compras/:coletaId/proposta (enviar proposta)
+✅ PATCH /compras/negociacao/:id/aceitar
+✅ PATCH /compras/negociacao/:id/recusar
+✅ Contra-proposta (negociacaoPaiId, limite 5 rodadas)
+✅ GET /compras/minhas-propostas
+✅ GET /compras/propostas-recebidas
+✅ Verificação de expiração em tempo de request
+
+---------------------------------------------------------------
+SPRINT 2 — Agendamento e Disponibilidade
+---------------------------------------------------------------
+✅ GET /coletas/:id/disponibilidades
+✅ POST /coletas/:id/disponibilidades (gerador cadastra)
+✅ POST /compras/:coletaId/agendar (comprador escolhe slot)
+✅ Frontend AgendamentoModal.jsx
+
+---------------------------------------------------------------
+SPRINT 3 — Tipo de Entrega e Transporte Terceirizado
+---------------------------------------------------------------
+✅ PATCH /compras/:coletaId/logistica (definir tipo)
+✅ Criação automática de card de transporte
+✅ GET /transporte/disponiveis
+✅ PATCH /transporte/:id/aceitar-fixo
+✅ POST /transporte/:id/proposta-preco
+✅ PATCH /transporte/:id/aceitar-proposta
+✅ PATCH /transporte/:id/recusar-proposta
+✅ GET /transporte/minhas-propostas
+✅ Frontend EscolhaEntregaModal.jsx
+
+---------------------------------------------------------------
+SPRINT 4 — Finalização da Entrega e Pagamento
+---------------------------------------------------------------
+✅ PATCH /compras/:coletaId/finalizar-entrega
+✅ GET /compras/:coletaId/transacao
+✅ Cálculo de comissão: 2% comprador + 2% vendedor + 1% transporte
+✅ Modelo Transacao no banco
+✅ Frontend CompraConcluidaModal.jsx
+
+---------------------------------------------------------------
+SPRINT 5 — Integração com Chat e Rotas
+---------------------------------------------------------------
+✅ Redirecionamento pós-compra para chat (activeChatId)
+✅ MinhaRota.jsx atualizado (compras aparecem com badge "COMPRA")
+✅ ChatView.jsx atualizado (badges "COMPRADOR" e "VENDA")
+✅ api.js mapeamento inclui comprador_id, tipo_logistica, etc.
+
+---------------------------------------------------------------
+SPRINT 6 — Frontend: Fluxo de Compra no Mapa + Minhas Compras
+---------------------------------------------------------------
+✅ MapComponent.jsx reformulado (popup com info + botões de compra)
+✅ CardFlutuanteCompra (PainelCompra.jsx) — card flutuante que expande
+✅ MinhasCompras.jsx (view de acompanhamento)
+✅ AppLayout.jsx (menu "Minhas Compras" adicionado)
+✅ App.jsx (handlers de compra, finalização)
+
+===============================================================
+CORREÇÕES APLICADAS
+===============================================================
+- prisma generate adicionado ao build script
+- Fix JSON fields (formasPagamento, tiposLogistica) — undefined em vez de string
+- Fix .map is not a function (notificações, mensagens) — data.data || data
+- Fix imagem 404 (aço_img.png) — substituída por ícone
+- Toast notifications (substituiu todos os alert() por toasts bonitos)
+- DATABASE_URL no Render mudado de _prd para _dev
+- Card flutuante no mapa (não sidebar) que expande para o lado
+
+===============================================================
+ARQUIVOS CRIADOS
+===============================================================
+API:
+- api/src/compras/compras.module.ts
+- api/src/compras/compras.controller.ts
+- api/src/compras/compras.service.ts
+- api/src/transporte/transporte.module.ts
+- api/src/transporte/transporte.controller.ts
+- api/src/transporte/transporte.service.ts
+
+Frontend:
+- frontend/js/components/AgendamentoModal.jsx
+- frontend/js/components/EscolhaEntregaModal.jsx
+- frontend/js/components/CompraConcluidaModal.jsx
+- frontend/js/components/MinhasCompras.jsx
+- frontend/js/components/PainelCompra.jsx (CardFlutuanteCompra)
+- frontend/js/components/Toast.jsx (ToastProvider + ToastContainer)
+
+Database:
+- backend/db/migration-processo-compras.sql
+
+===============================================================
+ARQUIVOS MODIFICADOS
+===============================================================
+API:
+- api/prisma/schema.prisma
+- api/src/app.module.ts
+- api/src/coletas/coletas.controller.ts
+- api/src/coletas/coletas.service.ts
+- api/package.json (prisma generate no build)
+
+Frontend:
+- frontend/index.html (CSS animação toast)
+- frontend/js/api.js (métodos de compra, transporte, fix .map)
+- frontend/js/loader.js (novos componentes registrados)
+- frontend/js/App.jsx (handlers, toast, minhas-compras view)
+- frontend/js/main.jsx (ToastProvider wrapper)
+- frontend/js/components/MapComponent.jsx (popup reformulado, onCardClick)
+- frontend/js/components/GestaoDeRotas.jsx (CardFlutuanteCompra integrado)
+- frontend/js/components/AppLayout.jsx (menu Minhas Compras)
+- frontend/js/components/ChatView.jsx (badges comprador/venda)
+- frontend/js/components/MinhaRota.jsx (compras em andamento)
+- frontend/js/components/CadastrarResiduo.jsx (5 etapas completas)
+- frontend/js/components/AuthPage.jsx (alert → toast)
+
+===============================================================
+DEPLOY
+===============================================================
+- Git push na branch Dev → Render auto-deploy
+- Frontend: upload manual via cPanel (gerenciador de arquivos)
+- Banco: migration aplicada via phpMyAdmin
+
+===============================================================
+PENDÊNCIAS / PRÓXIMOS PASSOS
+===============================================================
+- SSH na HostGator: chamado aberto para ativar shell access
+- Notificações real-time: sistema atual é por polling (sem WebSocket)
+- Tela de venda (CadastrarResiduo) precisa ser atualizada no cPanel
+- Toast.jsx precisa ser criado no cPanel
+- Testar fluxo completo end-to-end após deploy
+- Quando for para produção: aplicar migration no banco _prd e mudar DATABASE_URL de volta

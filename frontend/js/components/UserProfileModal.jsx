@@ -6,7 +6,7 @@ const UserProfileModal = ({ userId, onClose }) => {
 
     useEffect(() => {
         setIsLoading(true);
-        fetch(`${API_BASE_URL}/users/profile/${userId}`, {
+        fetch(`${API_BASE_URL}/users/${userId}/profile`, {
             headers: getAuthHeaders()
         })
         .then(r => r.json())

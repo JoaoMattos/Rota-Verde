@@ -113,7 +113,14 @@ const fakeApi = {
             collection_id: c.id,
             company_id: c.gerador?.empresaId || null,
             user_id: c.geradorId,
+            comprador_id: c.compradorId || null,
+            transportadora_id: c.transportadoraId || null,
             status: mapStatus(c.status),
+            modelo_preco: c.modeloPreco || 'fixo',
+            preco_sugerido: c.precoSugerido || null,
+            preco_final: c.precoFinal || null,
+            tipo_logistica: c.tipoLogistica || null,
+            formas_pagamento: c.formasPagamento || null,
             address: c.enderecoOrigem,
             latitude: c.latOrigem,
             longitude: c.lngOrigem,
@@ -124,28 +131,40 @@ const fakeApi = {
             materiais: (c.materiais || []).map(m => m.descricao),
             quantidade: c.quantidadeEstimada || '',
             observacoes: c.observacoes,
-            scheduled_date: c.agendadaPara ? c.agendadaPara.split('T')[0] : null
+            scheduled_date: c.agendadaPara ? c.agendadaPara.split('T')[0] : null,
+            // agendada_para carrega data E hora. scheduled_date fica como está
+            // porque só tem a data e há tela dependendo desse recorte.
+            agendada_para: c.agendadaPara || null,
+            preco_frete: c.precoFrete || null,
+            frete_sugerido: c.freteSugerido || null,
+            // União das modalidades das janelas, calculada pelo servidor. Quem
+            // manda no que o comprador pode escolher continua sendo a janela
+            // reservada, que é o recorte mais restritivo.
+            modalidades_entrega: c.modalidadesEntrega || [],
+            expira_em: c.expiraEm || null
         }));
     },
 
     createCollection: async (collectionData) => {
-        // Buscar dados do usuário do localStorage para o endereço
+        // O endereço vem do perfil; as coordenadas, quando o perfil já as tem.
+        // Sem elas, o servidor geocodifica o endereço da coleta. Não há mais
+        // fallback fixo: um ponto padrão jogava toda coleta no mesmo lugar.
         let userAddress = '';
-        let userLat = -19.9167;
-        let userLng = -43.9345;
+        let userLat = null;
+        let userLng = null;
         try {
             const storedUser = JSON.parse(localStorage.getItem('authUser'));
             if (storedUser) {
                 userAddress = `${storedUser.address || ''}, ${storedUser.number || ''}`;
-                userLat = storedUser.latitude || -19.9167;
-                userLng = storedUser.longitude || -43.9345;
+                userLat = storedUser.latitude ?? null;
+                userLng = storedUser.longitude ?? null;
             }
         } catch(e) {}
 
         const body = {
             enderecoOrigem: collectionData.endereco || userAddress,
-            latOrigem: collectionData.latitude || userLat,
-            lngOrigem: collectionData.longitude || userLng,
+            latOrigem: collectionData.latitude ?? userLat ?? undefined,
+            lngOrigem: collectionData.longitude ?? userLng ?? undefined,
             observacoes: collectionData.observacoes,
             quantidadeEstimada: collectionData.quantidade,
             materiais: (collectionData.materiais || []).map(m => ({
@@ -185,6 +204,11 @@ const fakeApi = {
         if (updatedData.number) body.numero = updatedData.number;
         if (updatedData.sobre !== undefined) body.sobre = updatedData.sobre;
         if (updatedData.telefone) body.telefone = updatedData.telefone;
+        // O modal já enviava latitude e longitude; era aqui que elas sumiam, por
+        // o corpo ser montado campo a campo. Sem isto o perfil nunca ganha
+        // coordenada, e a coleta que depende dela como último recurso falha.
+        if (updatedData.latitude != null) body.latitude = updatedData.latitude;
+        if (updatedData.longitude != null) body.longitude = updatedData.longitude;
 
         const response = await fetch(`${API_BASE_URL}/users/me`, {
             method: 'PATCH',
@@ -217,7 +241,8 @@ const fakeApi = {
                 headers: getAuthHeaders()
             });
             const data = await handleResponse(response);
-            return (data || []).map(n => ({
+            const items = data.data || data || [];
+            return (Array.isArray(items) ? items : []).map(n => ({
                 id: n.id,
                 type: n.tipo,
                 message: n.mensagem || n.titulo,
@@ -237,7 +262,8 @@ const fakeApi = {
                 headers: getAuthHeaders()
             });
             const data = await handleResponse(response);
-            return (data || []).map(n => ({
+            const items = data.data || data || [];
+            return (Array.isArray(items) ? items : []).map(n => ({
                 id: n.id,
                 type: n.tipo,
                 message: n.mensagem || n.titulo,
@@ -270,14 +296,281 @@ const fakeApi = {
         }
     },
 
+    // ==================== COMPRAS ====================
+    aceitarPrecoFixo: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/aceitar`, {
+            method: 'POST',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    enviarProposta: async (coletaId, valorProposto, justificativa, negociacaoPaiId) => {
+        const body = { valorProposto, justificativa };
+        if (negociacaoPaiId) body.negociacaoPaiId = negociacaoPaiId;
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/proposta`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    aceitarNegociacao: async (negociacaoId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/negociacao/${negociacaoId}/aceitar`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    recusarNegociacao: async (negociacaoId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/negociacao/${negociacaoId}/recusar`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getMinhasPropostas: async () => {
+        const response = await fetch(`${API_BASE_URL}/compras/minhas-propostas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getPropostasRecebidas: async () => {
+        const response = await fetch(`${API_BASE_URL}/compras/propostas-recebidas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== AGENDAMENTO ====================
+    getDisponibilidades: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/coletas/${coletaId}/disponibilidades`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    cadastrarDisponibilidades: async (coletaId, disponibilidades) => {
+        const response = await fetch(`${API_BASE_URL}/coletas/${coletaId}/disponibilidades`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ disponibilidades })
+        });
+        return await handleResponse(response);
+    },
+
+    agendarColeta: async (coletaId, disponibilidadeId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/agendar`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ disponibilidadeId })
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== FRETE ====================
+    // A fórmula da sugestão mora só no servidor. O front pergunta e mostra;
+    // recalcular aqui criaria uma segunda verdade livre para divergir da que
+    // fica gravada em frete_sugerido.
+    sugerirFrete: async (materiais, cepOrigem) => {
+        const response = await fetch(`${API_BASE_URL}/frete/sugestao`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ materiais, cepOrigem })
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== LOGÍSTICA / TRANSPORTE ====================
+    // O preço do frete agora é do vendedor, definido na criação do card, então
+    // modeloPrecoTransporte e valorFreteFixo saíram: o comprador só escolhe a
+    // modalidade. A resposta traz resumoFinanceiro com o que ele vai pagar.
+    definirLogistica: async (coletaId, tipoLogistica) => {
+        const body = { tipoLogistica };
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/logistica`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    getTransportesDisponiveis: async () => {
+        const response = await fetch(`${API_BASE_URL}/transporte/disponiveis`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    aceitarTransporteFixo: async (propostaId) => {
+        const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/aceitar-fixo`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    enviarPropostaFrete: async (propostaId, valorFrete, prazoEstimado, observacoes) => {
+        const body = { valorFrete };
+        if (prazoEstimado) body.prazoEstimado = prazoEstimado;
+        if (observacoes) body.observacoes = observacoes;
+        const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/proposta-preco`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    aceitarPropostaFrete: async (propostaId) => {
+        const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/aceitar-proposta`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    recusarPropostaFrete: async (propostaId) => {
+        const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/recusar-proposta`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getMinhasPropostasTransporte: async () => {
+        const response = await fetch(`${API_BASE_URL}/transporte/minhas-propostas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== FINALIZAÇÃO E PAGAMENTO ====================
+    // O backend ja expunha PATCH /coletas/:id/status com a maquina de
+    // transicoes (approve, start_transit, complete, cancel). Nada no front
+    // chamava, e por isso a aba "Em Transito" nunca recebia nenhuma coleta.
+    // Compra interrompida volta ao mercado. Sem isto a coleta ficava presa
+    // com um comprador que nunca concluiu, e o card sumia para todo mundo.
+    desistirCompra: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/desistir`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // O vendedor aceita ou recusa a compra depois da escolha de data e hora.
+    responderCompra: async (coletaId, aceitar, motivo) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/responder-compra`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ aceitar, motivo })
+        });
+        return await handleResponse(response);
+    },
+
+    alterarStatusColeta: async (coletaId, action) => {
+        const response = await fetch(`${API_BASE_URL}/coletas/${coletaId}/status`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ action })
+        });
+        return await handleResponse(response);
+    },
+
+    finalizarEntrega: async (coletaId, quantidadeRealKg, observacoes, fotos) => {
+        const body = {};
+        if (quantidadeRealKg) body.quantidadeRealKg = quantidadeRealKg;
+        if (observacoes) body.observacoes = observacoes;
+        if (fotos) body.fotos = fotos;
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/finalizar-entrega`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    getTransacao: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/transacao`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== PAGAMENTOS ====================
+    // Rota pública de propósito: quem avalia o sistema confere em um clique
+    // qual provedor está ligado, sem precisar de conta nem do código.
+    getProvedorPagamento: async () => {
+        const response = await fetch(`${API_BASE_URL}/pagamentos/provedor`);
+        return await handleResponse(response);
+    },
+
+    // cartaoTeste é a chave de um cartão do catálogo de simulação, nunca um
+    // número digitado: aceitar dígitos reais numa tela sem PCI-DSS seria
+    // irresponsável, e guardá-los, ilegal.
+    criarPagamento: async (coletaId, meio, opcoes) => {
+        const body = { meio };
+        const extras = opcoes || {};
+        if (extras.cartaoTeste) body.cartaoTeste = extras.cartaoTeste;
+        if (extras.parcelas) body.parcelas = extras.parcelas;
+        const response = await fetch(`${API_BASE_URL}/pagamentos/${coletaId}`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        return await handleResponse(response);
+    },
+
+    getPagamento: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/pagamentos/${coletaId}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // Só o Pix simulado passa por aqui: não existe banco para avisar que o
+    // comprador pagou, então quem fecha o ciclo é o próprio botão da tela.
+    confirmarPagamentoSimulado: async (pagamentoId, resultado) => {
+        const response = await fetch(`${API_BASE_URL}/pagamentos/${pagamentoId}/confirmar-simulado`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ resultado })
+        });
+        return await handleResponse(response);
+    },
+
+    cancelarPagamento: async (pagamentoId) => {
+        const response = await fetch(`${API_BASE_URL}/pagamentos/${pagamentoId}/cancelar`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
     // ==================== MENSAGENS ====================
+    // O selo "Novo" sai daqui: o servidor compara a conversa com o que este
+    // usuário já leu. Uma conversa pode existir sem mensagem nenhuma, que é o
+    // caso de quem acabou de concluir a compra e clicou para falar com o outro.
+    getConversas: async () => {
+        const response = await fetch(`${API_BASE_URL}/mensagens/conversas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
     getMessages: async (collectionId) => {
         try {
             const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}`, {
                 headers: getAuthHeaders()
             });
             const data = await handleResponse(response);
-            return (data || []).map(m => ({
+            const items = data.data || data || [];
+            return (Array.isArray(items) ? items : []).map(m => ({
                 id: m.id,
                 collection_id: m.coletaId,
                 sender_role: m.remetente?.nomeCompleto || 'Sistema',
@@ -316,7 +609,7 @@ const fakeApi = {
 function mapStatus(backendStatus) {
     const map = {
         'disponivel': 'Pendente',
-        'negociando': 'Pendente',
+        'negociando': 'Negociando',
         'agendada': 'Agendada',
         'em_transito': 'Em Trânsito',
         'finalizada': 'Recolhida',

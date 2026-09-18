@@ -11,7 +11,7 @@
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 
     <!-- Babel Standalone (para compilar JSX no browser) -->
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -35,15 +35,24 @@
 
     <!-- Estilos customizados -->
     <link rel="stylesheet" href="css/styles.css" />
+
+    <!-- Toast animation -->
+    <style>
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slide-in { animation: slideIn 0.3s ease-out; }
+    </style>
 </head>
 
 <body>
     <div id="root"></div>
 
     <!-- API Real (conexão com backend NestJS) -->
-    <script src="js/api.js"></script>
+    <script src="js/api.js?v=20260915b"></script>
     <!-- Loader: carrega e compila todos os componentes JSX -->
-    <script src="js/loader.js"></script>
+    <script src="js/loader.js?v=20260915b"></script>
 </body>
 
 </html>

@@ -20,31 +20,64 @@
         'js/components/ChatView.jsx',
         'js/components/MapComponent.jsx',
         'js/components/MapFilterBar.jsx',
+        'js/components/PainelCompra.jsx',
         'js/components/GestaoDeRotas.jsx',
         'js/components/AppLayout.jsx',
         'js/components/UserAppLayout.jsx',
         'js/components/MinhaRota.jsx',
         'js/components/Relatorios.jsx',
+        'js/components/SeletorDeLocal.jsx',
         'js/components/CadastrarResiduo.jsx',
         'js/components/MinhasColetasUsuario.jsx',
+        // Antes de MinhasCompras de proposito: e ela quem monta o modal de
+        // pagamento, e a lista do loader e a ordem real de carregamento.
+        'js/components/PagamentoModal.jsx',
+        'js/components/EsperaTransportadora.jsx',
+        'js/components/MinhasCompras.jsx',
+        'js/components/PropostasRecebidas.jsx',
+        'js/components/TransportesDisponiveis.jsx',
+        'js/components/AgendamentoModal.jsx',
+        // EscolhaEntregaModal saiu daqui: nenhuma tela o monta desde que a
+        // escolha do transporte passou para Minhas Compras, e ele ainda chamava
+        // definirLogistica com os quatro parâmetros antigos. Carregar código
+        // morto que quebra se alguém o ligar custa uma requisição síncrona por
+        // visita e esconde uma armadilha.
+        'js/components/CompraConcluidaModal.jsx',
+        'js/components/Toast.jsx',
+        // Entram antes de App.jsx porque esta lista é a ordem de definição dos
+        // componentes, e App.jsx é a raiz que monta todo o resto.
         'js/App.jsx',
         'js/main.jsx'
     ];
 
+    // Versão herdada da própria tag <script> em index.html.
+    //
+    // Sem isso as correções não chegavam ao usuário: o .htaccess do servidor
+    // manda guardar javascript por uma semana, e o navegador servia o arquivo
+    // antigo sem sequer revalidar. Basta trocar o ?v= no index.html para que
+    // todos os .jsx passem a ser buscados de novo.
+    var VERSAO = (function () {
+        var tag = document.currentScript ||
+                  document.querySelector('script[src*="loader.js"]');
+        var achado = tag && tag.src && tag.src.match(/[?&]v=([^&]+)/);
+        return achado ? achado[1] : '';
+    })();
+
     for (var i = 0; i < jsxFiles.length; i++) {
         try {
+            var endereco = jsxFiles[i] + (VERSAO ? '?v=' + VERSAO : '');
             var xhr = new XMLHttpRequest();
-            xhr.open('GET', jsxFiles[i], false); // síncrono
+            xhr.open('GET', endereco, false); // síncrono
             xhr.send(null);
 
             if (xhr.status === 200 || xhr.status === 0) { // status 0 = file://
                 var code = xhr.responseText;
-                var compiled = Babel.transform(code, { presets: ['react'] }).code;
+                var compiled = Babel.transform(code, { presets: [['react', { runtime: 'classic' }]] }).code;
                 var script = document.createElement('script');
                 script.textContent = compiled;
                 document.body.appendChild(script);
             } else {
-                console.error('Erro ao carregar ' + jsxFiles[i] + ': HTTP ' + xhr.status);
+                console.error('Erro ao carregar ' + endereco + ': HTTP ' + xhr.status);
             }
         } catch (error) {
             console.error('Erro ao carregar componente ' + jsxFiles[i] + ':', error);

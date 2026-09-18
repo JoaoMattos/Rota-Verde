@@ -1,0 +1,190 @@
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { CreateColetaDto } from './create-coleta.dto';
+
+const base = () => ({
+  enderecoOrigem: 'Rua das Flores, 100',
+  modeloPreco: 'fixo',
+  precoSugerido: 150,
+  // Etapa 6 do processo: informar o preço do frete passou a ser obrigatório na
+  // criação do card, e o card precisa nascer com ao menos uma janela.
+  precoFrete: 80,
+  quantidadeEstimada: 'Aprox. 50kg',
+  materiais: [{ categoria: 'plastico', descricao: 'PET' }],
+  disponibilidades: [
+    {
+      dia: '2026-10-01',
+      horaInicio: '08:00',
+      horaFim: '12:00',
+      tiposLogistica: ['retirada'],
+    },
+  ],
+});
+
+const erros = (corpo: any): string[] => {
+  const dto = plainToInstance(CreateColetaDto, corpo, {
+    enableImplicitConversion: true,
+  });
+  return validateSync(dto, { whitelist: true }).flatMap((e) => [
+    ...Object.values(e.constraints ?? {}),
+    ...(e.children ?? []).flatMap((c) =>
+      (c.children ?? []).flatMap((cc) => Object.values(cc.constraints ?? {})),
+    ),
+  ]);
+};
+
+describe('CreateColetaDto', () => {
+  it('aceita um corpo completo e válido', () => {
+    expect(erros(base())).toHaveLength(0);
+  });
+
+  describe('campos obrigatórios do diagrama', () => {
+    it.each([
+      ['enderecoOrigem', 'endereço'],
+      ['quantidadeEstimada', 'quantidade'],
+    ])('recusa sem %s, citando o campo na mensagem', (campo, termo) => {
+      const corpo: any = base();
+      delete corpo[campo];
+      const e = erros(corpo);
+      expect(e.length).toBeGreaterThan(0);
+      expect(e.join(' ').toLowerCase()).toContain(termo);
+    });
+
+    it('recusa lista de materiais vazia', () => {
+      const e = erros({ ...base(), materiais: [] });
+      expect(e.join(' ')).toMatch(/ao menos um tipo de material/);
+    });
+
+    it('recusa campo obrigatório preenchido só com espaços', () => {
+      expect(erros({ ...base(), enderecoOrigem: '   ' }).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('categoria do material', () => {
+    it('aceita categoria do catálogo', () => {
+      expect(erros(base())).toHaveLength(0);
+    });
+
+    it('recusa categoria inventada, listando as válidas', () => {
+      const e = erros({
+        ...base(),
+        materiais: [{ categoria: 'isopor', descricao: 'X' }],
+      });
+      expect(e.join(' ')).toMatch(/categoria deve ser uma de/);
+      expect(e.join(' ')).toContain('plastico');
+    });
+  });
+
+  describe('modelo de preço', () => {
+    it.each(['fixo', 'fixo_negociavel', 'negociavel'])('aceita %s', (m) => {
+      const corpo: any = { ...base(), modeloPreco: m };
+      if (m === 'negociavel') delete corpo.precoSugerido;
+      expect(erros(corpo)).toHaveLength(0);
+    });
+
+    it('recusa modelo desconhecido', () => {
+      expect(erros({ ...base(), modeloPreco: 'leilao' }).length).toBeGreaterThan(0);
+    });
+
+    it('recusa preço negativo', () => {
+      expect(erros({ ...base(), precoSugerido: -10 }).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('coordenadas', () => {
+    it('aceita coordenada válida', () => {
+      expect(erros({ ...base(), latOrigem: -19.92, lngOrigem: -43.94 })).toHaveLength(0);
+    });
+
+    it('recusa latitude fora do intervalo', () => {
+      expect(erros({ ...base(), latOrigem: 120 }).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('janelas de disponibilidade', () => {
+    it('aceita janela bem formada', () => {
+      const e = erros({
+        ...base(),
+        disponibilidades: [
+          { dia: '2026-09-10', horaInicio: '08:00', horaFim: '12:00', tiposLogistica: ['retirada'] },
+        ],
+      });
+      expect(e).toHaveLength(0);
+    });
+
+    it('recusa data em formato errado', () => {
+      const e = erros({
+        ...base(),
+        disponibilidades: [{ dia: '10/09/2026', horaInicio: '08:00', horaFim: '12:00' }],
+      });
+      expect(e.join(' ')).toMatch(/AAAA-MM-DD/);
+    });
+
+    it('recusa hora inválida', () => {
+      const e = erros({
+        ...base(),
+        disponibilidades: [{ dia: '2026-09-10', horaInicio: '25:00', horaFim: '12:00' }],
+      });
+      expect(e.join(' ')).toMatch(/HH:MM/);
+    });
+
+    it('recusa modalidade de entrega inexistente', () => {
+      const e = erros({
+        ...base(),
+        disponibilidades: [
+          { dia: '2026-09-10', horaInicio: '08:00', horaFim: '12:00', tiposLogistica: ['drone'] },
+        ],
+      });
+      expect(e.join(' ')).toMatch(/tiposLogistica aceita/);
+    });
+  });
+
+  describe('formas de pagamento', () => {
+    it('aceita as do catálogo', () => {
+      expect(erros({ ...base(), formasPagamento: ['pix', 'cartao'] })).toHaveLength(0);
+    });
+
+    it('recusa forma desconhecida', () => {
+      expect(erros({ ...base(), formasPagamento: ['bitcoin'] }).length).toBeGreaterThan(0);
+    });
+  });
+});
+
+/**
+ * Etapa 6 do processo: quem define o frete é o vendedor, na criação do card, e
+ * o card precisa dizer por quais modalidades o material pode sair. Sem isso o
+ * comprador escolheria um transporte que não existe.
+ */
+describe('CreateColetaDto — as exigências da etapa 6', () => {
+  it('recusa card sem preço de frete', () => {
+    const corpo: any = base();
+    delete corpo.precoFrete;
+    expect(erros(corpo).join(' ')).toContain('precoFrete');
+  });
+
+  it('recusa preço de frete negativo', () => {
+    expect(erros({ ...base(), precoFrete: -1 }).join(' ')).toContain('negativo');
+  });
+
+  it('aceita frete zero, que é o vendedor dizendo que não cobra', () => {
+    expect(erros({ ...base(), precoFrete: 0 })).toHaveLength(0);
+  });
+
+  it('recusa card sem nenhuma janela de data e hora', () => {
+    expect(erros({ ...base(), disponibilidades: [] }).join(' ')).toContain(
+      'janela',
+    );
+  });
+
+  it('recusa janela sem modalidade de entrega', () => {
+    const corpo = base();
+    corpo.disponibilidades[0].tiposLogistica = [];
+    expect(erros(corpo).length).toBeGreaterThan(0);
+  });
+
+  it('aceita peso por material, que alimenta a sugestão de frete', () => {
+    const corpo: any = base();
+    corpo.materiais[0].quantidadeEstimadaKg = 500;
+    expect(erros(corpo)).toHaveLength(0);
+  });
+});

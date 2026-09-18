@@ -1,9 +1,52 @@
 // MINHA ROTA DE HOJE
 const MinhaRota = ({ coletas, onCompleteCollection }) => {
     const rotasAgendadas = coletas.filter(c => c.status.toLowerCase() === 'agendada');
+
+    // Separar: coletas normais (como cooperativa) vs compras (como comprador)
+    const user = JSON.parse(localStorage.getItem('authUser') || '{}');
+    const minhasCompras = coletas.filter(c =>
+        c.comprador_id === user.id &&
+        ['Agendada', 'Em Trânsito'].includes(c.status)
+    );
+
     return (
         <div>
             <h2 className="text-3xl font-bold mb-6">A Minha Rota de Hoje</h2>
+
+            {/* Compras em andamento */}
+            {minhasCompras.length > 0 && (
+                <div className="mb-8">
+                    <h3 className="text-lg font-semibold text-blue-700 mb-3 flex items-center gap-2">
+                        <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded-full text-xs font-bold">COMPRA</span>
+                        Minhas Compras em Andamento
+                    </h3>
+                    <div className="space-y-4">
+                        {minhasCompras.map((compra, index) => (
+                            <Card key={`compra-${compra.collection_id}`}>
+                                <div className="flex justify-between items-center">
+                                    <div>
+                                        <h3 className="text-xl font-bold flex items-center gap-2">
+                                            <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs">Compra</span>
+                                            {compra.empresa}
+                                        </h3>
+                                        <p className="text-gray-500 text-sm">{compra.address}</p>
+                                    </div>
+                                    <StatusBadge status={compra.status} />
+                                </div>
+                                <div className="mt-4 pt-4 border-t">
+                                    <p><strong>Materiais:</strong> {compra.materiais ? compra.materiais.join(', ') : 'N/D'}</p>
+                                    <p><strong>Quantidade:</strong> {compra.quantidade || 'N/D'}</p>
+                                    {compra.scheduled_date && (
+                                        <p><strong>Agendada para:</strong> {new Date(compra.scheduled_date).toLocaleDateString('pt-BR')}</p>
+                                    )}
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Rotas normais (coletas como cooperativa) */}
             {rotasAgendadas.length > 0 ? (
                 <div className="space-y-4">
                     {rotasAgendadas.map((rotaAgendada, index) => (
@@ -33,9 +76,9 @@ const MinhaRota = ({ coletas, onCompleteCollection }) => {
                         </Card>
                     ))}
                 </div>
-            ) : (
+            ) : minhasCompras.length === 0 ? (
                 <Card className="text-center text-gray-500">Nenhuma rota agendada para hoje.</Card>
-            )}
+            ) : null}
         </div>
     );
 };
