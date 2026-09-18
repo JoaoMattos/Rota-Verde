@@ -35,6 +35,7 @@ O objetivo do trabalho é integrar tecnologia e sustentabilidade para promover p
 
 ## Instruções de utilização
 
+
 ### Teste local (sem servidor)
 Abra o arquivo `index.html` da raiz diretamente no navegador.
 
@@ -57,6 +58,7 @@ Suba as pastas `frontend/` e `backend/` para a `public_html/` do servidor. O `fr
 7. [Apêndices](docs/7-Apêndices.md)
 8. [Diagramas de Processos](docs/8-Diagramas-de-Processos.md)
 9. [Arquitetura Recomendada](docs/9-Arquitetura-Recomendada.md)
+
 
 
 ## Banco de Dados
