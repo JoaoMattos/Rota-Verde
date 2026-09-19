@@ -33,6 +33,12 @@
         // pagamento, e a lista do loader e a ordem real de carregamento.
         'js/components/PagamentoModal.jsx',
         'js/components/EsperaTransportadora.jsx',
+        // Antes de MinhasCompras pelo mesmo motivo do PagamentoModal acima: é
+        // MinhasCompras quem monta <DocumentosDaCompra> dentro do card de cada
+        // compra paga, e a lista do loader é a ordem real de carregamento —
+        // fora de ordem, o Babel compila os dois arquivos sem reclamar e o
+        // erro só aparece no navegador, como ReferenceError em tempo de render.
+        'js/components/DocumentosDaCompra.jsx',
         'js/components/MinhasCompras.jsx',
         'js/components/PropostasRecebidas.jsx',
         'js/components/TransportesDisponiveis.jsx',

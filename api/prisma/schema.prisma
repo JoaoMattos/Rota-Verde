@@ -110,6 +110,11 @@ enum NotificacaoTipo {
   pagamento_recusado
   pagamento_liberado
   pagamento_estornado
+  // Documentos fiscais (issue #41). Tambem no FIM, pelo mesmo motivo de
+  // sempre: `notificacao.tipo` ja tem linhas gravadas e o MySQL guarda o
+  // indice, nao o texto.
+  documento_emitido
+  documento_falhou
 }
 
 enum MeioPagamento {
@@ -156,22 +161,79 @@ enum LogAcao {
   recusar
 }
 
+// -------------------------------------------------------------
+// DOCUMENTOS FISCAIS (issue #41)
+//
+// Enums NOVOS. A ordem aqui e livre justamente por serem novos:
+// nao existe linha gravada para remapear. O cuidado com o indice
+// numerico do ENUM do MySQL vale para enum que JA EXISTE no banco
+// — ver o aviso em NotificacaoTipo, acima.
+// -------------------------------------------------------------
+
+enum DocumentoTipo {
+  nfe
+  mtr
+}
+
+// `falhou` e `rejeitado` sao coisas diferentes, e de proposito.
+// `rejeitado` e o orgao dizendo nao: os dados estao errados e
+// alguem precisa corrigi-los. `falhou` e nao ter havido pergunta
+// — falta certificado, falta credencial, o webservice nao
+// respondeu. Junta-las faria a tela mandar o usuario corrigir
+// dado que estava certo.
+enum DocumentoSituacao {
+  pendente
+  emitido
+  rejeitado
+  falhou
+  cancelado
+}
+
+// `simulado` fica separado de `homologacao` de proposito.
+// Homologacao e ambiente oficial do orgao, com valor de teste
+// reconhecido por ele; simulado e o nosso proprio adaptador
+// respondendo, sem que orgao nenhum tenha sido consultado.
+// Chamar um de outro seria a mentira mais facil de contar aqui.
+enum DocumentoAmbiente {
+  simulado
+  homologacao
+  producao
+}
+
 // =============================================================
 // 2.1 EMPRESA
 // =============================================================
 
 model Empresa {
-  id           Int                   @id @default(autoincrement())
-  razaoSocial  String                @map("razao_social") @db.VarChar(255)
-  nomeFantasia String?               @map("nome_fantasia") @db.VarChar(255)
-  cnpj         String                @unique @db.VarChar(18)
-  email        String?               @db.VarChar(255)
-  telefone     String?               @db.VarChar(20)
-  endereco     String?               @db.VarChar(500)
-  cep          String?               @db.VarChar(10)
-  numero       String?               @db.VarChar(20)
-  cidade       String?               @db.VarChar(100)
-  estado       String?               @db.VarChar(2)
+  id           Int     @id @default(autoincrement())
+  razaoSocial  String  @map("razao_social") @db.VarChar(255)
+  nomeFantasia String? @map("nome_fantasia") @db.VarChar(255)
+  cnpj         String  @unique @db.VarChar(18)
+  email        String? @db.VarChar(255)
+  telefone     String? @db.VarChar(20)
+  endereco     String? @db.VarChar(500)
+  cep          String? @db.VarChar(10)
+  numero       String? @db.VarChar(20)
+  cidade       String? @db.VarChar(100)
+  estado       String? @db.VarChar(2)
+
+  // --- campos minimos que a NF-e exige, e que hoje faltam ---
+  //
+  // A NF-e nao aceita emitente nem destinatario sem estes tres: a Inscricao
+  // Estadual (ou o literal 'ISENTO'), o codigo IBGE de 7 posicoes do
+  // municipio — a tag cMun nao aceita o nome da cidade, e `cidade` acima e
+  // so o nome — e o Codigo de Regime Tributario (tag CRT: 1 Simples
+  // Nacional, 2 Simples com excesso de sublimite, 3 Regime Normal).
+  //
+  // Entram NULL e SEM tela que os preencha: nenhum cadastro do sistema pede
+  // esses dados hoje, e inventar um cadastro so para eles esta fora desta
+  // entrega. Enquanto estiverem vazios, a emissao os reporta em
+  // `Documento.pendencias` em vez de chutar valor — documento fiscal com
+  // dado inventado e pior do que documento nao emitido.
+  inscricaoEstadual String? @map("inscricao_estadual") @db.VarChar(20)
+  codigoIbge        String? @map("codigo_ibge") @db.VarChar(7)
+  crt               String? @db.VarChar(1)
+
   latitude     Float?                @db.Double
   longitude    Float?                @db.Double
   localizacao  Unsupported("POINT")?
@@ -315,6 +377,7 @@ model Coleta {
   avaliacoes          Avaliacao[]
   transacao           Transacao?
   pagamentos          Pagamento[]
+  documentos          Documento[]
   conversaLeituras    ConversaLeitura[]
 
   @@index([geradorId, status], map: "idx_coleta_gerador_status")
@@ -759,11 +822,12 @@ model Pagamento {
   encerradoEm  DateTime? @map("encerrado_em") @db.DateTime(0)
 
   // Relationships
-  coleta    Coleta            @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  comprador Usuario           @relation("PagamentoComprador", fields: [compradorId], references: [id], onDelete: Cascade)
-  vendedor  Usuario           @relation("PagamentoVendedor", fields: [vendedorId], references: [id], onDelete: Cascade)
-  eventos   PagamentoEvento[]
-  transacao Transacao?
+  coleta     Coleta            @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  comprador  Usuario           @relation("PagamentoComprador", fields: [compradorId], references: [id], onDelete: Cascade)
+  vendedor   Usuario           @relation("PagamentoVendedor", fields: [vendedorId], references: [id], onDelete: Cascade)
+  eventos    PagamentoEvento[]
+  transacao  Transacao?
+  documentos Documento[]
 
   @@index([coletaId], map: "idx_pagamento_coleta")
   @@index([compradorId], map: "idx_pagamento_comprador")
@@ -814,4 +878,142 @@ model ConversaLeitura {
   @@unique([coletaId, usuarioId], map: "uk_conversa_leitura")
   @@index([usuarioId], map: "idx_conversa_leitura_usuario")
   @@map("conversa_leitura")
+}
+
+// =============================================================
+// DOCUMENTOS FISCAIS (issue #41) — SIMULADOS
+//
+// ATENCAO A QUEM LE ESTES DADOS: nenhuma linha da tabela
+// `documento` e documento fiscal valido. Nao ha NF-e autorizada
+// pela SEFAZ nem MTR registrado na FEAM. O que esta gravado aqui
+// tem a forma de um documento e nao tem o valor de um.
+//
+//   NF-e — a SEFAZ exige, INCLUSIVE EM HOMOLOGACAO, certificado
+//          digital ICP-Brasil A1 com o CNPJ do emitente, usado
+//          duas vezes: para assinar o XML (XMLDSig) e para o
+//          handshake TLS mutuo com o webservice. Homologacao nao
+//          e sandbox. Nao temos certificado.
+//   MTR  — Minas Gerais usa sistema proprio, o MTR-MG da FEAM
+//          (DN COPAM 232/2019), e nao o SINIR. O webservice REST
+//          de homologacao dispensa certificado, mas exige
+//          credencial (CNPJ + CPF + senha) de conta cadastrada, e
+//          que as partes ja estejam cadastradas la. Nao temos
+//          credencial.
+//
+// Por isso `simulado`, `ambiente`, `provedor` e `aviso` sao
+// COLUNAS, e nao constantes do servico, exatamente como em
+// `pagamento`: quem abrir um dump sem acesso a este repositorio
+// le a advertencia no proprio dado. E no dia em que um emissor
+// real entrar no lugar, a linha nova nasce dizendo a verdade
+// nova, sem que nada precise ser reescrito nem migrado.
+// =============================================================
+
+model Documento {
+  id       Int @id @default(autoincrement())
+  coletaId Int @map("coleta_id")
+
+  // O pagamento que disparou a emissao. Opcional por dois motivos: a
+  // reemissao manual (POST /documentos/:coletaId/reemitir) nao nasce de um
+  // pagamento novo, e a FK e SetNull — perder o pagamento nao pode apagar o
+  // documento que ja foi mostrado a alguem.
+  pagamentoId Int? @map("pagamento_id")
+
+  // Guardado solto, SEM @relation, de proposito. A transacao e o registro de
+  // comissao e nasce no fechamento; o documento pode nascer antes dela e nao
+  // pode depender da ordem. Sem relacao declarada tambem nao ha FK no banco,
+  // e os dois arquivos do schema continuam concordando.
+  transacaoId Int? @map("transacao_id")
+
+  tipo     DocumentoTipo
+  situacao DocumentoSituacao @default(pendente)
+  ambiente DocumentoAmbiente @default(simulado)
+
+  // Sai do provedor ligado, e nao de constante: no dia em que um emissor real
+  // devolver `simulado: false`, a faixa de advertencia some da tela sozinha.
+  provedor String  @db.VarChar(40)
+  simulado Boolean @default(true)
+  aviso    String  @db.VarChar(160)
+
+  // --- identificacao devolvida pelo orgao ---
+  // Todos opcionais: uma emissao que falhou ou foi recusada nao tem nenhum
+  // deles, e a linha precisa existir assim mesmo para registrar a tentativa.
+  numero       String? @db.VarChar(20)
+  serie        String? @db.VarChar(5)
+  // 44 posicoes exatas na NF-e. Sem @unique de proposito: chave de documento
+  // simulado nao e chave da SEFAZ, e duas simulacoes do mesmo card podem
+  // legitimamente repetir a numeracao.
+  chaveAcesso  String? @map("chave_acesso") @db.VarChar(44)
+  // 34 posicoes no MTR-MG; a folga ate 40 e para o dia em que a FEAM mudar.
+  codigoBarras String? @map("codigo_barras") @db.VarChar(40)
+  // Protocolo de autorizacao. Sem ele o DANFE nao vale para transitar — e
+  // aqui ele nunca vale, porque nao veio de orgao nenhum.
+  protocolo    String? @db.VarChar(40)
+
+  // O documento em si: XML da NF-e ou JSON do manifesto. LongText porque um
+  // XML de NF-e com varios itens passa folgado dos 64 KB do TEXT.
+  conteudo    String? @db.LongText
+  contentType String? @map("content_type") @db.VarChar(60)
+
+  // Copia do total em reais, congelada. Nao substitui o calculo em centavos
+  // de comum/calculo-financeiro.ts: serve para conferir, muito depois, que o
+  // documento e o pagamento contam a mesma historia.
+  valorTotal Decimal? @map("valor_total") @db.Decimal(12, 2)
+
+  // O que faltou nos dados e foi preenchido com marcador. Fica no banco, e
+  // nao so no log, porque a tela mostra essa lista ao usuario: documento
+  // emitido com pendencia e documento que alguem precisa olhar.
+  pendencias Json?
+
+  motivoRecusa String? @map("motivo_recusa") @db.VarChar(255)
+  tentativa    Int     @default(1)
+
+  emitidoEm    DateTime? @map("emitido_em") @db.DateTime(0)
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+
+  // Relationships
+  coleta    Coleta            @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  pagamento Pagamento?        @relation(fields: [pagamentoId], references: [id], onDelete: SetNull)
+  eventos   DocumentoEvento[]
+
+  @@index([coletaId], map: "idx_documento_coleta")
+  @@index([situacao], map: "idx_documento_situacao")
+  @@index([tipo], map: "idx_documento_tipo")
+  @@map("documento")
+}
+
+// Trilha de estados do documento.
+//
+// Existe pela mesma razao que `pagamento_evento`: `log_auditoria` esta no
+// schema e nenhuma linha do codigo escreve nele. Aqui o motivo e ainda mais
+// direto — a pergunta que alguem vai fazer sobre um documento e "por que este
+// aqui nao saiu?", e essa resposta so existe se cada transicao ficar gravada.
+// Cada evento repete a marca `simulado`, de modo que ler o historico ja diga
+// que nada foi real.
+model DocumentoEvento {
+  id          Int @id @default(autoincrement())
+  documentoId Int @map("documento_id")
+
+  // `de` e nulo no primeiro evento, quando nao havia estado anterior.
+  de   String?           @db.VarChar(20)
+  para DocumentoSituacao
+
+  // Aqui NAO se cria um enum novo, e a razao e de dominio, nao de preguica.
+  // O ator de um documento inclui 'orgao' — a SEFAZ ou a FEAM respondendo —,
+  // que nao existe e nao faz sentido em AtorPagamento. Criar um
+  // `AtorDocumento` quase igual ao `AtorPagamento`, diferindo por um valor,
+  // duplicaria o mesmo conceito em dois lugares que passariam a precisar ser
+  // mantidos em sincronia na mao. VarChar(20) custa a validacao em banco e
+  // paga com um dominio so.
+  ator     String   @db.VarChar(20)
+  atorId   Int?     @map("ator_id")
+  simulado Boolean  @default(true)
+  detalhe  String?  @db.VarChar(255)
+  criadoEm DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  // Relationships
+  documento Documento @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  @@index([documentoId, criadoEm], map: "idx_documento_evento_documento")
+  @@map("documento_evento")
 }

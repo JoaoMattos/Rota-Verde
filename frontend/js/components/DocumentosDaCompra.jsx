@@ -1,0 +1,259 @@
+// ===================================================================
+// DOCUMENTOS DA COMPRA — NF-e e MTR do card daquela compra
+// ===================================================================
+//
+// Esta tela não afirma nada que o servidor não confirmou. `documentos.service.ts`
+// já resolveu quem pode ver o quê e o que cada documento tem — aqui só se
+// formata o que chegou.
+//
+// A FAIXA DE ADVERTÊNCIA é a peça mais importante deste arquivo, e por isso
+// copia o tom de PagamentoModal.jsx à risca: o texto vem de `provedor.aviso`,
+// nunca escrito nesta tela. Se um dia o emissor real entrar (certificado A1 da
+// SEFAZ, credencial da FEAM), `provedor.simulado` vira `false` no servidor e a
+// faixa some sozinha — sem precisar mexer neste arquivo. Reescrever o aviso
+// aqui seria a mesma mentira que a faixa existe para impedir: um texto fixo
+// continuaria dizendo "simulado" (ou pior, pararia de dizer) sem que ninguém
+// tivesse verificado nada.
+//
+// `documentos` chega no formato que `DocumentosService.apresentar()` monta:
+// cada item já tem `rotulo` ('NF-e' / 'MTR'), `situacao`, `pendencias` (nunca
+// nulo) e `temConteudo` (só quando a emissão produziu arquivo). Nada aqui
+// recalcula isso.
+const NOME_TIPO = {
+    nfe: 'Nota Fiscal Eletrônica (NF-e)',
+    mtr: 'Manifesto de Transporte de Resíduos (MTR)',
+};
+
+// Cores por situação, no mesmo espírito de getStatusColor em MinhasCompras.jsx:
+// uma paleta pequena e sempre a mesma para o mesmo significado.
+const COR_SITUACAO = {
+    pendente: 'bg-yellow-100 text-yellow-800',
+    emitido: 'bg-green-100 text-green-800',
+    rejeitado: 'bg-red-100 text-red-800',
+    falhou: 'bg-red-100 text-red-800',
+    cancelado: 'bg-gray-100 text-gray-600',
+};
+
+const ROTULO_SITUACAO = {
+    pendente: 'Emitindo…',
+    emitido: 'Emitido',
+    rejeitado: 'Rejeitado pelo órgão',
+    falhou: 'Falha na emissão',
+    cancelado: 'Cancelado',
+};
+
+// Chave de acesso da NF-e (44 posições) e código de barras do MTR (34
+// posições) só ficam legíveis em blocos. Sem isso é uma sequência de 44
+// dígitos corridos que ninguém confere a olho.
+const formatarEmBlocos = (valor) => {
+    const digitos = String(valor ?? '').replace(/\s+/g, '');
+    if (!digitos) return '';
+    return digitos.match(/.{1,4}/g).join(' ');
+};
+
+const formatarData = (valor) => {
+    if (!valor) return '';
+    const data = new Date(valor);
+    if (isNaN(data.getTime())) return '';
+    return data.toLocaleString('pt-BR');
+};
+
+// A extensão e o Content-Type que a tela oferece dependem só do tipo: NF-e
+// sai como XML, MTR como JSON — é o que `DocumentosService.nomeArquivo`
+// também assume do lado do servidor.
+const extensaoDoTipo = (tipo) => (tipo === 'nfe' ? 'xml' : 'json');
+
+const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, onReemitir, reemitindo }) => {
+    // Estado local só do download: qual documento está sendo baixado agora,
+    // e o erro de um download específico (não é o `erro` de carregar a lista).
+    const [baixando, setBaixando] = useState(null);
+    const [erroDownload, setErroDownload] = useState('');
+
+    const lista = Array.isArray(documentos) ? documentos : [];
+
+    // A faixa de simulação só afirma alguma coisa quando o servidor já
+    // respondeu. Enquanto `provedor` é `null` (ainda não chegou, ou a consulta
+    // falhou), a tela não escreve nada sobre simulação — o mesmo cuidado que
+    // PagamentoModal.jsx tem com o pagamento.
+    const eSimulado = provedor && typeof provedor.simulado === 'boolean' ? provedor.simulado : null;
+    const avisoSimulacao = (provedor && provedor.aviso) || '';
+
+    const baixar = async (documento) => {
+        if (!documento || !documento.temConteudo) return;
+        if (typeof fakeApi === 'undefined' || typeof fakeApi.baixarDocumento !== 'function') {
+            setErroDownload('Este navegador está com uma versão antiga da tela em cache. Atualize a página (Ctrl+F5) e tente de novo.');
+            return;
+        }
+        setErroDownload('');
+        setBaixando(documento.id);
+        try {
+            const resposta = await fakeApi.baixarDocumento(documento.id);
+            const conteudo = resposta && resposta.conteudo;
+            if (!conteudo) {
+                throw new Error('O documento não tem conteúdo para baixar.');
+            }
+            const tipoConteudo = (resposta && resposta.contentType) ||
+                (documento.tipo === 'nfe' ? 'application/xml' : 'application/json');
+            const nomeArquivo = (resposta && resposta.nomeArquivo) ||
+                `${documento.tipo}-${documento.tipo === 'nfe' ? 'simulada' : 'simulado'}-${documento.id}.${extensaoDoTipo(documento.tipo)}`;
+
+            // O conteúdo chega embrulhado em JSON (`GET /documentos/item/:id`),
+            // e não como arquivo cru — é a mesma decisão do controller, para o
+            // navegador não tratar o XML como documento fiscal por conta
+            // própria. Aqui, na tela, é onde ele vira Blob e sai como download,
+            // já com o nome dizendo "simulada"/"simulado".
+            const blob = new Blob([conteudo], { type: tipoConteudo });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = nomeArquivo;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            setErroDownload(err.message || 'Não foi possível baixar o documento.');
+        } finally {
+            setBaixando(null);
+        }
+    };
+
+    return (
+        <div>
+            {/* A faixa fica no TOPO da seção, antes até do título — não é
+                discreta de propósito: mesma disciplina da faixa de simulação
+                de PagamentoModal.jsx, e pela mesma razão. Nenhum destes
+                documentos pode passar por NF-e autorizada ou MTR registrado
+                sem que quem olhar o card perceba de cara, antes de ler
+                qualquer outra coisa. */}
+            {eSimulado === true && avisoSimulacao && (
+                <div className="bg-amber-400 text-amber-950 px-4 py-3 rounded-lg border-2 border-amber-600 mb-3">
+                    <p className="font-bold text-sm flex items-center gap-2">
+                        <i className="fas fa-triangle-exclamation"></i>
+                        DOCUMENTOS SIMULADOS
+                    </p>
+                    <p className="text-xs mt-1 leading-snug">{avisoSimulacao}</p>
+                </div>
+            )}
+
+            <p className="text-sm font-semibold text-gray-700 mb-2">
+                <i className="fas fa-file-invoice mr-1"></i>
+                Documentos da compra
+            </p>
+
+            {carregando && (
+                <p className="text-sm text-gray-500">
+                    <i className="fas fa-circle-notch fa-spin mr-1"></i>
+                    Consultando os documentos desta compra...
+                </p>
+            )}
+
+            {!carregando && erro && (
+                <p className="text-sm text-red-600">{erro}</p>
+            )}
+
+            {!carregando && !erro && lista.length === 0 && (
+                <p className="text-sm text-gray-500">
+                    Nenhum documento foi emitido para esta compra ainda.
+                </p>
+            )}
+
+            {!carregando && lista.length > 0 && (
+                <div className="space-y-3">
+                    {lista.map(documento => {
+                        const nomeCompleto = NOME_TIPO[documento.tipo] || documento.rotulo || documento.tipo;
+                        const corSituacao = COR_SITUACAO[documento.situacao] || 'bg-gray-100 text-gray-600';
+                        const rotuloSituacao = ROTULO_SITUACAO[documento.situacao] || documento.situacao;
+                        const chaveFormatada = formatarEmBlocos(documento.chaveAcesso);
+                        const codigoFormatado = formatarEmBlocos(documento.codigoBarras);
+                        const dataDoDocumento = formatarData(documento.emitidoEm || documento.criadoEm);
+                        const pendencias = Array.isArray(documento.pendencias) ? documento.pendencias : [];
+                        const podeReemitir = documento.situacao === 'falhou' || documento.situacao === 'rejeitado';
+                        const baixandoEste = baixando === documento.id;
+
+                        return (
+                            <div key={documento.id} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                                <div className="flex items-start justify-between gap-2 flex-wrap">
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-800">{nomeCompleto}</p>
+                                        {documento.numero && (
+                                            <p className="text-xs text-gray-500">
+                                                Número {documento.numero}{documento.serie ? ` · série ${documento.serie}` : ''}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${corSituacao}`}>
+                                        {rotuloSituacao}
+                                    </span>
+                                </div>
+
+                                {chaveFormatada && (
+                                    <p className="text-xs text-gray-600 mt-2 font-mono break-all">
+                                        Chave de acesso: {chaveFormatada}
+                                    </p>
+                                )}
+                                {codigoFormatado && (
+                                    <p className="text-xs text-gray-600 mt-2 font-mono break-all">
+                                        Código de barras: {codigoFormatado}
+                                    </p>
+                                )}
+                                {dataDoDocumento && (
+                                    <p className="text-xs text-gray-500 mt-1">
+                                        {documento.situacao === 'emitido' ? 'Emitido em' : 'Última tentativa em'} {dataDoDocumento}
+                                    </p>
+                                )}
+
+                                {/* "O que faltou nos dados": não esconde. É a mesma lista
+                                    que diz ao autor do cadastro o que falta para a emissão
+                                    virar real, e é justamente mais visível quando a
+                                    situação é 'falhou' — é o motivo da falha, escrito. */}
+                                {pendencias.length > 0 && (
+                                    <div className="mt-2 bg-white border border-gray-200 rounded p-2">
+                                        <p className="text-xs font-semibold text-gray-700">O que faltou nos dados</p>
+                                        <ul className="text-xs text-gray-600 mt-1 list-disc list-inside space-y-0.5">
+                                            {pendencias.map((item, indice) => (
+                                                <li key={indice}>{item}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                {documento.motivoRecusa && (
+                                    <p className="text-xs text-red-600 mt-2">{documento.motivoRecusa}</p>
+                                )}
+
+                                <div className="flex items-center gap-2 flex-wrap mt-2">
+                                    {documento.temConteudo && (
+                                        <button
+                                            onClick={() => baixar(documento)}
+                                            disabled={baixandoEste}
+                                            className="px-3 py-1.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-lg hover:bg-gray-100 disabled:opacity-60"
+                                        >
+                                            <i className={`fas ${baixandoEste ? 'fa-circle-notch fa-spin' : 'fa-download'} mr-1`}></i>
+                                            {baixandoEste ? 'Baixando...' : `Baixar ${documento.tipo === 'nfe' ? 'XML' : 'JSON'}`}
+                                        </button>
+                                    )}
+
+                                    {podeReemitir && (
+                                        <button
+                                            onClick={() => onReemitir && onReemitir(coletaId)}
+                                            disabled={reemitindo}
+                                            className="px-3 py-1.5 bg-green-600 text-white text-xs font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-300"
+                                        >
+                                            <i className={`fas ${reemitindo ? 'fa-circle-notch fa-spin' : 'fa-rotate-right'} mr-1`}></i>
+                                            {reemitindo ? 'Emitindo de novo...' : 'Tentar emitir de novo'}
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
+            {erroDownload && (
+                <p className="text-xs text-red-600 mt-2">{erroDownload}</p>
+            )}
+        </div>
+    );
+};

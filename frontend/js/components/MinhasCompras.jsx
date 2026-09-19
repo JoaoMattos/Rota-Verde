@@ -33,6 +33,18 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
     const [pagamentos, setPagamentos] = useState({});
     const [pagamentosCarregados, setPagamentosCarregados] = useState(false);
 
+    // Documentos fiscais (NF-e/MTR) por coleta, no mesmo molde de `pagamentos`:
+    // mapa coletaId -> lista, buscado à parte porque só participante da coleta
+    // pode ver, e `provedorDocumentos` é a mesma descrição pública que a faixa
+    // de advertência do card usa (espelha `provedor` do pagamento).
+    const [documentos, setDocumentos] = useState({});
+    const [documentosCarregados, setDocumentosCarregados] = useState(false);
+    const [provedorDocumentos, setProvedorDocumentos] = useState(null);
+    // Qual coleta está reemitindo agora (uma por vez), não um booleano solto:
+    // reemitir é por compra, e dois cliques em compras diferentes não podem se
+    // confundir.
+    const [reemitindo, setReemitindo] = useState(null);
+
     // Escolha do transporte, e o resumo financeiro que o servidor devolve nela.
     const [escolhendoTransporte, setEscolhendoTransporte] = useState(null);
     const [tipoEscolhido, setTipoEscolhido] = useState(null);
@@ -112,6 +124,91 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
     const estaPago = (pag) => {
         const s = situacaoDe(pag);
         return s === 'em_custodia' || s === 'liberado';
+    };
+
+    // Os documentos fiscais só existem depois que o pagamento entra em
+    // custódia: nascem no servidor no exato momento da confirmação
+    // (`DocumentosService.emitirPorPagamento`, chamado de dentro do fluxo de
+    // pagamento). Por isso a lista de ids é filtrada por `estaPago`, e não
+    // pelo status da coleta — é a mesma pergunta que decide a etapa 'pagar'.
+    //
+    // ARMADILHA JÁ CONHECIDA: `aoPagar` (abaixo) só atualiza o estado local de
+    // `pagamentos`; não recarrega documento nenhum. A solução não é chamar
+    // fetch dentro de `aoPagar`: é deixar que a própria mudança de
+    // `pagamentos` resolva isso sozinha. `chaveDocumentos` deriva de
+    // `pagamentos` a cada render; assim que `aoPagar` grava o novo registro
+    // pago, essa string ganha o id da coleta recém-paga, o valor da chave
+    // muda, e o useEffect dispara de novo — sem gatilho manual e sem duplicar
+    // a lógica de "quando buscar" que já existe para os próprios pagamentos.
+    const idsComDocumentos = minhasCompras
+        .filter(c => estaPago(pagamentoDe(c)))
+        .map(c => c.collection_id);
+    const chaveDocumentos = idsComDocumentos.join(',');
+
+    useEffect(() => {
+        if (!chaveDocumentos) {
+            setDocumentosCarregados(true);
+            return;
+        }
+        // Mesma guarda da consulta de pagamentos: numa aba com o JS antigo em
+        // cache, `fakeApi.getDocumentosDaCompra` pode não existir ainda. Sem
+        // isto a tela inteira quebraria em vez de só deixar de mostrar os
+        // documentos.
+        if (!fakeApi || typeof fakeApi.getDocumentosDaCompra !== 'function') {
+            setDocumentosCarregados(true);
+            return;
+        }
+
+        let cancelado = false;
+        const ids = chaveDocumentos.split(',');
+        Promise.all(ids.map(id =>
+            fakeApi.getDocumentosDaCompra(id)
+                .then(lista => [id, Array.isArray(lista) ? lista : []])
+                .catch(() => [id, []])
+        )).then(pares => {
+            if (cancelado) return;
+            const mapa = {};
+            pares.forEach(par => { mapa[par[0]] = par[1]; });
+            setDocumentos(mapa);
+            setDocumentosCarregados(true);
+        });
+
+        return () => { cancelado = true; };
+    }, [chaveDocumentos]);
+
+    // O provedor de documentos é buscado uma única vez: é a mesma descrição
+    // pública para qualquer compra, e é dela que sai o texto da faixa de
+    // advertência (nunca escrito nesta tela — ver DocumentosDaCompra.jsx).
+    useEffect(() => {
+        if (!fakeApi || typeof fakeApi.getProvedorDocumentos !== 'function') return;
+        let cancelado = false;
+        fakeApi.getProvedorDocumentos()
+            .then(p => { if (!cancelado) setProvedorDocumentos(p); })
+            .catch(() => {});
+        return () => { cancelado = true; };
+    }, []);
+
+    const documentosDe = (compra) => documentos[compra.collection_id] || [];
+
+    const reemitirDocumentosDaCompra = async (coletaId) => {
+        if (!fakeApi || typeof fakeApi.reemitirDocumentos !== 'function') return;
+        setReemitindo(coletaId);
+        try {
+            const lista = await fakeApi.reemitirDocumentos(coletaId);
+            setDocumentos(anterior => {
+                const novo = Object.assign({}, anterior);
+                novo[coletaId] = Array.isArray(lista) ? lista : [];
+                return novo;
+            });
+        } catch (err) {
+            window.showToast && window.showToast({
+                type: 'error',
+                title: 'Não foi possível reemitir',
+                message: err.message || 'Tente novamente em instantes.',
+            });
+        } finally {
+            setReemitindo(null);
+        }
     };
 
     // Reduz a imagem antes de enviar. A foto vai como data URL dentro do
@@ -571,6 +668,26 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                         </div>
                                     )}
                                 </div>
+
+                                {/* Documentos fiscais (NF-e/MTR) daquela compra: mais um
+                                    bloco com border-t, como os demais desta tela. Só
+                                    aparece depois de paga — é exatamente quando eles
+                                    nascem no servidor, e antes disso não há nada para
+                                    mostrar (nem pendente vale a pena listar, porque o
+                                    card de "pagar" já ocupa este espaço). */}
+                                {estaPago(pag) && (
+                                    <div className="mt-3 pt-3 border-t">
+                                        <DocumentosDaCompra
+                                            coletaId={compra.collection_id}
+                                            documentos={documentosDe(compra)}
+                                            provedor={provedorDocumentos}
+                                            carregando={!documentosCarregados}
+                                            erro=""
+                                            onReemitir={reemitirDocumentosDaCompra}
+                                            reemitindo={reemitindo === compra.collection_id}
+                                        />
+                                    </div>
+                                )}
 
                                 {/* Escolha do transporte. O alerta do frete é exigência do
                                     fluxo: o comprador não pode descobrir que a entrega
