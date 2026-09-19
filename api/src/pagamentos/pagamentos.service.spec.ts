@@ -22,6 +22,10 @@ describe('PagamentosService', () => {
   let notificacoes: any[];
   let compras: any;
   let documentos: any;
+  // Dublê do registro de eventos na conversa. É reconstruído a cada teste,
+  // como os de compras e documentos, para que a contagem de chamadas de um
+  // teste não vaze para o seguinte.
+  let mensagensSistema: any;
 
   const novaColeta = (extra: any = {}) => ({
     id: 1,
@@ -109,11 +113,15 @@ describe('PagamentosService', () => {
     documentos = {
       emitirPorPagamento: jest.fn(async () => undefined),
     };
+    mensagensSistema = {
+      registrar: jest.fn(async () => undefined),
+    };
     service = new PagamentosService(
       prisma,
       new ProvedorSimulado(),
       compras,
       documentos,
+      mensagensSistema,
     );
   });
 
@@ -396,6 +404,7 @@ describe('PagamentosService', () => {
       provedorReal,
       compras,
       documentos,
+      mensagensSistema,
     );
 
     await expect(
@@ -526,6 +535,91 @@ describe('PagamentosService', () => {
     // Se um dia a emissão passar a lançar, o que já foi gravado precisa ser o
     // que não pode faltar do lado do dinheiro.
     expect(ordem).toEqual(['comissao', 'transporte', 'documentos']);
+  });
+
+  // ============================================================
+  // O MARCO DO PAGAMENTO NA CONVERSA
+  // ============================================================
+
+  it('a entrada em custódia escreve o marco na conversa da coleta', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    await service.confirmarSimulado(p.id, 20);
+
+    expect(mensagensSistema.registrar).toHaveBeenCalledTimes(1);
+    const [coletaId, evento, texto, atorId] =
+      mensagensSistema.registrar.mock.calls[0];
+    expect(coletaId).toBe(1);
+    expect(evento).toBe('pagamento_confirmado');
+    expect(atorId).toBe(20);
+    // O texto é lido por gente dentro do chat: tem de dizer o que aconteceu
+    // sem jargão e sem nome de método.
+    expect(texto).toMatch(/pagamento/i);
+    expect(texto).not.toMatch(/custodia|custódia|em_custodia/i);
+  });
+
+  it('cobrança que não entrou em custódia não escreve nada na conversa', async () => {
+    await service.criar(1, 20, { meio: 'pix' });
+
+    // Pix aberto e não compensado: ninguém pagou ainda, e anunciar pagamento
+    // no chat seria mentir para as duas partes.
+    expect(mensagensSistema.registrar).not.toHaveBeenCalled();
+  });
+
+  /**
+   * A ORDEM IMPORTA, E ESTE É O TESTE QUE A PRENDE.
+   *
+   * O marco do pagamento é registrado ANTES da emissão documental, e não
+   * depois, porque a emissão escreve o próprio evento na MESMA conversa e a
+   * ordem das linhas do chat é a ordem dos ids. Invertido, o comprador leria
+   * "documentos emitidos" acima de "pagamento confirmado" — a história ao
+   * contrário.
+   *
+   * Sem este teste, mover a chamada duas linhas para baixo continuaria
+   * compilando, continuaria passando em tudo, e só seria notado por alguém
+   * olhando a tela.
+   */
+  it('o marco do pagamento é registrado antes da emissão dos documentos', async () => {
+    const ordem: string[] = [];
+
+    compras.registrarTransacaoDoPagamento.mockImplementationOnce(async () => {
+      ordem.push('comissao');
+      return { id: 1 };
+    });
+    compras.criarCardTransporte.mockImplementationOnce(async () => {
+      ordem.push('transporte');
+      return { id: 1 };
+    });
+    mensagensSistema.registrar.mockImplementationOnce(async () => {
+      ordem.push('chat');
+    });
+    documentos.emitirPorPagamento.mockImplementationOnce(async () => {
+      ordem.push('documentos');
+    });
+
+    const p = await service.criar(1, 20, { meio: 'pix' });
+    await service.confirmarSimulado(p.id, 20);
+
+    expect(ordem).toEqual(['comissao', 'transporte', 'chat', 'documentos']);
+  });
+
+  it('falha ao escrever na conversa NÃO derruba o pagamento do comprador', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    // `registrar` promete não lançar. A promessa é quebrada de propósito: é
+    // disso que o try de `registrarNaConversa` protege. Um recado no chat não
+    // pode estornar quem pagou.
+    mensagensSistema.registrar.mockRejectedValueOnce(
+      new Error('banco fora do ar'),
+    );
+
+    const atualizado = await service.confirmarSimulado(p.id, 20);
+
+    expect(atualizado.situacao).toBe('em_custodia');
+    expect(pagamentos[0].situacao).toBe('em_custodia');
+    // E o que vem DEPOIS dela no fluxo continua acontecendo: uma falha do chat
+    // não pode engolir a emissão dos documentos junto.
+    expect(documentos.emitirPorPagamento).toHaveBeenCalledTimes(1);
   });
 
   it('o transporte segue a modalidade congelada na cobrança, não a da coleta', async () => {

@@ -200,6 +200,63 @@ enum DocumentoAmbiente {
   producao
 }
 
+// -------------------------------------------------------------
+// CHAT COM MAIS FUNCOES (issue #40)
+//
+// Enums NOVOS. A ordem aqui e livre porque nao existe linha
+// gravada usando estes valores: o MySQL guarda o INDICE numerico
+// do ENUM, e esse cuidado so morde enum que JA EXISTE no banco
+// - ver o aviso em NotificacaoTipo, acima. A partir da PRIMEIRA
+// execucao da migration estes enums deixam de ser novos: dai em
+// diante, valor novo entra NO FIM e nada se reordena.
+// -------------------------------------------------------------
+
+// Quem escreveu a linha da conversa. `sistema` e a mensagem que o
+// proprio fluxo da compra produz - pagamento confirmado, entrega
+// confirmada - e que a tela desenha como selo no meio da thread,
+// nao como balao de alguem.
+enum MensagemTipo {
+  usuario
+  sistema
+}
+
+// O evento da compra que gerou a mensagem de sistema.
+//
+// A lista abaixo NAO e o conjunto dos eventos imaginaveis: e o
+// conjunto dos que o codigo de hoje consegue disparar, conferido
+// servico por servico antes de ser fixado aqui:
+//
+//   compra_aceita         compras.service.ts (status -> 'agendada'
+//                         quando o vendedor aceita)
+//   pagamento_confirmado  pagamentos.service.ts (entrada em custodia)
+//   transporte_contratado transporte.service.ts (coleta.transportadoraId
+//                         carimbado ao aceitar frete ou proposta)
+//   documentos_emitidos   documentos.service.ts (NF-e/MTR simulados)
+//   entrega_confirmada    compras.service.ts (status -> 'finalizada')
+//   compra_cancelada      compras.service.ts (volta a 'disponivel' por
+//                         recusa do vendedor, desistencia ou expiracao)
+//
+// Ficou DE FORA, de proposito, um `transporte_a_caminho`: o
+// status `em_transito` existe no enum ColetaStatus e e LIDO em
+// tres lugares, mas nenhuma linha do codigo o ESCREVE hoje. Valor
+// de enum que nada dispara e promessa de tela que nunca acende.
+// Quando alguem implementar a partida do veiculo, acrescente o
+// valor NO FIM desta lista e no fim do ENUM do banco.
+enum MensagemEvento {
+  compra_aceita
+  pagamento_confirmado
+  transporte_contratado
+  documentos_emitidos
+  entrega_confirmada
+  compra_cancelada
+  // Acrescentado depois de conferir a maquina de estados: `start_transit`
+  // escreve 'em_transito' pela tabela `statusTransitions`
+  // (coletas.service.ts:513), e nao por atribuicao literal — procurar por
+  // `status: 'em_transito'` nao acha. Entra no FIM porque a partir da primeira
+  // execucao da migration a ordem vira chave de leitura das linhas gravadas.
+  transporte_a_caminho
+}
+
 // =============================================================
 // 2.1 EMPRESA
 // =============================================================
@@ -619,20 +676,77 @@ model Notificacao {
 // 2.12 MENSAGEM
 // =============================================================
 
+// A ordem dos campos aqui segue a ordem das colunas no banco depois de
+// backend/db/migration-chat-funcoes.sql, de proposito: os dois arquivos sao
+// mantidos a mao e conferidos a olho, e coluna fora de ordem e a divergencia
+// que mais facilmente passa despercebida numa revisao.
 model Mensagem {
-  id          Int       @id @default(autoincrement())
-  coletaId    Int       @map("coleta_id")
-  remetenteId Int       @map("remetente_id")
-  texto       String    @db.Text
-  lida        Boolean   @default(false)
-  lidaEm      DateTime? @map("lida_em") @db.DateTime(0)
-  criadoEm    DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  id       Int @id @default(autoincrement())
+  coletaId Int @map("coleta_id")
+
+  // NULAVEL desde a issue #40. Mensagem de SISTEMA nao tem remetente humano:
+  // a coleta que expira nao tem ator, e gravar o comprador ali seria dizer
+  // que ele escreveu uma frase que ele nao escreveu. Afrouxar NOT NULL para
+  // NULL e a direcao segura do ALTER - nenhuma linha existente vira invalida.
+  remetenteId Int? @map("remetente_id")
+
+  tipo   MensagemTipo    @default(usuario)
+  evento MensagemEvento?
+
+  // NULAVEL pelo mesmo motivo em forma diferente: mensagem que e so imagem,
+  // sem legenda, nao tem texto. Quem le precisa tratar os dois nulos -
+  // `texto` vazio com `anexoConteudo` cheio e uma mensagem valida.
+  texto String? @db.Text
+
+  // ANEXO GUARDADO COMO DATA URL NA PROPRIA LINHA.
+  //
+  // Isto e um compromisso conhecido, nao um desenho. Nao ha armazenamento de
+  // arquivo neste projeto: sem Multer, sem bucket, sem disco - e criar isso e
+  // a issue #3, que segue ABERTA. O precedente ja existe aqui: a evidencia de
+  // entrega e gravada do mesmo jeito (compras.service.ts, prepararImagem no
+  // front), com limite de 2 MB e redimensionamento antes do envio.
+  //
+  // O custo de fazer assim, para quem for ler isto depois: a imagem viaja
+  // dentro do JSON da conversa, nao tem cache de navegador, nao tem URL para
+  // compartilhar e engorda toda consulta que traga a coluna.
+  //
+  // A solucao de verdade e a issue #3. Quando ela sair, estas tres colunas
+  // viram caminho de arquivo e o conteudo sai do banco.
+  anexoTipo     String? @map("anexo_tipo") @db.VarChar(60)
+  anexoNome     String? @map("anexo_nome") @db.VarChar(200)
+  anexoConteudo String? @map("anexo_conteudo") @db.LongText
+
+  // COLUNAS MORTAS. Ninguem escreve `lida` nem `lidaEm` de Mensagem: nao ha
+  // um UPDATE sequer no codigo. Elas nasceram no dump original e ficaram.
+  //
+  // Elas NAO foram ressuscitadas para o recibo de leitura da issue #40, e a
+  // razao e de dominio: a coleta pode ter TRES partes (gerador, comprador,
+  // transportadora), e um booleano unico por mensagem nao sabe responder
+  // "lida por quem". Quem responde isso e ConversaLeitura, que ja funciona,
+  // ja alimenta a contagem de nao lidas da lista lateral e custa uma linha
+  // por participante em vez de uma escrita por mensagem.
+  //
+  // Nao estao sendo removidas nesta entrega para nao misturar um DROP COLUMN
+  // - que perde dado e nao volta atras - com uma entrega de funcionalidade.
+  lida     Boolean   @default(false)
+  lidaEm   DateTime? @map("lida_em") @db.DateTime(0)
+  criadoEm DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
 
   // Relationships
-  coleta    Coleta  @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  remetente Usuario @relation(fields: [remetenteId], references: [id], onDelete: Cascade)
+  coleta Coleta @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+
+  // onDelete SetNull, e nao mais Cascade, de proposito. Apagar um usuario
+  // apagava as mensagens DELE dentro de uma conversa que e de duas ou tres
+  // partes: as outras perdiam metade do combinado - preco, horario, endereco
+  // - sem nunca terem pedido nada. Com SetNull a linha fica, o autor some, e
+  // a tela mostra a mensagem como de usuario removido.
+  remetente Usuario? @relation(fields: [remetenteId], references: [id], onDelete: SetNull)
 
   @@index([coletaId, criadoEm], map: "idx_mensagem_coleta_criado")
+  // Consulta de delta do polling: "o que entrou nesta coleta depois do id N".
+  // Por id, e nao por criado_em, porque DATETIME(0) tem resolucao de segundo
+  // e duas mensagens gravadas no mesmo segundo fariam o corte perder uma.
+  @@index([coletaId, id], map: "idx_mensagem_coleta_id")
   @@index([remetenteId], map: "idx_mensagem_remetente")
   @@map("mensagem")
 }

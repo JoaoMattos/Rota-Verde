@@ -6,6 +6,8 @@ import { ColetasService } from './coletas/coletas.service';
 import { FreteService } from './frete/frete.service';
 import { MensagensService } from './mensagens/mensagens.service';
 import { DocumentosService } from './documentos/documentos.service';
+import { TransporteService } from './transporte/transporte.service';
+import { MensagensSistemaService } from './mensagens/mensagens-sistema.service';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -113,6 +115,63 @@ describe('AppModule — o grafo de injeção sobe', () => {
 
     expect(descricao.simulado).toBe(true);
     expect(descricao.aviso.toUpperCase()).toContain('SIMULA');
+
+    await mod.close();
+  });
+
+  /**
+   * O SERVICO DE EVENTOS CHEGA INTEIRO NOS CINCO MODULOS QUE O DISPARAM.
+   *
+   * `MensagensSistemaService` passou a ser injetado em compras, pagamentos,
+   * documentos, transporte e coletas — cinco módulos que antes não conheciam o
+   * chat. Cada um deles precisou ganhar `MensagensModule` no próprio
+   * `imports`, e esquecer UM é um erro que nem o `tsc` nem o `nest build`
+   * pegam.
+   *
+   * E o sintoma em produção seria mudo, que é o que torna este teste
+   * necessário: a injeção mal resolvida deixa o campo `undefined`, a chamada
+   * estoura dentro do try/catch que protege a operação de negócio, e o
+   * resultado é um pagamento que acontece sem nunca aparecer na conversa. Sem
+   * erro, sem log do lado de quem chamou, sem pista.
+   *
+   * Por isso a verificação é de IDENTIDADE (`toBe`) e não só de existência: o
+   * que se quer provar é que todos falam com a MESMA instância do grafo.
+   */
+  it('o registro de eventos chega aos cinco serviços que disparam marco', async () => {
+    const mod = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    const sistema = mod.get(MensagensSistemaService);
+    expect(sistema).toBeDefined();
+    expect(typeof sistema.registrar).toBe('function');
+
+    const disparadores: [string, any][] = [
+      ['compras', mod.get(ComprasService)],
+      ['pagamentos', mod.get(PagamentosService)],
+      ['documentos', mod.get(DocumentosService)],
+      ['transporte', mod.get(TransporteService)],
+      ['coletas', mod.get(ColetasService)],
+    ];
+
+    // A comparação é feita sobre um objeto com o NOME do módulo junto, e não
+    // num laço de `expect` soltos. Com cinco serviços iguais na lista, um
+    // `expect` anônimo que falha diz só que "algo" recebeu `undefined`; assim
+    // o diff do Jest aponta qual dos cinco esqueceu o `MensagensModule`.
+    const recebido = Object.fromEntries(
+      disparadores.map(([nome, servico]) => [
+        nome,
+        servico.mensagensSistema === sistema,
+      ]),
+    );
+
+    expect(recebido).toEqual({
+      compras: true,
+      pagamentos: true,
+      documentos: true,
+      transporte: true,
+      coletas: true,
+    });
 
     await mod.close();
   });

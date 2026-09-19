@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DocumentosController } from './documentos.controller';
 import { DocumentosService } from './documentos.service';
 import { PrismaModule } from '../prisma/prisma.module';
+import { MensagensModule } from '../mensagens/mensagens.module';
 import { PROVEDOR_DOCUMENTOS } from './provedores/provedor-documentos';
 import { ProvedorDocumentosSimulado } from './provedores/provedor-simulado';
 
@@ -18,7 +19,20 @@ import { ProvedorDocumentosSimulado } from './provedores/provedor-simulado';
   // PrismaModule é `@Global`, então este import é redundante para o
   // funcionamento e proposital para a leitura: quem abre o módulo vê de onde
   // vem o acesso ao banco sem precisar saber que existe um módulo global.
-  imports: [PrismaModule],
+  imports: [
+    PrismaModule,
+    // MensagensModule entra DIRETO, sem forwardRef, e a razao e a mais forte
+    // que ha: ele NAO TEM array `imports`. Nao importa modulo nenhum, logo nao
+    // pode fechar ciclo com este nem com qualquer outro. O que ele exporta e
+    // apenas o MensagensSistemaService, cujo unico metodo nao lanca.
+    //
+    // E o mesmo criterio ja escrito em coletas.module.ts: usar forwardRef onde
+    // nao e preciso esconde o ciclo de verdade no dia em que ele aparecer. Se
+    // um dia este import so funcionar com forwardRef, a leitura certa nao e
+    // acrescenta-lo — e procurar a dependencia de volta que alguem criou do
+    // chat para este modulo.
+    MensagensModule,
+  ],
   controllers: [DocumentosController],
   providers: [
     DocumentosService,

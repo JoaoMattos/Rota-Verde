@@ -5,6 +5,7 @@ import { PROVEDOR_PAGAMENTO } from './provedores/provedor-pagamento';
 import { ProvedorSimulado } from './provedores/provedor-simulado';
 import { ComprasModule } from '../compras/compras.module';
 import { DocumentosModule } from '../documentos/documentos.module';
+import { MensagensModule } from '../mensagens/mensagens.module';
 
 @Module({
   imports: [
@@ -26,6 +27,17 @@ import { DocumentosModule } from '../documentos/documentos.module';
     // dia isto aqui só compilar com forwardRef, a leitura correta não é
     // acrescentá-lo — é procurar a dependência de volta que alguém criou.
     DocumentosModule,
+    // MensagensModule entra DIRETO, sem forwardRef, e a razao e a mais forte
+    // que ha: ele NAO TEM array `imports`. Nao importa modulo nenhum, logo nao
+    // pode fechar ciclo com este nem com qualquer outro. O que ele exporta e
+    // apenas o MensagensSistemaService, cujo unico metodo nao lanca.
+    //
+    // E o mesmo criterio ja escrito em coletas.module.ts: usar forwardRef onde
+    // nao e preciso esconde o ciclo de verdade no dia em que ele aparecer. Se
+    // um dia este import so funcionar com forwardRef, a leitura certa nao e
+    // acrescenta-lo — e procurar a dependencia de volta que alguem criou do
+    // chat para este modulo.
+    MensagensModule,
   ],
   controllers: [PagamentosController],
   providers: [

@@ -14,6 +14,7 @@ import {
   type TipoLogisticaFinanceiro,
 } from '../comum/calculo-financeiro';
 import { classificar } from './catalogo-residuos';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
 import {
   PROVEDOR_DOCUMENTOS,
   TIPOS_DOCUMENTO,
@@ -232,6 +233,10 @@ export class DocumentosService {
     // trocar uma linha no módulo, e nada deste serviço muda.
     @Inject(PROVEDOR_DOCUMENTOS)
     private readonly provedor: ProvedorDocumentos,
+    // SEM forwardRef: MensagensModule não importa módulo nenhum, então não há
+    // ciclo possível. Mesmo critério já escrito em coletas.module.ts e na
+    // entrada de DocumentosModule em pagamentos.module.ts.
+    private readonly mensagensSistema: MensagensSistemaService,
   ) {}
 
   // ============================================================
@@ -296,6 +301,8 @@ export class DocumentosService {
         // dois motivos diferentes para não responder.
         await this.emitirTipo(contexto, tipo, 1);
       }
+
+      await this.anunciarDocumentosNaConversa(coleta.id);
     } catch (erro) {
       // Rede de segurança do método inteiro. Se algo estourou antes mesmo de
       // existir linha de documento (a leitura da coleta, o cálculo), não há o
@@ -496,6 +503,19 @@ export class DocumentosService {
         Number(anterior.tentativa ?? 1) + 1,
       );
     }
+
+    // A REEMISSAO TAMBEM ANUNCIA, e este ponto e facil de esquecer.
+    //
+    // `reemitir` NAO passa por `emitirPorPagamento`: chama `emitirTipo`
+    // direto. Sem esta linha, o caso mais provavel de todos ficaria mudo na
+    // conversa — a SEFAZ fora do ar na hora do pagamento, o documento saindo
+    // meia hora depois pelo botao do card, e o chat nunca contando que a nota
+    // existe. Justamente quando alguem estava esperando por ela.
+    //
+    // Nao ha risco de linha repetida: `registrar` e idempotente por
+    // (coleta, evento), entao uma reemissao de uma compra que ja anunciou nao
+    // anuncia de novo.
+    await this.anunciarDocumentosNaConversa(coletaId);
 
     return this.listarPorColeta(coletaId, usuarioId);
   }
@@ -1345,6 +1365,48 @@ export class DocumentosService {
       throw new ForbiddenException(
         'Você não participa desta compra e não pode ver os documentos dela.',
       );
+    }
+  }
+
+  /**
+   * Conta à conversa que a papelada saiu — e SÓ se ela saiu.
+   *
+   * POR QUE UMA CONSULTA, E NÃO UM CONTADOR NO LAÇO: `emitirTipo` devolve
+   * `void` e tem saídas antecipadas, então um contador local exigiria mudar a
+   * assinatura dela em troca de nada. A pergunta que importa — "existe
+   * documento emitido nesta coleta?" — o banco responde direto, indexada por
+   * `coletaId`, e responde a verdade mesmo quando só um dos dois tipos saiu.
+   *
+   * QUANDO NENHUM SAIU, A CONVERSA FICA CALADA DE PROPÓSITO. A falha já vira
+   * notificação para as duas partes em `avisarDesfecho`, com o motivo e o que
+   * fazer. Repetir isso no chat como se fosse marco da transação só diria ao
+   * comprador, no meio da conversa com o vendedor, que a plataforma não
+   * conseguiu emitir — sem que nenhum dos dois possa fazer algo a respeito.
+   *
+   * O try/catch é próprio, e não herdado de quem chama: esta função roda
+   * DENTRO do `try` de `emitirPorPagamento`, cujo `catch` dispara
+   * `avisarFalhaGeral`. Sem este catch, uma falha ao CONTAR documentos
+   * avisaria as duas partes de que a emissão falhou quando ela deu certo.
+   */
+  private async anunciarDocumentosNaConversa(coletaId: number) {
+    try {
+      const emitidos = await this.prisma.documento.count({
+        where: { coletaId, situacao: 'emitido' },
+      });
+
+      if (emitidos === 0) {
+        return;
+      }
+
+      await this.mensagensSistema.registrar(
+        coletaId,
+        'documentos_emitidos',
+        `Os documentos desta compra já estão disponíveis no card, em Minhas Compras. ${this.provedor.aviso}`.trim(),
+        null,
+      );
+    } catch {
+      // Engolido de propósito. Ver o bloco acima: o preço de deixar escapar
+      // seria um aviso de falha para uma emissão que funcionou.
     }
   }
 

@@ -6,6 +6,7 @@ import { GeocodingService } from '../geocoding/geocoding.service';
 import { FreteService } from '../frete/frete.service';
 import { ComprasService } from '../compras/compras.service';
 import { PagamentosService } from '../pagamentos/pagamentos.service';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
 
 /**
  * `updateStatus` recebia `userId` e nunca o utilizava, de modo que qualquer
@@ -33,6 +34,12 @@ describe('ColetasService — updateStatus restrito aos participantes', () => {
   // `updateStatus` lê.
   const pagamentos = {
     exigirPagamentoEmCustodia: jest.fn(),
+  };
+
+  // Dublê do registro de eventos na conversa. O contrato que `updateStatus`
+  // usa é o mínimo possível: `registrar` não devolve nada e não lança.
+  const mensagensSistema = {
+    registrar: jest.fn(async () => undefined),
   };
 
   /** Coleta com o valor do comprador já retido. */
@@ -72,6 +79,10 @@ describe('ColetasService — updateStatus restrito aos participantes', () => {
         { provide: FreteService, useValue: { sugerir: jest.fn(() => ({ valorSugerido: 0 })) } },
         { provide: ComprasService, useValue: { verificarExpiracao: jest.fn() } },
         { provide: PagamentosService, useValue: pagamentos },
+        // Este dublê NÃO é só para satisfazer a injeção: `updateStatus`
+        // escreve evento na conversa em 'start_transit' e em 'cancel', e há
+        // teste abaixo conferindo os dois.
+        { provide: MensagensSistemaService, useValue: mensagensSistema },
       ],
     }).compile();
 
@@ -186,4 +197,90 @@ describe('ColetasService — updateStatus restrito aos participantes', () => {
       expect(data).not.toHaveProperty('compradorId');
     });
   });
+
+  /**
+   * A transição desta rota sai da tabela `statusTransitions`, e não de um
+   * `status: 'em_transito'` escrito em algum lugar. Estes testes existem
+   * porque essa indireção já enganou quem leu o arquivo procurando a string:
+   * eles prendem o evento à AÇÃO, que é o que o usuário pede, e não ao jeito
+   * como o status é aplicado hoje.
+   */
+  describe('os eventos que a rota de status escreve na conversa', () => {
+    // 'start_transit' e 'cancel' só são transições válidas a partir de
+    // 'agendada'; sem isto o teste morre na guarda de transição antes de
+    // chegar ao evento.
+    beforeEach(() => {
+      coleta.status = 'agendada';
+    });
+
+    it("registra 'transporte_a_caminho' quando a carga sai", async () => {
+      comCustodia();
+      await service.updateStatus(1, GERADOR, 'start_transit');
+
+      expect(mensagensSistema.registrar).toHaveBeenCalledTimes(1);
+      const [coletaId, evento, texto, atorId] = mensagensSistema.registrar.mock
+        .calls[0] as any;
+      expect(coletaId).toBe(1);
+      expect(evento).toBe('transporte_a_caminho');
+      expect(typeof texto).toBe('string');
+      expect(texto.length).toBeGreaterThan(0);
+      expect(atorId).toBe(GERADOR);
+    });
+
+    it("registra 'compra_cancelada' com o motivo que o usuário deu", async () => {
+      await service.updateStatus(1, COMPRADOR, 'cancel', { motivo: 'desisti' });
+
+      const [, evento, texto] = mensagensSistema.registrar.mock.calls[0] as any;
+      expect(evento).toBe('compra_cancelada');
+      expect(texto).toContain('desisti');
+    });
+
+    it('cancela sem motivo sem deixar a frase pela metade', async () => {
+      await service.updateStatus(1, COMPRADOR, 'cancel');
+
+      const [, , texto] = mensagensSistema.registrar.mock.calls[0] as any;
+      expect(evitarSobra(texto)).toBe(true);
+    });
+
+    /**
+     * As ações que NÃO têm evento não podem ganhar um por acidente. Sem isto,
+     * quem acrescentar um `else` distraído faria a conversa anunciar
+     * "cancelada" numa negociação que só começou.
+     */
+    it('fica calada nas ações que não são marco da transação', async () => {
+      coleta.status = 'disponivel';
+      coleta.compradorId = null;
+      coleta.transportadoraId = null;
+      await service.updateStatus(1, GERADOR, 'negotiate');
+
+      expect(mensagensSistema.registrar).not.toHaveBeenCalled();
+    });
+
+    /**
+     * A promessa do serviço é não lançar, mas quem CHAMA não pode depender
+     * disso para estar correto: se a escrita da mensagem estourar, a mudança
+     * de status já aconteceu e a resposta tem de sair mesmo assim.
+     */
+    it('não deixa uma falha do chat derrubar a mudança de status', async () => {
+      comCustodia();
+      mensagensSistema.registrar.mockRejectedValueOnce(
+        new Error('banco fora do ar'),
+      );
+
+      await expect(
+        service.updateStatus(1, GERADOR, 'start_transit'),
+      ).resolves.toMatchObject({ status: 'em_transito' });
+      expect(prisma.coleta.update).toHaveBeenCalled();
+    });
+  });
 });
+
+/** Uma frase inteira: sem ficar terminando em dois-pontos ou em espaco. */
+function evitarSobra(texto: string) {
+  return (
+    typeof texto === 'string' &&
+    texto.trim() === texto &&
+    texto.length > 0 &&
+    !texto.endsWith(':')
+  );
+}
