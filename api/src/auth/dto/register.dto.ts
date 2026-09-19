@@ -1,4 +1,5 @@
-import { IsArray, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength, Matches } from 'class-validator';
+import { IsArray, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { RegraSenha } from './regra-senha';
 
 export const USER_TYPES = ['Pessoa Fisica', 'Empresa'] as const;
 /**
@@ -58,11 +59,11 @@ export class RegisterDto {
   // Espelha as regras já exibidas na tela de cadastro: 8 caracteres, uma
   // maiúscula, um número e um caractere especial. Antes eram verificadas
   // apenas no navegador, o que não impedia um cadastro feito direto na API.
-  @IsString({ message: 'senha é obrigatória' })
-  @MinLength(8, { message: 'a senha deve ter ao menos 8 caracteres' })
-  @Matches(/[A-Z]/, { message: 'a senha deve conter ao menos uma letra maiúscula' })
-  @Matches(/\d/, { message: 'a senha deve conter ao menos um número' })
-  @Matches(/[^A-Za-z0-9]/, { message: 'a senha deve conter ao menos um caractere especial' })
+  //
+  // A lista saiu daqui para `regra-senha.ts` quando a troca de senha entrou
+  // (issue #31): as duas rotas que recebem senha passaram a ler a MESMA regra,
+  // em vez de duas cópias que iriam divergir na primeira alteração.
+  @RegraSenha()
   password: string;
 
   @IsOptional()

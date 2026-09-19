@@ -21,6 +21,7 @@ import {
 } from './provedores/provedor-pagamento';
 import { DocumentosService } from '../documentos/documentos.service';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import type { MensagemEvento } from '@prisma/client';
 
 /**
@@ -105,6 +106,11 @@ export class PagamentosService {
     // leitura certa não é acrescentá-lo — é procurar a dependência de volta
     // que alguém criou do chat para o pagamento.
     private readonly mensagensSistema: MensagensSistemaService,
+    // SEM forwardRef, e a verificação foi feita, não assumida:
+    // NotificacoesModule não tem array `imports` — não importa módulo nenhum,
+    // logo não pode fechar ciclo com pagamentos. O acesso dele ao Prisma vem
+    // de PrismaModule, que é `@Global`.
+    private readonly notificacoes: NotificacoesService,
   ) {}
 
   // ============================================================
@@ -1022,6 +1028,19 @@ export class PagamentosService {
     return paraReais(paraCentavos(valor)).toFixed(2).replace('.', ',');
   }
 
+  /**
+   * DELEGA para `NotificacoesService.criarSeQuiser` (issue #31).
+   *
+   * Este método era uma cópia literal do mesmo `prisma.notificacao.create`
+   * que existia em compras, transporte e documentos. Agora ele é só a ponte,
+   * e a assinatura ficou IGUAL de propósito: nenhuma das chamadas deste
+   * arquivo mudou.
+   *
+   * Vale a nota para quem mexer no dinheiro: `criarSeQuiser` NÃO LANÇA. Isso
+   * é o que já valia na prática aqui — toda chamada acontece depois de o
+   * pagamento já ter mudado de situação no banco, e uma exceção vinda do
+   * aviso derrubaria a resposta de uma cobrança que já foi processada.
+   */
   private async criarNotificacao(
     usuarioId: number,
     tipo: string,
@@ -1029,15 +1048,13 @@ export class PagamentosService {
     mensagem: string,
     dados?: any,
   ) {
-    await this.prisma.notificacao.create({
-      data: {
-        usuarioId,
-        tipo: tipo as any,
-        titulo,
-        mensagem,
-        dados: dados || null,
-      },
-    });
+    await this.notificacoes.criarSeQuiser(
+      usuarioId,
+      tipo,
+      titulo,
+      mensagem,
+      dados,
+    );
   }
 
   /**

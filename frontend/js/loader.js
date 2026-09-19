@@ -50,6 +50,12 @@
         // visita e esconde uma armadilha.
         'js/components/CompraConcluidaModal.jsx',
         'js/components/Toast.jsx',
+        // Antes de App.jsx pelo mesmo motivo dos outros comentários desta
+        // lista: é App.jsx quem monta <Configuracoes> dentro de renderView(),
+        // e a lista do loader é a ordem real de carregamento — fora de
+        // ordem, Configuracoes ainda não existiria como global quando
+        // App.jsx tentasse usá-la.
+        'js/components/Configuracoes.jsx',
         // Entram antes de App.jsx porque esta lista é a ordem de definição dos
         // componentes, e App.jsx é a raiz que monta todo o resto.
         'js/App.jsx',

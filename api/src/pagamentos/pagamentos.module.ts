@@ -6,9 +6,19 @@ import { ProvedorSimulado } from './provedores/provedor-simulado';
 import { ComprasModule } from '../compras/compras.module';
 import { DocumentosModule } from '../documentos/documentos.module';
 import { MensagensModule } from '../mensagens/mensagens.module';
+import { NotificacoesModule } from '../notificacoes/notificacoes.module';
 
 @Module({
   imports: [
+    // Entra por causa da issue #31: a criação de notificação deste serviço
+    // passou a delegar para NotificacoesService, que consulta a preferência do
+    // usuário antes de gravar.
+    //
+    // DIRETO, sem forwardRef, e a verificação foi feita: NotificacoesModule
+    // NÃO TEM array `imports`. Não importa módulo nenhum, logo não pode fechar
+    // ciclo com pagamentos — diferente de ComprasModule logo abaixo, que
+    // importa PagamentosModule de volta e por isso precisa de forwardRef.
+    NotificacoesModule,
     // forwardRef porque os dois módulos dependem um do outro: a entrada em
     // custódia manda registrar a comissão e abrir o card de transporte, e a
     // confirmação do recebimento manda liberar o pagamento.

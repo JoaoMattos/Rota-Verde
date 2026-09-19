@@ -342,6 +342,38 @@ model Usuario {
   noAppDesde   DateTime              @default(now()) @map("no_app_desde") @db.DateTime(0)
   certificados Json?                 @default("[]")
   documentos   Json?
+  // Preferencias da tela de Configuracoes (issue #31).
+  //
+  // UMA COLUNA COM UM OBJETO, e nao uma tabela `usuario_preferencia` de
+  // chave/valor. O motivo e o padrao de leitura: as preferencias sao SEMPRE
+  // lidas juntas — a tela pede o conjunto inteiro, e o backend, ao decidir se
+  // grava uma notificacao, tambem precisa do bloco inteiro do usuario. Uma
+  // tabela por linha transformaria cada uma dessas leituras numa consulta
+  // extra (ou num JOIN a mais) em todo lugar, inclusive dentro do caminho
+  // quente de `criarSeQuiser`, que roda 30 vezes espalhadas pelo fluxo de
+  // compra. Nao ha consulta que precise filtrar usuarios POR preferencia, que
+  // e o unico caso em que a tabela normalizada pagaria o proprio custo.
+  //
+  // O precedente de coluna JSON nesta mesma tabela ja existe: `documentos` e
+  // `certificados`.
+  //
+  // FORMA DO OBJETO (o backend so conhece o bloco `notificacoes`):
+  //
+  //   {
+  //     "aparencia":   { "tema": "claro" | "escuro" | "sistema" },
+  //     "notificacoes": { "<categoria>": true | false }
+  //   }
+  //
+  // `aparencia` e JSON OPACO de proposito: o backend nao le, nao valida chave
+  // por chave alem de `tema` e nao decide nada com ele — quem usa e a tela. Ja
+  // `notificacoes` o backend LE E OBEDECE, porque o criterio de aceite da
+  // issue diz que a preferencia tem de ser respeitada e quem cria notificacao
+  // e o backend. As categorias validas estao em
+  // src/notificacoes/categorias-notificacao.ts.
+  //
+  // NULL significa "usuario nunca abriu Configuracoes" e vale como
+  // TUDO LIGADO — ver CATEGORIA_PADRAO_LIGADA.
+  preferencias Json?
   ativo        Boolean               @default(true)
   deletadoEm   DateTime?             @map("deletado_em") @db.DateTime(0)
   criadoEm     DateTime              @default(now()) @map("criado_em") @db.DateTime(0)

@@ -15,6 +15,7 @@ import {
 } from '../comum/calculo-financeiro';
 import { classificar } from './catalogo-residuos';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import {
   PROVEDOR_DOCUMENTOS,
   TIPOS_DOCUMENTO,
@@ -237,6 +238,10 @@ export class DocumentosService {
     // ciclo possível. Mesmo critério já escrito em coletas.module.ts e na
     // entrada de DocumentosModule em pagamentos.module.ts.
     private readonly mensagensSistema: MensagensSistemaService,
+    // SEM forwardRef pela mesma razão, conferida e não assumida:
+    // NotificacoesModule também não tem array `imports`. O acesso dele ao
+    // Prisma vem de PrismaModule, que é `@Global`.
+    private readonly notificacoes: NotificacoesService,
   ) {}
 
   // ============================================================
@@ -1506,6 +1511,20 @@ export class DocumentosService {
     }
   }
 
+  /**
+   * DELEGA para `NotificacoesService.criarSeQuiser` (issue #31).
+   *
+   * Este método era uma cópia literal do mesmo `prisma.notificacao.create`
+   * que existia em compras, pagamentos e transporte. Agora ele é só a ponte,
+   * e a assinatura ficou IGUAL de propósito: nenhuma das chamadas deste
+   * arquivo mudou.
+   *
+   * Nota para o aviso de falha de emissão logo acima: ele já estava dentro de
+   * um `try/catch` que engole tudo, e `criarSeQuiser` também não lança. As
+   * duas proteções ficam — a de lá é a que garante que falhar ao avisar não
+   * derrube o pagamento, e ela não deve depender de uma promessa feita em
+   * outro arquivo.
+   */
   private async criarNotificacao(
     usuarioId: number,
     tipo: string,
@@ -1513,15 +1532,13 @@ export class DocumentosService {
     mensagem: string,
     dados?: any,
   ) {
-    await this.prisma.notificacao.create({
-      data: {
-        usuarioId,
-        tipo: tipo as any,
-        titulo,
-        mensagem,
-        dados: dados || null,
-      },
-    });
+    await this.notificacoes.criarSeQuiser(
+      usuarioId,
+      tipo,
+      titulo,
+      mensagem,
+      dados,
+    );
   }
 
   /** Nome que o navegador vai sugerir ao salvar. Diz "simulado" no arquivo. */

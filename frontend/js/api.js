@@ -716,6 +716,39 @@ const fakeApi = {
             console.warn('Erro ao enviar mensagem:', e.message);
             return { id: Date.now(), collection_id: collectionId, sender_role: senderRole, text, timestamp: new Date().toISOString() };
         }
+    },
+
+    // ==================== PREFERÊNCIAS / CONFIGURAÇÕES (issue #31) ====================
+    // Contrato do backend: GET devolve { aparencia, notificacoes, categorias, temas }
+    // e PATCH aceita um subconjunto ({ aparencia?, notificacoes? }) e devolve o MESMO
+    // formato do GET — por isso as duas funções não precisam de mapeamento próprio,
+    // igual a outras rotas desta API (ex.: getDisponibilidades/cadastrarDisponibilidades).
+    getPreferencias: async () => {
+        const response = await fetch(`${API_BASE_URL}/preferencias`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    salvarPreferencias: async (prefs) => {
+        const response = await fetch(`${API_BASE_URL}/preferencias`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(prefs)
+        });
+        return await handleResponse(response);
+    },
+
+    // A regra de força da nova senha é a mesma do cadastro (ver PasswordValidator
+    // em common.jsx); quem confere de verdade — inclusive a senha atual — é o
+    // servidor, e é a mensagem dele que a tela mostra em caso de recusa.
+    trocarSenha: async (senhaAtual, novaSenha) => {
+        const response = await fetch(`${API_BASE_URL}/auth/senha`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ senhaAtual, novaSenha })
+        });
+        return await handleResponse(response);
     }
 };
 

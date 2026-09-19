@@ -8,6 +8,8 @@ import { MensagensService } from './mensagens/mensagens.service';
 import { DocumentosService } from './documentos/documentos.service';
 import { TransporteService } from './transporte/transporte.service';
 import { MensagensSistemaService } from './mensagens/mensagens-sistema.service';
+import { NotificacoesService } from './notificacoes/notificacoes.service';
+import { PreferenciasService } from './preferencias/preferencias.service';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -54,6 +56,37 @@ describe('AppModule — o grafo de injeção sobe', () => {
     // importado por nenhum outro módulo a não ser aqui e em pagamentos, e
     // esquecê-lo tira as rotas de /documentos da API sem quebrar compilação.
     expect(mod.get(DocumentosService)).toBeDefined();
+    // Issue #31. Mesmo risco dos documentos: PreferenciasModule não é
+    // importado por nenhum outro módulo, só aqui. Esquecê-lo tira as duas
+    // rotas de /preferencias da API — e a tela de Configurações não teria de
+    // onde ler nem onde gravar — sem quebrar compilação nenhuma.
+    expect(mod.get(PreferenciasService)).toBeDefined();
+
+    await mod.close();
+  });
+
+  it('os quatro serviços que criam notificação recebem o ponto único', async () => {
+    // Issue #31: a preferência de notificação só é respeitada se
+    // NotificacoesService chegar de fato aos quatro serviços que criam
+    // notificação. Um `NotificacoesModule` esquecido no `imports` de um deles
+    // derruba a API na subida — e é este teste que faz isso aparecer aqui.
+    //
+    // Nenhum dos quatro usa `forwardRef` para chegar a ele, e esta montagem é
+    // a prova de que não precisa: NotificacoesModule não tem array `imports`,
+    // logo não fecha ciclo com ninguém.
+    const mod = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    expect(mod.get(NotificacoesService)).toBeDefined();
+    for (const servico of [
+      ComprasService,
+      PagamentosService,
+      TransporteService,
+      DocumentosService,
+    ]) {
+      expect(mod.get(servico)).toBeDefined();
+    }
 
     await mod.close();
   });

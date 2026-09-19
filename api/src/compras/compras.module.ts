@@ -7,6 +7,14 @@ import { MensagensModule } from '../mensagens/mensagens.module';
 
 @Module({
   imports: [
+    // Já estava aqui antes da issue #31, e agora é USADO: o
+    // `criarNotificacao` privado deste serviço passou a delegar para
+    // NotificacoesService, que consulta a preferência do usuário antes de
+    // gravar.
+    //
+    // Continua DIRETO, sem forwardRef, e a verificação foi refeita:
+    // NotificacoesModule não tem array `imports`, logo não pode fechar ciclo
+    // com este nem com qualquer outro.
     NotificacoesModule,
     // forwardRef porque os dois módulos dependem um do outro: compras libera o
     // pagamento quando o comprador confirma o recebimento, e pagamentos manda
