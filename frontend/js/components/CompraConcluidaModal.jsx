@@ -109,106 +109,106 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl max-w-lg w-full max-h-[85vh] overflow-y-auto">
+            <div className="bg-white dark:bg-gray-800 rounded-xl max-w-lg w-full max-h-[85vh] overflow-y-auto">
                 <div className="p-6">
                     {/* Header com ícone de sucesso */}
                     <div className="text-center mb-6">
-                        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <div className="w-16 h-16 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-3">
                             <span className="text-3xl">✅</span>
                         </div>
-                        <h3 className="text-xl font-bold text-gray-800">Compra Concluída!</h3>
-                        <p className="text-sm text-gray-500 mt-1">A entrega foi confirmada e o pagamento foi liberado ao vendedor.</p>
+                        <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Compra Concluída!</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">A entrega foi confirmada e o pagamento foi liberado ao vendedor.</p>
                     </div>
 
                     {isLoading ? (
-                        <div className="text-center py-4 text-gray-500">Carregando resumo...</div>
+                        <div className="text-center py-4 text-gray-500 dark:text-gray-400">Carregando resumo...</div>
                     ) : transacaoData ? (
                         <div className="space-y-4">
                             {/* Resumo da operação */}
-                            <div className="bg-gray-50 rounded-lg p-4 space-y-3">
-                                <h4 className="font-semibold text-gray-700 text-sm uppercase">Resumo da Operação</h4>
+                            <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 space-y-3">
+                                <h4 className="font-semibold text-gray-700 dark:text-gray-300 text-sm uppercase">Resumo da Operação</h4>
 
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-600">Valor do material</span>
+                                    <span className="text-gray-600 dark:text-gray-300">Valor do material</span>
                                     <span className="font-medium">{formatCurrency(valorMaterial)}</span>
                                 </div>
 
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-600">Tipo de entrega</span>
+                                    <span className="text-gray-600 dark:text-gray-300">Tipo de entrega</span>
                                     <span className="font-medium">{getTipoEntregaLabel()}</span>
                                 </div>
 
                                 {freteCobrado > 0 && (
                                     <div>
                                         <div className="flex justify-between text-sm">
-                                            <span className="text-gray-600">Frete</span>
+                                            <span className="text-gray-600 dark:text-gray-300">Frete</span>
                                             <span className="font-medium">{formatCurrency(freteCobrado)}</span>
                                         </div>
                                         {destinoDoFrete() && (
-                                            <p className="text-xs text-gray-500 mt-1">{destinoDoFrete()}</p>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{destinoDoFrete()}</p>
                                         )}
                                     </div>
                                 )}
 
-                                <hr className="border-gray-200" />
+                                <hr className="border-gray-200 dark:border-gray-700" />
 
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-600">
+                                    <span className="text-gray-600 dark:text-gray-300">
                                         Taxa da plataforma (comprador, {TAXA_PLATAFORMA_TEXTO} do material)
                                     </span>
-                                    <span className="text-orange-600">{formatCurrency(t.comissaoComprador)}</span>
+                                    <span className="text-orange-600 dark:text-orange-400">{formatCurrency(t.comissaoComprador)}</span>
                                 </div>
 
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-600">
+                                    <span className="text-gray-600 dark:text-gray-300">
                                         Taxa da plataforma (vendedor, {TAXA_PLATAFORMA_TEXTO} do material)
                                     </span>
-                                    <span className="text-orange-600">{formatCurrency(t.comissaoVendedor)}</span>
+                                    <span className="text-orange-600 dark:text-orange-400">{formatCurrency(t.comissaoVendedor)}</span>
                                 </div>
 
                                 {Number(t.comissaoTransporte || 0) > 0 && (
                                     <div className="flex justify-between text-sm">
-                                        <span className="text-gray-600">
+                                        <span className="text-gray-600 dark:text-gray-300">
                                             Taxa da plataforma (transporte, {TAXA_PLATAFORMA_TEXTO} do frete)
                                         </span>
-                                        <span className="text-orange-600">{formatCurrency(t.comissaoTransporte)}</span>
+                                        <span className="text-orange-600 dark:text-orange-400">{formatCurrency(t.comissaoTransporte)}</span>
                                     </div>
                                 )}
 
-                                <hr className="border-gray-200" />
+                                <hr className="border-gray-200 dark:border-gray-700" />
 
                                 <div className="flex justify-between font-semibold">
-                                    <span className="text-gray-800">Total pago (comprador)</span>
-                                    <span className="text-green-700">{formatCurrency(t.totalComprador)}</span>
+                                    <span className="text-gray-800 dark:text-gray-100">Total pago (comprador)</span>
+                                    <span className="text-green-700 dark:text-green-300">{formatCurrency(t.totalComprador)}</span>
                                 </div>
 
                                 <div className="flex justify-between font-semibold">
-                                    <span className="text-gray-800">Líquido recebido (vendedor)</span>
-                                    <span className="text-green-700">{formatCurrency(t.liquidoVendedor)}</span>
+                                    <span className="text-gray-800 dark:text-gray-100">Líquido recebido (vendedor)</span>
+                                    <span className="text-green-700 dark:text-green-300">{formatCurrency(t.liquidoVendedor)}</span>
                                 </div>
 
                                 {liquidoTransportadora > 0 && (
                                     <div className="flex justify-between font-semibold">
-                                        <span className="text-gray-800">Líquido recebido (transportadora)</span>
-                                        <span className="text-green-700">{formatCurrency(liquidoTransportadora)}</span>
+                                        <span className="text-gray-800 dark:text-gray-100">Líquido recebido (transportadora)</span>
+                                        <span className="text-green-700 dark:text-green-300">{formatCurrency(liquidoTransportadora)}</span>
                                     </div>
                                 )}
                             </div>
 
                             {/* Material info */}
                             {materiaisDescritos.length > 0 && (
-                                <div className="bg-blue-50 rounded-lg p-4">
-                                    <h4 className="font-semibold text-gray-700 text-sm uppercase mb-2">Material</h4>
-                                    <div className="text-sm text-gray-600">
+                                <div className="bg-blue-50 dark:bg-blue-950 rounded-lg p-4">
+                                    <h4 className="font-semibold text-gray-700 dark:text-gray-300 text-sm uppercase mb-2">Material</h4>
+                                    <div className="text-sm text-gray-600 dark:text-gray-300">
                                         {materiaisDescritos.join(', ')}
                                     </div>
                                 </div>
                             )}
                         </div>
                     ) : (
-                        <div className="text-center py-4 text-gray-500">
+                        <div className="text-center py-4 text-gray-500 dark:text-gray-400">
                             <p>Não foi possível carregar o resumo da transação.</p>
-                            {erro && <p className="text-xs text-gray-400 mt-1">{erro}</p>}
+                            {erro && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">{erro}</p>}
                         </div>
                     )}
 
@@ -221,7 +221,7 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
                             todas as compras do comprador, concluídas inclusive.
                             Mandar alguém para uma tela onde não há nada é pior
                             do que não indicar tela nenhuma. */}
-                        <p className="text-xs text-gray-500 text-center">
+                        <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
                             De qualquer forma, esta compra continua registrada em Minhas Compras.
                         </p>
 
@@ -235,7 +235,7 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
                         {onVerCompras && (
                             <button
                                 onClick={() => { onVerCompras(); onClose(); }}
-                                className="w-full py-3 border border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors"
+                                className="w-full py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-semibold rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                             >
                                 Ver minhas compras
                             </button>
@@ -243,7 +243,7 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
 
                         <button
                             onClick={onClose}
-                            className="w-full py-2 text-gray-500 text-sm hover:text-gray-700"
+                            className="w-full py-2 text-gray-500 dark:text-gray-400 text-sm hover:text-gray-700"
                         >
                             Agora não, encerrar
                         </button>

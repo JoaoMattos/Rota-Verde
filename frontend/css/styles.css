@@ -62,3 +62,55 @@ body,
     font-size: 0.875rem;
     color: #374151;
 }
+
+/* ===================================================================
+   MAPA NO TEMA ESCURO
+   ===================================================================
+
+   O mapa continuava claro com o resto da tela escura — um retângulo
+   branco de tela cheia. Relatado pelo autor em 20/09/2026.
+
+   POR QUE FILTRO DE CSS E NÃO UM BASEMAP ESCURO
+
+   O basemap escuro do CARTO passou a exigir chave e carimbava
+   "API KEY REQUIRED" sobre cada tile; está registrado em
+   MapComponent.jsx. Stadia e Mapbox também pedem chave. O tile do
+   OpenStreetMap é livre e é o que o projeto usa — inverter o tile é o
+   único caminho que não introduz cadastro, chave nem custo.
+
+   `invert(1)` deixa o mapa escuro e `hue-rotate(180deg)` devolve o
+   matiz: sem ele, o azul da água vira laranja. `brightness` e
+   `contrast` tiram o branco estourado que sobra nas vias.
+
+   O FILTRO VALE SÓ PARA O PAINEL DE TILES, e isso é o ponto: aplicá-lo
+   no container inverteria também marcador, controle de zoom e popup —
+   os pinos ficariam com a cor trocada e o card sobre o mapa, ilegível.
+   No Leaflet, cada um desses vive num painel próprio.
+
+   O custo honesto: as cores do mapa não são as reais. Verde de parque
+   fica acinzentado. É aceitável para um mapa de apoio; não seria para
+   um mapa em que a cor carrega informação. */
+
+html.dark .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+/* A atribuição do OpenStreetMap fica fora do painel de tiles, então não
+   é invertida junto — precisa da própria cor, senão vira texto escuro
+   sobre fundo escuro. Ela é obrigatória pela licença: não pode sumir. */
+html.dark .leaflet-control-attribution {
+    background: rgba(17, 24, 39, 0.85);
+    color: #9ca3af;
+}
+
+html.dark .leaflet-control-attribution a {
+    color: #d1d5db;
+}
+
+/* Os botões de zoom também vivem fora do painel de tiles. */
+html.dark .leaflet-bar a,
+html.dark .leaflet-bar a:hover {
+    background-color: #1f2937;
+    color: #e5e7eb;
+    border-bottom-color: #374151;
+}

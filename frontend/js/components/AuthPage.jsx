@@ -249,12 +249,12 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
             <Card className="w-full max-w-md mx-auto z-10">
                 <div className="text-center mb-8">
                     <h1 className="text-4xl font-bold text-green-600 mb-2"><i className="fas fa-seedling mr-2"></i>Rota Verde</h1>
-                    <h2 className="text-2xl font-semibold text-gray-700">{titles[viewMode]}</h2>
-                    <p className="text-gray-500">{subtitles[viewMode]}</p>
+                    <h2 className="text-2xl font-semibold text-gray-700 dark:text-gray-300">{titles[viewMode]}</h2>
+                    <p className="text-gray-500 dark:text-gray-400">{subtitles[viewMode]}</p>
                 </div>
 
-                {error && <p className="bg-red-100 text-red-700 p-3 rounded-lg mb-4 text-center">{error}</p>}
-                {successMessage && <p className="bg-green-100 text-green-700 p-3 rounded-lg mb-4 text-center">{successMessage}</p>}
+                {error && <p className="bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 p-3 rounded-lg mb-4 text-center">{error}</p>}
+                {successMessage && <p className="bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 p-3 rounded-lg mb-4 text-center">{successMessage}</p>}
 
                 <form onSubmit={handleAuth}>
                     <div className="space-y-4">
@@ -272,10 +272,10 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                         )}
                         {(viewMode === 'verifyCode' || viewMode === 'resetPassword') && (
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
                                 <input
                                     type="email"
-                                    className="w-full px-4 py-3 border rounded-lg bg-gray-100 text-gray-500"
+                                    className="w-full px-4 py-3 border rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
                                     value={email}
                                     disabled
                                     readOnly
@@ -300,7 +300,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                             <>
                                 {/* (O campo de Email já foi renderizado acima) */}
                                 <input type="text" placeholder="Nome Completo" required className="w-full px-4 py-3 border rounded-lg" value={fullName} onChange={e => setFullName(e.target.value)} />
-                                <select required className="w-full px-4 py-3 border rounded-lg bg-white" value={userType} onChange={e => setUserType(e.target.value)}>
+                                <select required className="w-full px-4 py-3 border rounded-lg bg-white dark:bg-gray-800" value={userType} onChange={e => setUserType(e.target.value)}>
                                     <option value="Pessoa Fisica">Eu sou Pessoa Física (CPF)</option>
                                     <option value="Empresa">Eu sou uma Empresa (CNPJ)</option>
                                 </select>
@@ -375,7 +375,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                     </button>
                 </form>
 
-                <p className="text-sm text-center text-gray-500 mt-6">
+                <p className="text-sm text-center text-gray-500 dark:text-gray-400 mt-6">
                     {(viewMode === 'forgot' || viewMode === 'verifyCode' || viewMode === 'resetPassword') ? (
                         <a href="#" className="font-semibold text-green-600 hover:underline" onClick={showLoginView}>
                             &larr; Voltar para o Login

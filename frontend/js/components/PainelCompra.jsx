@@ -165,13 +165,13 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
             <div className="absolute inset-0 bg-black bg-opacity-20 pointer-events-none"></div>
 
             {/* Card */}
-            <div className={`relative bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'w-[720px] max-w-[95vw]' : 'w-[380px]'}`} style={{maxHeight: 'calc(100vh - 100px)'}}>
+            <div className={`relative bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'w-[720px] max-w-[95vw]' : 'w-[380px]'}`} style={{maxHeight: 'calc(100vh - 100px)'}}>
 
                 {/* Notificações */}
                 {notificacoes.length > 0 && (
-                    <div className="bg-gray-50 px-4 py-2 border-b">
+                    <div className="bg-gray-50 dark:bg-gray-900 px-4 py-2 border-b">
                         {notificacoes.map(n => (
-                            <div key={n.id} className={`text-xs px-3 py-1 rounded mb-1 ${n.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{n.msg}</div>
+                            <div key={n.id} className={`text-xs px-3 py-1 rounded mb-1 ${n.type === 'success' ? 'bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300'}`}>{n.msg}</div>
                         ))}
                     </div>
                 )}
@@ -188,49 +188,49 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                         <div className="p-4">
                             {/* Nome + link perfil + fechar */}
                             <div className="flex justify-between items-start mb-1">
-                                <h3 className="profile-link inline-flex items-center gap-1.5 text-lg font-bold text-green-700 cursor-pointer hover:bg-green-50 rounded-md px-1 py-0.5 -ml-1 transition-all" onClick={handleViewProfile}>
+                                <h3 className="profile-link inline-flex items-center gap-1.5 text-lg font-bold text-green-700 dark:text-green-300 cursor-pointer hover:bg-green-50 rounded-md px-1 py-0.5 -ml-1 transition-all" onClick={handleViewProfile}>
                                     <span>{coleta.empresa || coleta.company_name}</span>
                                     <i className="fas fa-arrow-up-right-from-square text-xs opacity-60"></i>
                                 </h3>
-                                <button onClick={onFechar} className="text-gray-400 hover:text-gray-600 text-xl leading-none ml-2">&times;</button>
+                                <button onClick={onFechar} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 text-xl leading-none ml-2">&times;</button>
                             </div>
 
-                            <p className="text-sm text-gray-600 mb-4 border-b pb-4">Contato: {coleta.cliente || coleta.empresa}</p>
+                            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4 border-b pb-4">Contato: {coleta.cliente || coleta.empresa}</p>
 
                             {/* Campos no estilo QAS */}
                             <div className="space-y-3">
                                 <div>
-                                    <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Materiais</p>
-                                    <p className="text-sm text-gray-800 mt-0.5">{coleta.materiais ? coleta.materiais.join(', ') : 'N/D'}</p>
+                                    <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Materiais</p>
+                                    <p className="text-sm text-gray-800 dark:text-gray-100 mt-0.5">{coleta.materiais ? coleta.materiais.join(', ') : 'N/D'}</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Quantidade Aproximada</p>
-                                    <p className="text-sm text-gray-800 mt-0.5">{coleta.quantidade || 'N/D'}</p>
+                                    <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Quantidade Aproximada</p>
+                                    <p className="text-sm text-gray-800 dark:text-gray-100 mt-0.5">{coleta.quantidade || 'N/D'}</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Endereço</p>
-                                    <p className="text-sm text-gray-800 mt-0.5">{coleta.address || 'N/D'}</p>
+                                    <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Endereço</p>
+                                    <p className="text-sm text-gray-800 dark:text-gray-100 mt-0.5">{coleta.address || 'N/D'}</p>
                                 </div>
                                 {/* O valor fica aqui, e nao junto dos botoes: no bloco de
                                     acoes ele sumia assim que o painel expandia para o
                                     agendamento, justo quando o comprador mais precisa ve-lo. */}
                                 {coleta.preco_sugerido && (
                                     <div>
-                                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">
+                                        <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                                             {coleta.preco_final ? 'Valor acordado' : 'Valor anunciado'}
                                         </p>
-                                        <p className="text-xl font-bold text-green-700 mt-0.5">
+                                        <p className="text-xl font-bold text-green-700 dark:text-green-300 mt-0.5">
                                             R$ {formatReais(coleta.preco_final || coleta.preco_sugerido)}
                                         </p>
                                     </div>
                                 )}
                                 {temFrete && (
                                     <div>
-                                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Frete</p>
-                                        <p className="text-base font-bold text-gray-800 mt-0.5">
+                                        <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Frete</p>
+                                        <p className="text-base font-bold text-gray-800 dark:text-gray-100 mt-0.5">
                                             R$ {formatReais(coleta.preco_frete)}
                                         </p>
-                                        <p className="text-xs text-gray-500 mt-0.5">
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                                             Valor definido pelo vendedor. Só é cobrado se o material for
                                             entregue ou transportado.
                                         </p>
@@ -238,28 +238,28 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                 )}
                                 {modalidades.length > 0 && (
                                     <div>
-                                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Como o material sai</p>
+                                        <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Como o material sai</p>
                                         <div className="space-y-1 mt-1">
                                             {modalidades.map(m => {
                                                 const r = ROTULO_MODALIDADE[m];
                                                 if (!r) return null;
                                                 return (
-                                                    <div key={m} className="text-sm text-gray-800">
+                                                    <div key={m} className="text-sm text-gray-800 dark:text-gray-100">
                                                         <span className="font-medium">{r.icone} {r.titulo}</span>
-                                                        <span className="text-xs text-gray-500 ml-1">{r.detalhe}</span>
+                                                        <span className="text-xs text-gray-500 dark:text-gray-400 ml-1">{r.detalhe}</span>
                                                     </div>
                                                 );
                                             })}
                                         </div>
-                                        <p className="text-xs text-gray-400 mt-1">
+                                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
                                             Você escolhe entre estas opções depois que o vendedor aceitar a compra.
                                         </p>
                                     </div>
                                 )}
                                 {coleta.observacoes && (
                                     <div>
-                                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Observações</p>
-                                        <p className="text-sm text-gray-800 mt-0.5">{coleta.observacoes}</p>
+                                        <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Observações</p>
+                                        <p className="text-sm text-gray-800 dark:text-gray-100 mt-0.5">{coleta.observacoes}</p>
                                     </div>
                                 )}
                             </div>
@@ -267,7 +267,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                             {/* AÇÕES (quando não expandido e não é minha coleta) */}
                             {!isExpanded && !isMyColeta && disponivelParaCompra && (
                                 <div className="mt-5 pt-4 border-t">
-                                    {error && <p className="text-xs text-red-600 mb-3 bg-red-50 p-2 rounded">{error}</p>}
+                                    {error && <p className="text-xs text-red-600 dark:text-red-400 mb-3 bg-red-50 dark:bg-red-950 p-2 rounded">{error}</p>}
 
                                     {coleta.modelo_preco === 'fixo' && (
                                         <button onClick={handleComprarFixo} disabled={isLoading} className="w-full py-3 bg-green-600 text-white text-base font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors">
@@ -280,7 +280,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                             <button onClick={handleComprarFixo} disabled={isLoading} className="w-full py-3 bg-green-600 text-white text-base font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors">
                                                 {isLoading ? 'Processando...' : '🛒 Comprar por R$ ' + Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}
                                             </button>
-                                            <button onClick={() => onExpandir('proposta')} className="w-full py-3 border border-blue-500 text-blue-600 text-base font-semibold rounded-lg hover:bg-blue-50 transition-colors">
+                                            <button onClick={() => onExpandir('proposta')} className="w-full py-3 border border-blue-500 text-blue-600 dark:text-blue-400 text-base font-semibold rounded-lg hover:bg-blue-50 transition-colors">
                                                 💬 Fazer outra proposta
                                             </button>
                                         </div>
@@ -303,9 +303,9 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                             {/* Dono: revisão */}
                             {!isExpanded && isMyColeta && (
                                 <div className="mt-5 pt-4 border-t">
-                                    <div className="text-center py-3 px-4 bg-gray-50 border border-gray-200 rounded-lg">
-                                        <p className="text-sm text-gray-600 font-medium"><i className="fas fa-eye mr-1"></i> Sua coleta</p>
-                                        <p className="text-xs text-gray-400 mt-1">Visível para compradores no mapa</p>
+                                    <div className="text-center py-3 px-4 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg">
+                                        <p className="text-sm text-gray-600 dark:text-gray-300 font-medium"><i className="fas fa-eye mr-1"></i> Sua coleta</p>
+                                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Visível para compradores no mapa</p>
                                     </div>
                                 </div>
                             )}
@@ -314,13 +314,13 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
 
                     {/* LADO DIREITO — Fluxo expandido */}
                     {isExpanded && (
-                        <div className="flex-1 overflow-y-auto p-5 bg-gray-50">
-                            {error && <p className="text-xs text-red-600 mb-3 bg-red-50 p-2 rounded">{error}</p>}
+                        <div className="flex-1 overflow-y-auto p-5 bg-gray-50 dark:bg-gray-900">
+                            {error && <p className="text-xs text-red-600 dark:text-red-400 mb-3 bg-red-50 dark:bg-red-950 p-2 rounded">{error}</p>}
 
                             {fluxoEtapa === 'proposta' && (
                                 <div className="space-y-4">
-                                    <h4 className="font-bold text-gray-800">Enviar Proposta</h4>
-                                    <p className="text-sm text-gray-500">Informe o valor que deseja pagar por esta coleta.</p>
+                                    <h4 className="font-bold text-gray-800 dark:text-gray-100">Enviar Proposta</h4>
+                                    <p className="text-sm text-gray-500 dark:text-gray-400">Informe o valor que deseja pagar por esta coleta.</p>
                                     <input type="number" min="0" step="0.01" placeholder="Valor (R$)" value={valorProposta} onChange={e => setValorProposta(e.target.value)} className="w-full px-4 py-3 border rounded-lg text-sm" />
                                     <input type="text" placeholder="Justificativa (opcional)" value={justificativa} onChange={e => setJustificativa(e.target.value)} className="w-full px-4 py-3 border rounded-lg text-sm" />
                                     <button onClick={handleEnviarProposta} disabled={isLoading} className="w-full py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:bg-gray-400">
@@ -332,39 +332,39 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                             {fluxoEtapa === 'aguardando' && (
                                 <div className="text-center py-10">
                                     <i className="fas fa-clock text-yellow-500 text-4xl mb-3"></i>
-                                    <h4 className="font-bold text-gray-800 text-lg">Aguardando vendedor</h4>
-                                    <p className="text-sm text-gray-500 mt-2">Você será notificado quando o vendedor responder.</p>
+                                    <h4 className="font-bold text-gray-800 dark:text-gray-100 text-lg">Aguardando vendedor</h4>
+                                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Você será notificado quando o vendedor responder.</p>
                                 </div>
                             )}
 
                             {fluxoEtapa === 'agendamento' && (
                                 <div className="space-y-4">
-                                    <h4 className="font-bold text-gray-800">Escolha data e horário</h4>
+                                    <h4 className="font-bold text-gray-800 dark:text-gray-100">Escolha data e horário</h4>
                                     {carregandoJanelas ? (
                                         <div className="text-center py-8">
                                             <i className="fas fa-spinner fa-spin text-gray-300 text-3xl mb-3"></i>
-                                            <p className="text-sm text-gray-500">Carregando horários...</p>
+                                            <p className="text-sm text-gray-500 dark:text-gray-400">Carregando horários...</p>
                                         </div>
                                     ) : erroJanelas ? (
                                         <div className="text-center py-8">
                                             <i className="fas fa-triangle-exclamation text-red-300 text-3xl mb-3"></i>
-                                            <p className="text-sm text-red-600">{erroJanelas}</p>
-                                            <p className="text-xs text-gray-400 mt-1">Tente novamente em instantes.</p>
+                                            <p className="text-sm text-red-600 dark:text-red-400">{erroJanelas}</p>
+                                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Tente novamente em instantes.</p>
                                         </div>
                                     ) : disponibilidades.length === 0 ? (
                                         <div className="text-center py-8">
                                             <i className="fas fa-calendar-times text-gray-300 text-3xl mb-3"></i>
-                                            <p className="text-sm text-gray-500">Nenhum horário disponível.</p>
-                                            <p className="text-xs text-gray-400 mt-1">O vendedor precisa cadastrar disponibilidades.</p>
+                                            <p className="text-sm text-gray-500 dark:text-gray-400">Nenhum horário disponível.</p>
+                                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">O vendedor precisa cadastrar disponibilidades.</p>
                                         </div>
                                     ) : (
                                         <div className="space-y-2 max-h-52 overflow-y-auto">
                                             {disponibilidades.map(slot => {
                                                 const tipos = Array.isArray(slot.tiposLogistica) ? slot.tiposLogistica : JSON.parse(slot.tiposLogistica || '["retirada"]');
                                                 return (
-                                                    <button key={slot.id} onClick={() => { setSelectedSlot(slot); setTipoEscolhido(null); }} className={`w-full p-3 border rounded-lg text-left text-sm ${selectedSlot?.id === slot.id ? 'border-green-500 bg-green-50' : 'hover:bg-white border-gray-200'}`}>
+                                                    <button key={slot.id} onClick={() => { setSelectedSlot(slot); setTipoEscolhido(null); }} className={`w-full p-3 border rounded-lg text-left text-sm ${selectedSlot?.id === slot.id ? 'border-green-500 bg-green-50 dark:bg-green-950' : 'hover:bg-white dark:hover:bg-gray-700 border-gray-200 dark:border-gray-700'}`}>
                                                         <span className="font-medium">{formatDate(slot.dia)} • {formatTime(slot.horaInicio)} - {formatTime(slot.horaFim)}</span>
-                                                        <div className="flex gap-1 mt-1">{tipos.map(t => <span key={t} className="bg-white border px-2 py-0.5 rounded text-xs">{t === 'retirada' ? '🚗 Retirada' : t === 'entrega_gerador' ? '📦 Entrega' : '🚚 Transportadora'}</span>)}</div>
+                                                        <div className="flex gap-1 mt-1">{tipos.map(t => <span key={t} className="bg-white dark:bg-gray-800 border px-2 py-0.5 rounded text-xs">{t === 'retirada' ? '🚗 Retirada' : t === 'entrega_gerador' ? '📦 Entrega' : '🚚 Transportadora'}</span>)}</div>
                                                     </button>
                                                 );
                                             })}
@@ -383,7 +383,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                                     <button
                                                         key={t}
                                                         onClick={() => setTipoEscolhido(t)}
-                                                        className={`w-full p-2 border rounded-lg text-left text-sm ${tipoEscolhido === t ? 'border-green-500 bg-green-50 dark:bg-green-900 dark:border-green-600' : 'border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-700'}`}
+                                                        className={`w-full p-2 border rounded-lg text-left text-sm ${tipoEscolhido === t ? 'border-green-500 bg-green-50 dark:bg-green-950 dark:bg-green-900 dark:border-green-600' : 'border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-700'}`}
                                                     >
                                                         {ROTULO_MODALIDADE[t] ? ROTULO_MODALIDADE[t].icone + ' ' + ROTULO_MODALIDADE[t].titulo : t}
                                                         {ROTULO_MODALIDADE[t] && <span className="block text-xs text-gray-500 dark:text-gray-400">{ROTULO_MODALIDADE[t].detalhe}</span>}
@@ -414,11 +414,11 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                             {fluxoEtapa === 'aguardando-entrega' && (
                                 <div className="text-center py-8 space-y-4">
                                     <i className="fas fa-hourglass-half text-yellow-500 text-3xl"></i>
-                                    <h4 className="font-bold text-gray-800">Aguardando o vendedor</h4>
-                                    <p className="text-sm text-gray-500">
+                                    <h4 className="font-bold text-gray-800 dark:text-gray-100">Aguardando o vendedor</h4>
+                                    <p className="text-sm text-gray-500 dark:text-gray-400">
                                         Ele ainda precisa aceitar a compra na data que você escolheu.
                                     </p>
-                                    <p className="text-xs text-gray-500 mt-2">
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
                                         Assim que ele aceitar, você escolhe o transporte e faz o
                                         pagamento em <span className="font-semibold">Minhas Compras</span>.
                                         O transporte só começa depois do pagamento.

@@ -112,7 +112,11 @@ const AppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEd
                 <div className="p-4 border-t dark:border-gray-700 relative">
                     {isProfileMenuOpen && (
                         <div ref={profileMenuRef} className="absolute bottom-full left-4 right-4 mb-2 bg-white dark:bg-gray-800 shadow-xl rounded-lg border border-gray-200 dark:border-gray-700 py-2 z-10">
-                            <a href="#" className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700" onClick={(e) => { e.preventDefault(); setIsProfileMenuOpen(false); onOpenEditProfile(); }}><i className="fas fa-user-edit w-6 mr-1"></i>Editar Perfil</a>
+                            {/* "Editar Perfil" SAIU deste menu em 20/09/2026,
+                                por pedido do autor: ele agora mora dentro de
+                                Configuracoes, na secao Conta. Dois caminhos
+                                para a mesma coisa, num menu de cinco itens,
+                                fazem o usuario escolher entre portas iguais. */}
                             {/* Antes era um link morto (href="#" sem onClick). A tela de
                                 Configurações (issue #31) entra aqui, no menu do perfil, e
                                 não numa entrada solta em navItems: é aqui que "Editar
