@@ -108,6 +108,33 @@
 -- aplicado. Leia a saida antes de dar a migracao por concluida.
 -- =============================================================
 
+-- -------------------------------------------------------------
+-- REGRA DESTE ARQUIVO: NENHUM SELECT DE TOPO LÊ information_schema
+--
+-- Toda consulta ao catálogo entra como subconsulta de
+-- `SET @x := (SELECT ... FROM information_schema....)`, e a saída
+-- legível monta-se depois, lendo só as variáveis.
+--
+-- Não é estilo. É o que faz o arquivo rodar no phpMyAdmin.
+--
+-- Descoberto em 19/09/2026, importando isto no cPanel da HostGator:
+-- ao ver um SELECT de topo apontando para information_schema, o
+-- phpMyAdmin troca o contexto da conexão para aquele banco. Na
+-- instrução seguinte ele emite `USE information_schema`, e o usuário
+-- efêmero do cPanel não tem permissão lá:
+--
+--     #1044 - Acesso negado para o usuário 'cpses_...'@'localhost'
+--             ao banco de dados 'information_schema'
+--
+-- A importação morre na primeira guarda. Subconsulta dentro de SET
+-- não dispara a troca — é o que a migration do fluxo de compra já
+-- fazia, e por isso ela passou.
+--
+-- É também a explicação do defeito de 15/09, quando a conferência
+-- disse FALTA para tabela que existia: era o mesmo desvio de
+-- contexto, só que no fim do arquivo, depois de o DDL já ter rodado.
+-- -------------------------------------------------------------
+
 SET NAMES utf8mb4;
 
 -- -------------------------------------------------------------
@@ -132,14 +159,16 @@ SET @bd := DATABASE();
 -- pare aqui — o que vem depois vai falhar com #1046 de qualquer jeito.
 SELECT CONCAT('Aplicando no banco: ',
               IFNULL(@bd, '>>> NENHUM BANCO SELECIONADO — PARE <<<')) AS passo;
-
 -- Segunda coisa: a dependencia. Sem a tabela `usuario` nao ha o
 -- que alterar, e o ALTER abaixo falharia.
-SELECT IF(COUNT(*) > 0,
+
+SET @c1 := (SELECT IF(COUNT(*) > 0,
           'Dependencia ok: tabela usuario existe',
-          '>>> FALTA RODAR rota-verde-mysql.sql ANTES — PARE <<<') AS passo
+          '>>> FALTA RODAR rota-verde-mysql.sql ANTES — PARE <<<') 
   FROM information_schema.TABLES
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'usuario';
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'usuario');
+
+SELECT @c1 AS item, '' AS situacao;
 
 -- =============================================================
 -- BLOCO 1: usuario.preferencias
@@ -183,46 +212,54 @@ PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 -- =============================================================
 
 SELECT 'CONFERENCIA DA MIGRATION' AS '';
-
-SELECT 'usuario.preferencias existe' AS item,
-       IF(COUNT(*) = 1, 'ok', 'FALTA') AS situacao
+SET @c2 := (SELECT IF(COUNT(*) = 1, 'ok', 'FALTA') 
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'usuario'
-   AND COLUMN_NAME = 'preferencias'
-UNION ALL
+   AND COLUMN_NAME = 'preferencias');
+
 -- Tipo JSON e nao TEXT. Um TEXT aceitaria tudo e faria o Prisma
 -- devolver string em vez de objeto, quebrando a leitura sem erro
 -- nenhum no caminho.
-SELECT 'usuario.preferencias e do tipo JSON',
-       IF(LOWER(DATA_TYPE) = 'json', 'ok', CONCAT('FALTA (esta: ', DATA_TYPE, ')'))
+
+SET @c3 := (SELECT IF(LOWER(DATA_TYPE) = 'json', 'ok', CONCAT('FALTA (esta: ', DATA_TYPE, ')'))
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'usuario'
-   AND COLUMN_NAME = 'preferencias'
-UNION ALL
+   AND COLUMN_NAME = 'preferencias');
+
 -- Aceita NULL, porque NULL e o estado inicial legitimo de toda
 -- conta que ainda nao abriu a tela. NOT NULL aqui obrigaria um
 -- UPDATE em toda a tabela e apagaria essa distincao.
-SELECT 'usuario.preferencias aceita NULL (conta que nunca abriu a tela)',
-       IF(IS_NULLABLE = 'YES', 'ok', 'FALTA')
+
+SET @c4 := (SELECT IF(IS_NULLABLE = 'YES', 'ok', 'FALTA')
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'usuario'
-   AND COLUMN_NAME = 'preferencias'
-UNION ALL
+   AND COLUMN_NAME = 'preferencias');
+
 -- As tres colunas JSON da tabela continuam existindo. Esta linha
 -- pega o acidente de um ALTER mal escrito ter substituido uma das
 -- antigas em vez de acrescentar a nova.
-SELECT 'usuario: as 3 colunas JSON (certificados, documentos, preferencias)',
-       IF(COUNT(*) = 3, 'ok', CONCAT('FALTA (', COUNT(*), ' de 3)'))
+
+SET @c5 := (SELECT IF(COUNT(*) = 3, 'ok', CONCAT('FALTA (', COUNT(*), ' de 3)'))
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'usuario'
-   AND COLUMN_NAME IN ('certificados','documentos','preferencias')
-UNION ALL
+   AND COLUMN_NAME IN ('certificados','documentos','preferencias'));
+
 -- A tabela `sessao` tem de continuar intocada: a secao Sessoes da
 -- tela nasce desabilitada e nada desta entrega escreve nela.
-SELECT 'sessao continua existindo e intocada por esta migration',
-       IF(COUNT(*) = 1, 'ok', 'FALTA (a tabela sumiu?)')
+
+SET @c6 := (SELECT IF(COUNT(*) = 1, 'ok', 'FALTA (a tabela sumiu?)')
   FROM information_schema.TABLES
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'sessao';
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'sessao');
+
+SELECT 'usuario.preferencias existe' AS item, @c2 AS situacao
+UNION ALL
+SELECT 'usuario.preferencias e do tipo JSON' AS item, @c3 AS situacao
+UNION ALL
+SELECT 'usuario.preferencias aceita NULL (conta que nunca abriu a tela)' AS item, @c4 AS situacao
+UNION ALL
+SELECT 'usuario: as 3 colunas JSON (certificados, documentos, preferencias)' AS item, @c5 AS situacao
+UNION ALL
+SELECT 'sessao continua existindo e intocada por esta migration' AS item, @c6 AS situacao;
 
 -- Linhas com preferencias gravadas que nao sao objeto JSON.
 -- Tem de dar zero. O DTO de PATCH /preferencias so grava objeto;
