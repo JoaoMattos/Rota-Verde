@@ -15,6 +15,7 @@ import {
   type TipoLogisticaFinanceiro,
 } from '../comum/calculo-financeiro';
 import { classificar } from './catalogo-residuos';
+import { pesoAproximadoDoTexto } from './peso-do-texto';
 import { gerarPdfDanfe, gerarPdfMtr } from './pdf/gerar-pdf';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
@@ -1225,6 +1226,7 @@ export class DocumentosService {
     fechamento: FechamentoFinanceiro,
     pendencias: string[],
   ): ItemFiscal[] {
+    const coletaQuantidadeTexto = String(coleta?.quantidadeEstimada ?? '').trim();
     const materiais: any[] = Array.isArray(coleta.materiais)
       ? coleta.materiais
       : [];
@@ -1295,11 +1297,44 @@ export class DocumentosService {
     const somaBases = pesos.reduce((soma, p) => soma + p.base, 0);
     const somaQuantidades = pesos.reduce((soma, p) => soma + p.quantidade, 0);
 
+    let somaQuantidadesFinal = somaQuantidades;
+
     if (somaQuantidades <= 0) {
-      acrescentarPendencia(
-        pendencias,
-        'Nenhum material desta compra tem peso informado: o documento sai com quantidade zero, e o MTR-MG precisa da massa real.',
-      );
+      // ÚLTIMO RECURSO: a quantidade que o vendedor digitou no card.
+      //
+      // `Material.quantidadeEstimadaKg` é a coluna certa e quase nunca está
+      // preenchida — o cadastro pede a quantidade como TEXTO LIVRE, em
+      // `Coleta.quantidadeEstimada`, com coisas como "2", "1kg" ou
+      // "Aprox. 50kg, 2 sacolas". Até 20/09/2026 esse texto era ignorado e o
+      // documento saía com `qCom 0.0000`; o autor viu isso no XML de uma
+      // emissão real.
+      //
+      // Um documento com massa aproximada, declarada como aproximada, é mais
+      // útil que um documento com massa zero — que é um valor impossível, não
+      // uma estimativa. A pendência continua, com texto diferente: o
+      // MTR-MG exige massa real, e isto não é massa real.
+      const doTexto = pesoAproximadoDoTexto(coletaQuantidadeTexto);
+
+      if (doTexto > 0) {
+        // Dividido igualmente: sem peso por material não há como repartir de
+        // outro jeito, e concentrar tudo no primeiro seria pior — daria a um
+        // item um peso que o vendedor nunca atribuiu a ele.
+        const porMaterial = doTexto / materiais.length;
+        for (const p of pesos) p.quantidade = porMaterial;
+        somaQuantidadesFinal = doTexto;
+
+        acrescentarPendencia(
+          pendencias,
+          `Peso APROXIMADO, lido do texto livre do anúncio ("${coletaQuantidadeTexto}"): ` +
+            'nenhum material tem quantidade cadastrada em quilos. O MTR-MG exige massa real, ' +
+            'e este valor não serve para a emissão oficial.',
+        );
+      } else {
+        acrescentarPendencia(
+          pendencias,
+          'Nenhum material desta compra tem peso informado: o documento sai com quantidade zero, e o MTR-MG precisa da massa real.',
+        );
+      }
     }
 
     const total = fechamento.valorMaterial;
@@ -1316,8 +1351,8 @@ export class DocumentosService {
         valorLinha = total - distribuido;
       } else if (somaBases > 0) {
         valorLinha = Math.round((total * base) / somaBases);
-      } else if (somaQuantidades > 0) {
-        valorLinha = Math.round((total * quantidade) / somaQuantidades);
+      } else if (somaQuantidadesFinal > 0) {
+        valorLinha = Math.round((total * quantidade) / somaQuantidadesFinal);
       } else {
         valorLinha = Math.round(total / materiais.length);
       }

@@ -19,6 +19,9 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     const [carregandoJanelas, setCarregandoJanelas] = useState(false);
     const [erroJanelas, setErroJanelas] = useState('');
     const [selectedSlot, setSelectedSlot] = useState(null);
+    // A modalidade escolhida junto com o horario. Zera ao trocar de
+    // janela, porque a janela nova pode nao oferecer a mesma opcao.
+    const [tipoEscolhido, setTipoEscolhido] = useState(null);
 
     // A escolha do tipo de transporte nao mora mais aqui. Ela so faz sentido
     // depois que o vendedor aceita a compra, e acontece em Minhas Compras,
@@ -90,11 +93,27 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         } finally { setIsLoading(false); }
     };
 
+    // Os tipos que a janela escolhida oferece, já normalizados: a coluna é
+    // JSON e volta como array ou como string, conforme a idade do registro.
+    const tiposDoSlot = (slot) => {
+        if (!slot) return [];
+        const tipos = parseLista(slot.tiposLogistica);
+        // Janela antiga pode ter a coluna nula; retirada e o padrao do schema.
+        return tipos.length ? tipos : ['retirada'];
+    };
+
     const handleAgendar = async () => {
         if (!selectedSlot) return;
         setIsLoading(true); setError('');
         try {
-            await fakeApi.agendarColeta(coleta.collection_id, selectedSlot.id);
+            // A modalidade vai JUNTO com a data. Antes a escolha do transporte
+            // só acontecia depois do aceite do vendedor, numa segunda tela — e
+            // o comprador, que já tinha escolhido aqui, era perguntado de novo.
+            const tipos = tiposDoSlot(selectedSlot);
+            const escolhido = tipoEscolhido && tipos.indexOf(tipoEscolhido) >= 0
+                ? tipoEscolhido
+                : (tipos.length === 1 ? tipos[0] : null);
+            await fakeApi.agendarColeta(coleta.collection_id, selectedSlot.id, escolhido);
             addNotif('Data enviada. Aguardando o vendedor aceitar a compra.', 'success');
             if (onUpdate) onUpdate();
             // Depois de agendar a bola e sempre do vendedor. Aqui antes se
@@ -343,7 +362,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                             {disponibilidades.map(slot => {
                                                 const tipos = Array.isArray(slot.tiposLogistica) ? slot.tiposLogistica : JSON.parse(slot.tiposLogistica || '["retirada"]');
                                                 return (
-                                                    <button key={slot.id} onClick={() => setSelectedSlot(slot)} className={`w-full p-3 border rounded-lg text-left text-sm ${selectedSlot?.id === slot.id ? 'border-green-500 bg-green-50' : 'hover:bg-white border-gray-200'}`}>
+                                                    <button key={slot.id} onClick={() => { setSelectedSlot(slot); setTipoEscolhido(null); }} className={`w-full p-3 border rounded-lg text-left text-sm ${selectedSlot?.id === slot.id ? 'border-green-500 bg-green-50' : 'hover:bg-white border-gray-200'}`}>
                                                         <span className="font-medium">{formatDate(slot.dia)} • {formatTime(slot.horaInicio)} - {formatTime(slot.horaFim)}</span>
                                                         <div className="flex gap-1 mt-1">{tipos.map(t => <span key={t} className="bg-white border px-2 py-0.5 rounded text-xs">{t === 'retirada' ? '🚗 Retirada' : t === 'entrega_gerador' ? '📦 Entrega' : '🚚 Transportadora'}</span>)}</div>
                                                     </button>
@@ -351,7 +370,38 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                             })}
                                         </div>
                                     )}
-                                    {selectedSlot && <button onClick={handleAgendar} disabled={isLoading} className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg disabled:bg-gray-400">{isLoading ? 'Agendando...' : 'Confirmar Agendamento'}</button>}
+                                    {/* A modalidade é escolhida AQUI, junto com
+                                        o horário, e vai com ele. Quando a janela
+                                        oferece uma só, não há pergunta: mostrar
+                                        um seletor de opção única é fabricar
+                                        trabalho para o usuário. */}
+                                    {selectedSlot && tiposDoSlot(selectedSlot).length > 1 && (
+                                        <div className="mt-3">
+                                            <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Como o material sai?</p>
+                                            <div className="space-y-1">
+                                                {tiposDoSlot(selectedSlot).map(t => (
+                                                    <button
+                                                        key={t}
+                                                        onClick={() => setTipoEscolhido(t)}
+                                                        className={`w-full p-2 border rounded-lg text-left text-sm ${tipoEscolhido === t ? 'border-green-500 bg-green-50 dark:bg-green-900 dark:border-green-600' : 'border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-700'}`}
+                                                    >
+                                                        {ROTULO_MODALIDADE[t] ? ROTULO_MODALIDADE[t].icone + ' ' + ROTULO_MODALIDADE[t].titulo : t}
+                                                        {ROTULO_MODALIDADE[t] && <span className="block text-xs text-gray-500 dark:text-gray-400">{ROTULO_MODALIDADE[t].detalhe}</span>}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {selectedSlot && (
+                                        <button
+                                            onClick={handleAgendar}
+                                            disabled={isLoading || (tiposDoSlot(selectedSlot).length > 1 && !tipoEscolhido)}
+                                            className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg disabled:bg-gray-400 mt-3"
+                                        >
+                                            {isLoading ? 'Agendando...' : 'Confirmar Agendamento'}
+                                        </button>
+                                    )}
                                 </div>
                             )}
 

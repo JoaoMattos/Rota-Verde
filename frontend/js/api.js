@@ -363,11 +363,16 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
-    agendarColeta: async (coletaId, disponibilidadeId) => {
+    // `tipoLogistica` entra JUNTO com a data: é a mesma decisão do comprador,
+    // tomada na mesma tela, e mandá-la aqui é o que faz o sistema parar de
+    // perguntar de novo depois que o vendedor aceita.
+    agendarColeta: async (coletaId, disponibilidadeId, tipoLogistica) => {
+        const corpo = { disponibilidadeId };
+        if (tipoLogistica) corpo.tipoLogistica = tipoLogistica;
         const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/agendar`, {
             method: 'POST',
             headers: getAuthHeaders(),
-            body: JSON.stringify({ disponibilidadeId })
+            body: JSON.stringify(corpo)
         });
         return await handleResponse(response);
     },
