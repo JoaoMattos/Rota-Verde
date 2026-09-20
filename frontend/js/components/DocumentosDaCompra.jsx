@@ -27,11 +27,11 @@ const NOME_TIPO = {
 // Cores por situação, no mesmo espírito de getStatusColor em MinhasCompras.jsx:
 // uma paleta pequena e sempre a mesma para o mesmo significado.
 const COR_SITUACAO = {
-    pendente: 'bg-yellow-100 text-yellow-800',
-    emitido: 'bg-green-100 text-green-800',
-    rejeitado: 'bg-red-100 text-red-800',
-    falhou: 'bg-red-100 text-red-800',
-    cancelado: 'bg-gray-100 text-gray-600',
+    pendente: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
+    emitido: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
+    rejeitado: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300',
+    falhou: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300',
+    cancelado: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
 };
 
 const ROTULO_SITUACAO = {
@@ -136,24 +136,24 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                 </div>
             )}
 
-            <p className="text-sm font-semibold text-gray-700 mb-2">
+            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                 <i className="fas fa-file-invoice mr-1"></i>
                 Documentos da compra
             </p>
 
             {carregando && (
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
                     <i className="fas fa-circle-notch fa-spin mr-1"></i>
                     Consultando os documentos desta compra...
                 </p>
             )}
 
             {!carregando && erro && (
-                <p className="text-sm text-red-600">{erro}</p>
+                <p className="text-sm text-red-600 dark:text-red-400">{erro}</p>
             )}
 
             {!carregando && !erro && lista.length === 0 && (
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
                     Nenhum documento foi emitido para esta compra ainda.
                 </p>
             )}
@@ -162,7 +162,7 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                 <div className="space-y-3">
                     {lista.map(documento => {
                         const nomeCompleto = NOME_TIPO[documento.tipo] || documento.rotulo || documento.tipo;
-                        const corSituacao = COR_SITUACAO[documento.situacao] || 'bg-gray-100 text-gray-600';
+                        const corSituacao = COR_SITUACAO[documento.situacao] || 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300';
                         const rotuloSituacao = ROTULO_SITUACAO[documento.situacao] || documento.situacao;
                         const chaveFormatada = formatarEmBlocos(documento.chaveAcesso);
                         const codigoFormatado = formatarEmBlocos(documento.codigoBarras);
@@ -172,12 +172,12 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                         const baixandoEste = baixando === documento.id;
 
                         return (
-                            <div key={documento.id} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                            <div key={documento.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
                                 <div className="flex items-start justify-between gap-2 flex-wrap">
                                     <div>
-                                        <p className="text-sm font-semibold text-gray-800">{nomeCompleto}</p>
+                                        <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{nomeCompleto}</p>
                                         {documento.numero && (
-                                            <p className="text-xs text-gray-500">
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">
                                                 Número {documento.numero}{documento.serie ? ` · série ${documento.serie}` : ''}
                                             </p>
                                         )}
@@ -188,17 +188,17 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                                 </div>
 
                                 {chaveFormatada && (
-                                    <p className="text-xs text-gray-600 mt-2 font-mono break-all">
+                                    <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 font-mono break-all">
                                         Chave de acesso: {chaveFormatada}
                                     </p>
                                 )}
                                 {codigoFormatado && (
-                                    <p className="text-xs text-gray-600 mt-2 font-mono break-all">
+                                    <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 font-mono break-all">
                                         Código de barras: {codigoFormatado}
                                     </p>
                                 )}
                                 {dataDoDocumento && (
-                                    <p className="text-xs text-gray-500 mt-1">
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                         {documento.situacao === 'emitido' ? 'Emitido em' : 'Última tentativa em'} {dataDoDocumento}
                                     </p>
                                 )}
@@ -208,9 +208,9 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                                     virar real, e é justamente mais visível quando a
                                     situação é 'falhou' — é o motivo da falha, escrito. */}
                                 {pendencias.length > 0 && (
-                                    <div className="mt-2 bg-white border border-gray-200 rounded p-2">
-                                        <p className="text-xs font-semibold text-gray-700">O que faltou nos dados</p>
-                                        <ul className="text-xs text-gray-600 mt-1 list-disc list-inside space-y-0.5">
+                                    <div className="mt-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-2">
+                                        <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">O que faltou nos dados</p>
+                                        <ul className="text-xs text-gray-600 dark:text-gray-300 mt-1 list-disc list-inside space-y-0.5">
                                             {pendencias.map((item, indice) => (
                                                 <li key={indice}>{item}</li>
                                             ))}
@@ -219,7 +219,7 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                                 )}
 
                                 {documento.motivoRecusa && (
-                                    <p className="text-xs text-red-600 mt-2">{documento.motivoRecusa}</p>
+                                    <p className="text-xs text-red-600 dark:text-red-400 mt-2">{documento.motivoRecusa}</p>
                                 )}
 
                                 <div className="flex items-center gap-2 flex-wrap mt-2">
@@ -227,7 +227,7 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                                         <button
                                             onClick={() => baixar(documento)}
                                             disabled={baixandoEste}
-                                            className="px-3 py-1.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-lg hover:bg-gray-100 disabled:opacity-60"
+                                            className="px-3 py-1.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-xs font-semibold rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-60"
                                         >
                                             <i className={`fas ${baixandoEste ? 'fa-circle-notch fa-spin' : 'fa-download'} mr-1`}></i>
                                             {baixandoEste ? 'Baixando...' : `Baixar ${documento.tipo === 'nfe' ? 'XML' : 'JSON'}`}
@@ -238,7 +238,7 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                                         <button
                                             onClick={() => onReemitir && onReemitir(coletaId)}
                                             disabled={reemitindo}
-                                            className="px-3 py-1.5 bg-green-600 text-white text-xs font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-300"
+                                            className="px-3 py-1.5 bg-green-600 text-white text-xs font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-300 dark:disabled:bg-gray-600"
                                         >
                                             <i className={`fas ${reemitindo ? 'fa-circle-notch fa-spin' : 'fa-rotate-right'} mr-1`}></i>
                                             {reemitindo ? 'Emitindo de novo...' : 'Tentar emitir de novo'}
@@ -252,7 +252,7 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
             )}
 
             {erroDownload && (
-                <p className="text-xs text-red-600 mt-2">{erroDownload}</p>
+                <p className="text-xs text-red-600 dark:text-red-400 mt-2">{erroDownload}</p>
             )}
         </div>
     );

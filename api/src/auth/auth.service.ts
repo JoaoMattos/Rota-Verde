@@ -11,6 +11,7 @@ import { Prisma, EmpresaTipo } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
 import { LoginDto } from './dto/login.dto';
+import { AlterarSenhaDto } from './dto/alterar-senha.dto';
 import {
   RegisterDto,
   PerfilOperacao,
@@ -276,5 +277,90 @@ export class AuthService {
     this.resetCodes.delete(email);
 
     return { message: 'Senha redefinida com sucesso' };
+  }
+
+  /**
+   * Troca a senha de quem já está logado (issue #31, seção Conta).
+   *
+   * POR QUE A SENHA ATUAL É EXIGIDA, sendo que o usuário já passou pelo guard
+   * e o token dele é válido:
+   *
+   *   porque o token é o que pode ter sido roubado. Um JWT deste projeto vale
+   *   7 dias, o guard não consulta lista de revogação e não há como encerrar
+   *   sessão remota (é o motivo de a seção Sessões da tela nascer
+   *   desabilitada). Sem esta conferência, quem pusesse a mão num token
+   *   trocaria a senha da vítima, e a troca EXPULSARIA A VÍTIMA DA PRÓPRIA
+   *   CONTA — sem saber a senha nova, ela não entra mais; o atacante, sim.
+   *   O roubo de um token viraria a perda definitiva da conta.
+   *
+   *   Com a conferência, o pior caso do token roubado continua ruim (o
+   *   atacante age como o usuário até o token expirar), mas é reversível: a
+   *   vítima ainda entra e ainda pode trocar a própria senha.
+   *
+   * O QUE ESTE MÉTODO NÃO FAZ, e é decisão consciente:
+   *
+   *   não invalida os tokens já emitidos, nem o de quem trocou. Fazer isso
+   *   exige que o guard passe a consultar o banco a cada requisição, que é
+   *   mudança de arquitetura e não cabe nesta entrega — a mesma razão pela
+   *   qual a seção Sessões está desabilitada. Enquanto isso não existir,
+   *   trocar a senha NÃO derruba um token roubado. É importante que quem ler
+   *   este código saiba disso: a troca de senha protege o login futuro, não o
+   *   presente.
+   *
+   * NENHUMA DAS DUAS SENHAS É REGISTRADA EM LUGAR NENHUM, nem em log de erro.
+   * É por isso que as exceções aqui carregam texto fixo: uma mensagem
+   * interpolada com o valor recebido acabaria no log de erro do servidor no
+   * dia em que alguém envolvesse isto num `catch` genérico.
+   */
+  async alterarSenha(usuarioId: number, dto: AlterarSenhaDto) {
+    const user = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { id: true, senhaHash: true, ativo: true },
+    });
+
+    if (!user || !user.ativo) {
+      throw new UnauthorizedException('Usuário não encontrado ou inativo');
+    }
+
+    // A conferência da senha atual vem ANTES de qualquer outra validação de
+    // negócio, e a ordem importa: se a checagem de "nova igual à atual"
+    // viesse primeiro, ela responderia de formas diferentes conforme a senha
+    // enviada — e isso transformaria a rota num oráculo que confirma qual é a
+    // senha da conta para quem só tem o token.
+    const atualConfere = await bcrypt.compare(dto.senhaAtual, user.senhaHash);
+    if (!atualConfere) {
+      throw new UnauthorizedException('Senha atual incorreta');
+    }
+
+    // Nova igual à atual é recusada. Não é só higiene: a tela diz "senha
+    // alterada com sucesso", e dizer isso sem nada ter mudado faz o usuário
+    // acreditar que resolveu um problema que continua de pé — por exemplo,
+    // que tirou de circulação uma senha que ele acha que vazou.
+    //
+    // A comparação é feita com `bcrypt.compare` contra o hash, e não entre as
+    // duas strings recebidas: assim ela também pega o caso de o usuário
+    // digitar a senha de sempre no campo da nova, sem ter digitado a mesma
+    // coisa nos dois campos.
+    const igualAAtual = await bcrypt.compare(dto.novaSenha, user.senhaHash);
+    if (igualAAtual) {
+      throw new BadRequestException(
+        'A nova senha deve ser diferente da senha atual',
+      );
+    }
+
+    // Mesmo custo do cadastro e do reset. Um número menor aqui faria a senha
+    // trocada ficar mais barata de quebrar do que a senha original.
+    const saltRounds = 10;
+    const senhaHash = await bcrypt.hash(dto.novaSenha, saltRounds);
+
+    await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { senhaHash },
+    });
+
+    // A resposta é só a confirmação. Sem hash, sem token novo, sem dado de
+    // sessão e sem o objeto do usuário: nada do que esta rota sabe precisa
+    // atravessar a rede de volta, e o que não atravessa não vaza.
+    return { message: 'Senha alterada com sucesso' };
   }
 }

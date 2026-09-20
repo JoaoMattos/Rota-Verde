@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DocumentosService } from './documentos.service';
 import { ProvedorDocumentosSimulado } from './provedores/provedor-simulado';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import {
   TIPOS_DOCUMENTO,
   type EntradaEmissao,
@@ -188,6 +189,12 @@ describe('DocumentosService', () => {
         return data;
       }),
     },
+    // Lido por NotificacoesService.criarSeQuiser antes de gravar.
+    // `preferencias: null` = conta que nunca abriu Configurações = tudo
+    // ligado, que é o que estes testes assumem.
+    usuario: {
+      findUnique: jest.fn(async () => ({ preferencias: null })),
+    },
     pagamento: {
       findFirst: jest.fn(async ({ where }: any) => {
         const achados = pagamentos.filter((p) => casa(p, where));
@@ -244,14 +251,29 @@ describe('DocumentosService', () => {
     return provedor;
   };
 
+  // O serviço de notificação entra REAL, rodando contra o mesmo dublê de
+  // Prisma, e não como mais um `jest.fn`. A razão: a partir da issue #31 é ele
+  // quem decide se a notificação é gravada, consultando a preferência do
+  // usuário. Um dublê aqui provaria apenas que este serviço pediu a criação —
+  // e os testes deste arquivo afirmam que a notificação EXISTE.
+  //
+  // `usuario.findUnique` do dublê devolve `preferencias: null`, que é o
+  // estado de quem nunca abriu Configurações: tudo ligado. É o cenário que
+  // estes testes sempre assumiram.
   const comProvedor = (provedor: any) =>
-    new DocumentosService(prisma, provedor, mensagensSistema);
+    new DocumentosService(
+      prisma,
+      provedor,
+      mensagensSistema,
+      new NotificacoesService(prisma as any),
+    );
 
   const comSimulado = () =>
     new DocumentosService(
       prisma,
       new ProvedorDocumentosSimulado(),
       mensagensSistema,
+      new NotificacoesService(prisma as any),
     );
 
   beforeEach(() => {

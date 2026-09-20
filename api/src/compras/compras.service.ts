@@ -10,6 +10,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { PagamentosService } from '../pagamentos/pagamentos.service';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import type { MensagemEvento } from '@prisma/client';
 import { DefinirLogisticaDto } from './dto/definir-logistica.dto';
 import {
@@ -75,6 +76,15 @@ export class ComprasService {
     // único método que chega até aqui não lança e não devolve nada, então o
     // chat não consegue, por acidente, derrubar uma compra.
     private readonly mensagensSistema: MensagensSistemaService,
+    // SEM forwardRef, e a verificação foi feita, não assumida:
+    // NotificacoesModule não tem array `imports` — não importa módulo nenhum,
+    // logo não pode fechar ciclo com este nem com qualquer outro. (O acesso
+    // dele ao Prisma vem de PrismaModule, que é `@Global`.) Além disso
+    // ComprasModule JÁ importava NotificacoesModule antes desta entrega.
+    //
+    // Mesmo critério de MensagensModule, algumas linhas acima: forwardRef onde
+    // não é preciso esconde o ciclo de verdade no dia em que ele aparecer.
+    private readonly notificacoes: NotificacoesService,
   ) {}
 
   /**
@@ -1562,6 +1572,23 @@ export class ComprasService {
     return coleta;
   }
 
+  /**
+   * DELEGA para `NotificacoesService.criarSeQuiser` (issue #31).
+   *
+   * Este método era uma cópia literal do mesmo `prisma.notificacao.create`
+   * que existia em pagamentos, transporte e documentos — quatro cópias da
+   * mesma gravação. Agora ele é só a ponte: a assinatura ficou IGUAL de
+   * propósito, e por isso as chamadas deste arquivo não mudaram nenhuma.
+   *
+   * Era esse o ponto. A preferência de notificação passou a ser respeitada em
+   * 30 chamadas espalhadas por quatro serviços com quatro edições pequenas, em
+   * vez de trinta.
+   *
+   * O método continua existindo, em vez de as chamadas irem direto ao serviço
+   * novo: assim `this.notificacoes` tem um só ponto de uso por arquivo, e o
+   * dia em que a criação precisar de mais alguma coisa (um lote, um
+   * de-duplicador) tem um lugar óbvio para recebê-la.
+   */
   private async criarNotificacao(
     usuarioId: number,
     tipo: string,
@@ -1569,14 +1596,12 @@ export class ComprasService {
     mensagem: string,
     dados?: any,
   ) {
-    await this.prisma.notificacao.create({
-      data: {
-        usuarioId,
-        tipo: tipo as any,
-        titulo,
-        mensagem,
-        dados: dados || null,
-      },
-    });
+    await this.notificacoes.criarSeQuiser(
+      usuarioId,
+      tipo,
+      titulo,
+      mensagem,
+      dados,
+    );
   }
 }

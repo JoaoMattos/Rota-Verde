@@ -15,6 +15,7 @@ import { TransporteModule } from './transporte/transporte.module';
 import { PagamentosModule } from './pagamentos/pagamentos.module';
 import { FreteModule } from './frete/frete.module';
 import { DocumentosModule } from './documentos/documentos.module';
+import { PreferenciasModule } from './preferencias/preferencias.module';
 
 @Module({
   imports: [
@@ -40,6 +41,11 @@ import { DocumentosModule } from './documentos/documentos.module';
     // até importa o DocumentosModule, mas nada da árvore do Nest chegaria a
     // expor a consulta ao comprador.
     DocumentosModule,
+    // Sem este registro as duas rotas de /preferencias não existem na API, e
+    // a tela de Configurações não teria onde gravar nem de onde ler. O `tsc`
+    // e o `nest build` passam sem ele — é exatamente o acidente que este
+    // arquivo já teve com o módulo de documentos.
+    PreferenciasModule,
   ],
   // O AppController veio do scaffold do Nest e nunca foi registrado, o que
   // deixava a API sem nenhuma rota que revelasse versão ou estado.

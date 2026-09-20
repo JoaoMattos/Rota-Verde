@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 
 @Injectable()
 export class TransporteService {
@@ -15,6 +16,10 @@ export class TransporteService {
     // ciclo possível com transporte. Mesmo critério já escrito em
     // coletas.module.ts.
     private readonly mensagensSistema: MensagensSistemaService,
+    // SEM forwardRef pela mesma razão, e ela foi conferida e não assumida:
+    // NotificacoesModule também não tem array `imports`. O acesso dele ao
+    // Prisma vem de PrismaModule, que é `@Global`.
+    private readonly notificacoes: NotificacoesService,
   ) {}
 
   /**
@@ -419,6 +424,14 @@ export class TransporteService {
     return proposta;
   }
 
+  /**
+   * DELEGA para `NotificacoesService.criarSeQuiser` (issue #31).
+   *
+   * Este método era uma cópia literal do mesmo `prisma.notificacao.create`
+   * que existia em compras, pagamentos e documentos. Agora ele é só a ponte,
+   * e a assinatura ficou IGUAL de propósito: nenhuma das chamadas deste
+   * arquivo mudou.
+   */
   private async criarNotificacao(
     usuarioId: number,
     tipo: string,
@@ -426,15 +439,13 @@ export class TransporteService {
     mensagem: string,
     dados?: any,
   ) {
-    await this.prisma.notificacao.create({
-      data: {
-        usuarioId,
-        tipo: tipo as any,
-        titulo,
-        mensagem,
-        dados: dados || null,
-      },
-    });
+    await this.notificacoes.criarSeQuiser(
+      usuarioId,
+      tipo,
+      titulo,
+      mensagem,
+      dados,
+    );
   }
 }
 

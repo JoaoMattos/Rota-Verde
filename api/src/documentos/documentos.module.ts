@@ -3,6 +3,7 @@ import { DocumentosController } from './documentos.controller';
 import { DocumentosService } from './documentos.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { MensagensModule } from '../mensagens/mensagens.module';
+import { NotificacoesModule } from '../notificacoes/notificacoes.module';
 import { PROVEDOR_DOCUMENTOS } from './provedores/provedor-documentos';
 import { ProvedorDocumentosSimulado } from './provedores/provedor-simulado';
 
@@ -21,6 +22,14 @@ import { ProvedorDocumentosSimulado } from './provedores/provedor-simulado';
   // vem o acesso ao banco sem precisar saber que existe um módulo global.
   imports: [
     PrismaModule,
+    // Entra por causa da issue #31: a criação de notificação deste serviço
+    // passou a delegar para NotificacoesService, que consulta a preferência do
+    // usuário antes de gravar.
+    //
+    // DIRETO, sem forwardRef, pela verificação mais simples que existe:
+    // NotificacoesModule NÃO TEM array `imports`. Não importa módulo nenhum,
+    // logo não pode fechar ciclo com este nem com qualquer outro.
+    NotificacoesModule,
     // MensagensModule entra DIRETO, sem forwardRef, e a razao e a mais forte
     // que ha: ele NAO TEM array `imports`. Nao importa modulo nenhum, logo nao
     // pode fechar ciclo com este nem com qualquer outro. O que ele exporta e

@@ -167,6 +167,39 @@ const App = () => {
         }
     }, [auth.token]);
 
+    // ================== Reconciliação de tema (issue #31) ==================
+    // O tema já é aplicado ao navegador antes de qualquer coisa (tema.js roda
+    // no <head>, direto do localStorage). Aqui só reconciliamos essa escolha
+    // rápida com a fonte verdadeira, que é a conta: se o servidor tiver uma
+    // preferência, ela vence (outro aparelho pode ter trocado por último); se
+    // não tiver (conta anterior a esta tela), o valor local sobe para lá — é
+    // isso que faz o tema PERSISTIR ENTRE VISITAS de verdade, e não só neste
+    // navegador. Usuário sem login (auth.token vazio) fica só com o
+    // localStorage, que é o que tema.js já cuida sozinho.
+    //
+    // Guarda typeof: sem build step, o navegador pode estar com uma versão
+    // em cache de api.js anterior a getPreferencias/salvarPreferencias.
+    useEffect(() => {
+        if (!auth.token) return;
+        if (!window.Tema || typeof window.Tema.reconciliar !== 'function') return;
+        if (typeof fakeApi.getPreferencias !== 'function') return;
+
+        let cancelado = false;
+        fakeApi.getPreferencias()
+            .then(prefs => {
+                if (cancelado) return;
+                const temaDoServidor = prefs && prefs.aparencia && prefs.aparencia.tema;
+                const resultado = window.Tema.reconciliar(temaDoServidor);
+                if (resultado.precisaSubir && typeof fakeApi.salvarPreferencias === 'function') {
+                    fakeApi.salvarPreferencias({ aparencia: { tema: resultado.valor } })
+                        .catch(err => console.warn('Não foi possível gravar o tema no servidor:', err.message));
+                }
+            })
+            .catch(err => console.warn('Não foi possível buscar preferências para reconciliar o tema:', err.message));
+
+        return () => { cancelado = true; };
+    }, [auth.token]);
+
     // ================== Polling de notificações (a cada 10s) ==================
     useEffect(() => {
         if (!auth.token || !auth.user) return;
@@ -358,6 +391,7 @@ const App = () => {
             case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} coletas={coletas} onNavigateChat={abrirChat} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />;
             case 'transportes': return <TransportesDisponiveis user={auth.user} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />;
             case 'relatorios': return <Relatorios coletas={coletas} />;
+            case 'configuracoes': return <Configuracoes user={auth.user} onOpenEditProfile={handleOpenEditModal} />;
             case 'chat': return (
                 <div className="h-full flex flex-col">
                     <h2 className="text-3xl font-bold mb-6">Chat</h2>

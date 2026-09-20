@@ -6,6 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rota Verde - Gestão de Resíduos Recicláveis</title>
 
+    <!--
+        Tema (issue #31) — PRIMEIRO DE TODOS, DE PROPÓSITO.
+
+        Síncrono, sem defer e sem async: precisa pôr a classe 'dark' em
+        <html> antes da primeira pintura. Se viesse depois do React (que
+        aqui só monta depois de o Babel compilar cada .jsx no navegador),
+        quem escolheu escuro veria um lampejo branco de tela cheia a cada
+        visita. O custo é bloquear o parse por um arquivo local pequeno.
+    -->
+    <script src="js/tema.js?v=20260920a"></script>
+
     <!-- React (Produção) -->
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -15,6 +26,26 @@
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!--
+        Configuração do Tailwind — DEPOIS da tag do Play CDN e ANTES do
+        <body>, exatamente como a documentação do Play CDN manda.
+
+        Depois porque o objeto global `tailwind` só existe após aquele
+        script rodar: colocar esta tag antes daria ReferenceError e a
+        configuração seria perdida em silêncio. Antes do <body> porque o
+        Play CDN gera o CSS a partir do documento (na carga e depois por
+        MutationObserver); como este bloco é síncrono e está no <head>,
+        ele termina antes de haver qualquer marcação para processar.
+
+        darkMode: 'class' é o que faz as variantes dark: olharem para a
+        classe 'dark' em <html> em vez de para o prefers-color-scheme do
+        sistema. Sem isto o usuário não conseguiria escolher 'claro' com
+        o sistema operacional no escuro — e a tela de Configurações
+        perderia o sentido.
+    -->
+    <script>
+        tailwind.config = { darkMode: 'class' };
+    </script>
 
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -36,6 +67,44 @@
     <!-- Estilos customizados -->
     <link rel="stylesheet" href="css/styles.css" />
 
+    <!--
+        Fundo da página — precisa vir DEPOIS de css/styles.css.
+
+        O problema: styles.css fixa `body, #root { background-color:
+        #f0f2f5 }`. O seletor `#root` é um id, então NENHUMA classe do
+        Tailwind colocada por um componente consegue vencê-lo — o tema
+        escuro deixaria uma faixa clara de tela cheia atrás de tudo.
+
+        A correção, sem mexer em styles.css: o fundo passa a morar no
+        <html>, e body/#root ficam transparentes para deixá-lo aparecer.
+        `html #root` (id + elemento) vence o `#root` de lá, e `html body`
+        vence o `body` de lá. Um componente que queira outro fundo
+        continua podendo: uma classe do Tailwind ainda vence os dois.
+
+        As cores são hexadecimais literais, não classes do Tailwind, de
+        propósito: o Play CDN só injeta o CSS que gera depois de rodar, e
+        este bloco precisa valer já na primeira pintura. O claro é o mesmo
+        #f0f2f5 de sempre, para o visual atual não mudar em nada.
+
+        color-scheme faz a barra de rolagem, os campos de formulário e os
+        controles nativos do navegador acompanharem o tema escuro.
+    -->
+    <style>
+        html {
+            background-color: #f0f2f5;
+        }
+
+        html.dark {
+            background-color: #111827; /* cinza-900 do Tailwind */
+            color-scheme: dark;
+        }
+
+        html body,
+        html #root {
+            background-color: transparent;
+        }
+    </style>
+
     <!-- Toast animation -->
     <style>
         @keyframes slideIn {
@@ -46,13 +115,20 @@
     </style>
 </head>
 
-<body>
+<!--
+    As classes abaixo repetem, em Tailwind, as mesmas cores do bloco
+    acima. Servem para o caso de alguma regra futura tornar o <body>
+    opaco de novo: o fundo continuaria respondendo ao tema, e com o
+    valor idêntico, sem o pulo de cor que apareceria se usássemos
+    bg-gray-50 (#f9fafb) no lugar do #f0f2f5 atual.
+-->
+<body class="bg-[#f0f2f5] dark:bg-[#111827]">
     <div id="root"></div>
 
     <!-- API Real (conexão com backend NestJS) -->
-    <script src="js/api.js?v=20260919a"></script>
+    <script src="js/api.js?v=20260920a"></script>
     <!-- Loader: carrega e compila todos os componentes JSX -->
-    <script src="js/loader.js?v=20260919a"></script>
+    <script src="js/loader.js?v=20260920a"></script>
 </body>
 
 </html>

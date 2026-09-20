@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PagamentosService } from './pagamentos.service';
 import { ProvedorSimulado } from './provedores/provedor-simulado';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 
 /**
  * Cobre o que o pagamento promete: o portão do processo (não se cobra antes de
@@ -92,6 +93,12 @@ describe('PagamentosService', () => {
         return data;
       }),
     },
+    // Lido por NotificacoesService.criarSeQuiser antes de gravar.
+    // `preferencias: null` = conta que nunca abriu Configurações = tudo
+    // ligado, que é o que estes testes assumem.
+    usuario: {
+      findUnique: jest.fn(async () => ({ preferencias: null })),
+    },
     // O dublê roda o corpo da transação contra ele mesmo. Não simula
     // isolamento — quem garante a exclusividade de verdade é o índice
     // `uk_pagamento_vivo`, e o que se testa aqui é o tratamento do P2002 que
@@ -116,12 +123,18 @@ describe('PagamentosService', () => {
     mensagensSistema = {
       registrar: jest.fn(async () => undefined),
     };
+    // O serviço de notificação entra REAL, rodando contra o mesmo dublê de
+    // Prisma, e não como mais um `jest.fn`. A partir da issue #31 é ele quem
+    // decide se a notificação é gravada, consultando a preferência do
+    // usuário; um dublê aqui provaria só que o pagamento pediu a criação, e
+    // os testes deste arquivo afirmam que a notificação EXISTE.
     service = new PagamentosService(
       prisma,
       new ProvedorSimulado(),
       compras,
       documentos,
       mensagensSistema,
+      new NotificacoesService(prisma as any),
     );
   });
 
@@ -405,6 +418,7 @@ describe('PagamentosService', () => {
       compras,
       documentos,
       mensagensSistema,
+      new NotificacoesService(prisma as any),
     );
 
     await expect(
