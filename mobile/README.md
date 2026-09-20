@@ -105,7 +105,8 @@ mobile/lib/
 └── main.dart         # entrada e tela de andaime
 ```
 
-A navegação e os três papéis são a **#62**; o tema é a **#63**.
+A navegação e os três papéis são a **#62**. A troca de tema claro/escuro/do
+sistema, com persistência em `SharedPreferences`, é a **#63**.
 
 ## Tema: a regra que não se quebra
 
@@ -122,6 +123,15 @@ custou uma rodada inteira de correção na web em 20/09/2026.
 o card, nos dois temas, e reprova abaixo de 4,5 (WCAG AA). Foi esse teste que
 encontrou o segundo defeito: `gray-500` para texto de apoio dá 4,31 sobre o
 fundo claro e não passa — por isso o token é `gray-600`.
+
+`ThemeController` (`core/theme/theme_controller.dart`) é quem decide qual dos
+três `ThemeMode` está ativo. É um `ChangeNotifier` comum: `main.dart` o escuta
+com `ListenableBuilder`, então trocar o tema nos botões da barra (tela de
+andaime) redesenha o `MaterialApp` na hora, sem reiniciar o aplicativo. A
+escolha é salva em `SharedPreferences` sob a chave `theme_mode` e recarregada
+no próximo `main()`. `syncWithRemotePreferences` já existe para quando a tela
+de perfil (#73) trouxer a preferência de `GET /preferencias` de uma pessoa
+autenticada — hoje nada ainda chama esse método.
 
 ## Conferir
 

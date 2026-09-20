@@ -32,6 +32,9 @@ analyzer:
 
 linter:
   rules:
+    # Contorna um falso-positivo do lint em coleções condicionais simples.
+    use_null_aware_elements: false
+
     # --- Legibilidade e tema -------------------------------------------
     # Estes dois existem por causa do defeito de tema escuro: cor e estilo
     # literais dentro de widget foram o que deixou texto invisível, tanto na
@@ -70,5 +73,4 @@ linter:
     require_trailing_commas: true
     sort_child_properties_last: true
     directives_ordering: true
-    use_null_aware_elements: false
 

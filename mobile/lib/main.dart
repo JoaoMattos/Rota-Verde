@@ -5,8 +5,9 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_radius.dart';
 import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Antes de desenhar qualquer coisa: se o `--dart-define=ENV` veio errado, o
@@ -14,22 +15,34 @@ void main() {
   // para o ambiente errado em silêncio.
   AppConfig.validar();
 
-  runApp(const RotaVerdeApp());
+  final themeController = ThemeController();
+  await themeController.carregar();
+
+  runApp(RotaVerdeApp(themeController: themeController));
 }
 
 /// Ponto de entrada do aplicativo Rota Verde.
 class RotaVerdeApp extends StatelessWidget {
-  const RotaVerdeApp({super.key});
+  const RotaVerdeApp({super.key, required this.themeController});
+
+  final ThemeController themeController;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Rota Verde',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
-      home: const TelaDeAndaime(),
+    // `ListenableBuilder` reconstrói só o `MaterialApp` quando o tema muda —
+    // é o que faz a troca aparecer na hora, sem reiniciar o aplicativo.
+    return ListenableBuilder(
+      listenable: themeController,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Rota Verde',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeController.themeMode,
+          home: TelaDeAndaime(themeController: themeController),
+        );
+      },
     );
   }
 }
@@ -40,7 +53,9 @@ class RotaVerdeApp extends StatelessWidget {
 /// Nenhuma regra de negócio mora aqui. Quando as telas de produto chegarem
 /// (#64 em diante), esta sai.
 class TelaDeAndaime extends StatelessWidget {
-  const TelaDeAndaime({super.key});
+  const TelaDeAndaime({super.key, required this.themeController});
+
+  final ThemeController themeController;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +76,10 @@ class TelaDeAndaime extends StatelessWidget {
             const _SeloDeAmbiente(),
           ],
         ),
+        actions: [
+          _SeletorDeTema(controller: themeController),
+          const SizedBox(width: AppSpacing.xs),
+        ],
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -169,6 +188,40 @@ class _SeloDeAmbiente extends StatelessWidget {
         AppConfig.environmentTag,
         style: tema.textTheme.labelSmall?.copyWith(color: texto),
       ),
+    );
+  }
+}
+
+/// Os três botões de tema na barra: claro, escuro e do sistema.
+///
+/// Existem para validar a tarefa #63 em tempo real — tocar num botão troca o
+/// tema na hora, sem reiniciar o aplicativo, porque `ThemeController` é
+/// `ChangeNotifier` e `RotaVerdeApp` escuta essa notificação.
+class _SeletorDeTema extends StatelessWidget {
+  const _SeletorDeTema({required this.controller});
+
+  final ThemeController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+
+    Widget botao(ThemeMode modo, IconData icone, String rotulo) {
+      final ativo = controller.themeMode == modo;
+      return IconButton(
+        tooltip: rotulo,
+        icon: Icon(icone, color: ativo ? cores.primary : cores.onSurface),
+        onPressed: () async => controller.setThemeMode(modo),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        botao(ThemeMode.light, Icons.light_mode, 'Tema claro'),
+        botao(ThemeMode.dark, Icons.dark_mode, 'Tema escuro'),
+        botao(ThemeMode.system, Icons.brightness_auto, 'Tema do sistema'),
+      ],
     );
   }
 }

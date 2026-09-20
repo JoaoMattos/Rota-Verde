@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/theme/app_theme.dart';
 import 'package:rota_verde/core/theme/app_typography.dart';
+import 'package:rota_verde/core/theme/theme_controller.dart';
 import 'package:rota_verde/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Contraste entre duas cores, pela fórmula do WCAG 2.1.
 ///
@@ -38,6 +40,10 @@ double _contraste(Color a, Color b) {
 /// para uma pessoa abrindo o aplicativo no escuro — que foi exatamente como o
 /// mesmo defeito foi descoberto na web, em 20/09/2026.
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('tokens de tipografia nao decidem cor', () {
     // A regra que sustenta tudo o resto: um TextStyle constante não sabe em
     // que tema está, então não pode escolher cor.
@@ -109,7 +115,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-    await tester.pumpWidget(const RotaVerdeApp());
+    await tester.pumpWidget(RotaVerdeApp(themeController: ThemeController()));
     await tester.pumpAndSettle();
 
     final contexto = tester.element(find.byType(TelaDeAndaime));
@@ -133,7 +139,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-    await tester.pumpWidget(const RotaVerdeApp());
+    await tester.pumpWidget(RotaVerdeApp(themeController: ThemeController()));
     await tester.pumpAndSettle();
 
     final contexto = tester.element(find.byType(TelaDeAndaime));
@@ -147,4 +153,23 @@ void main() {
     );
     expect(razao, greaterThanOrEqualTo(4.5));
   });
+
+  testWidgets(
+    'tocar no botao de tema troca o tema na hora, sem reiniciar',
+    (tester) async {
+      final controller = ThemeController();
+      await tester.pumpWidget(RotaVerdeApp(themeController: controller));
+      await tester.pumpAndSettle();
+
+      final contexto = tester.element(find.byType(TelaDeAndaime));
+      expect(Theme.of(contexto).brightness, Brightness.light);
+
+      await tester.tap(find.byTooltip('Tema escuro'));
+      await tester.pumpAndSettle();
+
+      expect(controller.themeMode, ThemeMode.dark);
+      final contextoDepois = tester.element(find.byType(TelaDeAndaime));
+      expect(Theme.of(contextoDepois).brightness, Brightness.dark);
+    },
+  );
 }
