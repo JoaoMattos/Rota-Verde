@@ -15,6 +15,7 @@ import {
   type TipoLogisticaFinanceiro,
 } from '../comum/calculo-financeiro';
 import { classificar } from './catalogo-residuos';
+import { gerarPdfDanfe, gerarPdfMtr } from './pdf/gerar-pdf';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import {
@@ -425,6 +426,46 @@ export class DocumentosService {
       aviso: documento.aviso,
       conteudo: documento.conteudo,
     };
+  }
+
+  /**
+   * O mesmo documento, impresso.
+   *
+   * GERADO AGORA E NAO GUARDADO. O PDF nasce do XML (ou do JSON do MTR) no
+   * momento deste pedido, vai para o navegador e morre. Decidido com o autor
+   * em 20/09/2026, depois de medir: o documento legal e o XML, que ja esta no
+   * banco, e o DANFE e representacao — guardar o PDF seria guardar um derivado
+   * do que ja se guarda. Ver o cabecalho de `pdf/gerar-pdf.ts` e a issue #3.
+   *
+   * A autorizacao e a MESMA de `obterConteudo`: participante da coleta. Nao
+   * reescrita aqui — reusada, porque duas checagens de acesso para o mesmo
+   * documento sao duas chances de divergir.
+   */
+  async obterPdf(documentoId: number, usuarioId: number) {
+    const documento = await this.obterConteudo(documentoId, usuarioId);
+
+    const arquivo =
+      documento.tipo === 'nfe'
+        ? await gerarPdfDanfe(documento.conteudo)
+        : await gerarPdfMtr(documento.conteudo, await this.codigoBarrasDe(documentoId));
+
+    return {
+      arquivo,
+      // O nome do arquivo troca a extensao do original: o usuario baixa
+      // `nfe-simulada-<chave>.pdf` ao lado de `nfe-simulada-<chave>.xml`, e os
+      // dois se reconhecem como o mesmo documento.
+      nomeArquivo: documento.nomeArquivo.replace(/\.(xml|json)$/i, '') + '.pdf',
+      simulado: documento.simulado,
+    };
+  }
+
+  /** Só o código de barras, para o impresso do MTR. */
+  private async codigoBarrasDe(documentoId: number): Promise<string | null> {
+    const d = await this.prisma.documento.findUnique({
+      where: { id: documentoId },
+      select: { codigoBarras: true },
+    });
+    return d?.codigoBarras ?? null;
   }
 
   // ============================================================

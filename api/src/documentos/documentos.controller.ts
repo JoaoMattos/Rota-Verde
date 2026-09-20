@@ -5,11 +5,12 @@ import {
   ParseIntPipe,
   Post,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { DocumentosService } from './documentos.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 /**
  * A classe não tem `@UseGuards`, e cada rota declara o seu — mesma disciplina
@@ -85,6 +86,40 @@ export class DocumentosController {
   ) {
     const user = req.user as any;
     return this.documentosService.obterConteudo(documentoId, user.id);
+  }
+
+  /**
+   * O impresso, em PDF.
+   *
+   * Esta rota SIM devolve `application/pdf` direto, ao contrário da de cima,
+   * que embrulha o XML em JSON. A diferença é proposital: o XML embrulhado
+   * evita que o navegador trate um documento simulado como documento fiscal;
+   * o PDF já carrega a tarja de "SEM VALOR FISCAL" impressa na própria
+   * primeira página, então ele se explica sozinho ao ser aberto.
+   *
+   * Declarada depois de `item/:documentoId` porque é mais específica; o Nest
+   * casa na ordem, e as duas não colidem.
+   */
+  @UseGuards(JwtAuthGuard)
+  @Get('item/:documentoId/pdf')
+  async pdf(
+    @Param('documentoId', ParseIntPipe) documentoId: number,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const user = req.user as any;
+    const { arquivo, nomeArquivo } = await this.documentosService.obterPdf(
+      documentoId,
+      user.id,
+    );
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', String(arquivo.length));
+    res.setHeader('Content-Disposition', `attachment; filename="${nomeArquivo}"`);
+    // Gerado a cada pedido e nao guardado: cachear aqui criaria uma copia que
+    // ninguem sabe que existe, justamente o que a decisao evitou.
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(arquivo);
   }
 
   // ============================================================
