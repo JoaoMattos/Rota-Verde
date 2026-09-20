@@ -12,6 +12,7 @@ import 'package:rota_verde/core/api/endpoints/auth_api.dart';
 import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/storage/secure_storage_service.dart';
 import 'package:rota_verde/core/theme/app_theme.dart';
+import 'package:rota_verde/core/theme/theme_controller.dart';
 import 'package:rota_verde/features/auth/data/auth_repository.dart';
 import 'package:rota_verde/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:rota_verde/features/auth/presentation/screens/auth_form.dart';
@@ -296,9 +297,19 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
-        home: AuthGate(controller: controller),
+        home: AuthGate(
+          controller: controller,
+          themeController: ThemeController(),
+        ),
       ),
     );
+    final scaffoldState = tester.firstState<ScaffoldState>(
+      find.byType(Scaffold),
+    );
+    scaffoldState.openDrawer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Meu Perfil'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Alterar senha'));
     await tester.pumpAndSettle();
     expect(find.text('Senha atual'), findsOneWidget);

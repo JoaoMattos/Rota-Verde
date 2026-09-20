@@ -1,0 +1,211 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:rota_verde/core/api/api_client.dart';
+import 'package:rota_verde/core/api/endpoints/auth_api.dart';
+import 'package:rota_verde/core/api/models/user.dart';
+import 'package:rota_verde/core/storage/secure_storage_service.dart';
+import 'package:rota_verde/core/theme/app_theme.dart';
+import 'package:rota_verde/core/theme/theme_controller.dart';
+import 'package:rota_verde/features/auth/data/auth_repository.dart';
+import 'package:rota_verde/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:rota_verde/features/navigation/controllers/navigation_controller.dart';
+import 'package:rota_verde/features/navigation/widgets/navigation_shell.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  /// Cria um `AuthController` já autenticado com [role], usando o mesmo
+  /// mecanismo de `AuthState.authenticated` (ver `auth_test.dart`): sem
+  /// atalho por trás das costas do controlador real.
+  Future<AuthController> autenticarComPapel(UserRole role) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final profile = {
+      'id': 1,
+      'nomeCompleto': 'Ana',
+      'email': 'ana@example.test',
+      'roles': [role.name],
+    };
+    final client = ApiClient(
+      baseUrl: 'https://example.test/api',
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/users/me')) {
+          return http.Response(jsonEncode(profile), 200);
+        }
+        return http.Response(
+          jsonEncode({'access_token': 'token', 'user': profile}),
+          200,
+        );
+      }),
+    );
+    final controller = AuthController(
+      AuthRepository(
+        api: AuthApi(client),
+        storage: SecureStorageService(storage: const FlutterSecureStorage()),
+        client: client,
+      ),
+    );
+    await controller.login(email: 'ana@example.test', password: 'Senha123!');
+    expect(controller.state.status, AuthStatus.authenticated);
+    return controller;
+  }
+
+  Widget shellPara(AuthController controller) {
+    return MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: NavigationShell(
+        user: controller.state.user!,
+        roles: controller.state.roles,
+        themeController: ThemeController(),
+        authController: controller,
+      ),
+    );
+  }
+
+  List<String> rotulosDaBarra(WidgetTester tester) {
+    return tester
+        .widgetList<NavigationDestination>(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.byType(NavigationDestination),
+          ),
+        )
+        .map((destino) => destino.label)
+        .toList();
+  }
+
+  group('destinos por papel', () {
+    testWidgets('gerador vê só os destinos do papel gerador', (tester) async {
+      final controller = await autenticarComPapel(UserRole.gerador);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(shellPara(controller));
+      await tester.pumpAndSettle();
+
+      expect(rotulosDaBarra(tester), [
+        'Início',
+        'Cadastrar Resíduo',
+        'Propostas Recebidas',
+        'Minhas Coletas',
+        'Mais',
+      ]);
+    });
+
+    testWidgets('comprador vê só os destinos do papel comprador', (
+      tester,
+    ) async {
+      final controller = await autenticarComPapel(UserRole.comprador);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(shellPara(controller));
+      await tester.pumpAndSettle();
+
+      expect(rotulosDaBarra(tester), [
+        'Início',
+        'Mapa de Resíduos',
+        'Minhas Compras',
+        'Propostas Enviadas',
+        'Mais',
+      ]);
+    });
+
+    testWidgets(
+      'transportadora vê só os destinos do papel transportadora',
+      (tester) async {
+        final controller = await autenticarComPapel(UserRole.transportadora);
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(shellPara(controller));
+        await tester.pumpAndSettle();
+
+        expect(rotulosDaBarra(tester), [
+          'Início',
+          'Fretes Disponíveis',
+          'Minhas Propostas',
+          'Minhas Rotas',
+          'Mais',
+        ]);
+      },
+    );
+  });
+
+  testWidgets('IndexedStack preserva o estado da aba ao trocar de aba', (
+    tester,
+  ) async {
+    final controller = await autenticarComPapel(UserRole.gerador);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(shellPara(controller));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Incrementar'));
+    await tester.pump();
+    expect(find.text('Contador: 1'), findsOneWidget);
+
+    await tester.tap(find.text('Minhas Coletas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Contador: 1'), findsNothing);
+
+    await tester.tap(find.text('Início'));
+    await tester.pumpAndSettle();
+    expect(find.text('Contador: 1'), findsOneWidget);
+  });
+
+  testWidgets('PopScope volta para a aba anterior antes de fechar o app', (
+    tester,
+  ) async {
+    final controller = await autenticarComPapel(UserRole.gerador);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(shellPara(controller));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Minhas Coletas'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Minhas Coletas'), findsOneWidget);
+
+    final popScopeFinder = find.byWidgetPredicate((w) => w is PopScope);
+    expect(popScopeFinder, findsOneWidget);
+    final popScope = tester.widget(popScopeFinder) as dynamic;
+    expect(popScope.canPop, isFalse);
+
+    final context = tester.element(find.byType(NavigationBar));
+    final pop = await Navigator.maybePop<void>(context);
+    await tester.pumpAndSettle();
+
+    expect(pop, isTrue);
+    expect(find.widgetWithText(AppBar, 'Início'), findsOneWidget);
+  });
+
+  test('ciclo de vida pausa e retoma o sinalizador de polling', () {
+    final controller = NavigationController();
+    addTearDown(controller.dispose);
+    expect(controller.pollingPaused, isFalse);
+
+    controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+    expect(controller.pollingPaused, isTrue);
+
+    controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    expect(controller.pollingPaused, isFalse);
+  });
+
+  testWidgets('Drawer contém os itens comuns aos três papéis', (
+    tester,
+  ) async {
+    final controller = await autenticarComPapel(UserRole.comprador);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(shellPara(controller));
+    await tester.pumpAndSettle();
+
+    final scaffoldState = tester.firstState<ScaffoldState>(
+      find.byType(Scaffold),
+    );
+    scaffoldState.openDrawer();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mensagens'), findsOneWidget);
+    expect(find.text('Relatórios'), findsOneWidget);
+    expect(find.text('Meu Perfil'), findsOneWidget);
+    expect(find.text('Tema'), findsOneWidget);
+    expect(find.text('Sair'), findsOneWidget);
+  });
+}

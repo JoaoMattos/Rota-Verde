@@ -7,10 +7,11 @@ import 'core/api/endpoints/auth_api.dart';
 import 'core/config/env.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'core/theme/app_colors.dart';
-import 'core/theme/app_radius.dart';
 import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/widgets/environment_badge.dart';
+import 'core/widgets/theme_mode_selector.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/presentation/controllers/auth_controller.dart';
 import 'features/auth/presentation/screens/auth_gate.dart';
@@ -69,7 +70,10 @@ class RotaVerdeApp extends StatelessWidget {
           themeMode: themeController.themeMode,
           home: authController == null
               ? TelaDeAndaime(themeController: themeController)
-              : AuthGate(controller: authController!),
+              : AuthGate(
+                  controller: authController!,
+                  themeController: themeController,
+                ),
         );
       },
     );
@@ -100,11 +104,11 @@ class TelaDeAndaime extends StatelessWidget {
             const Icon(Icons.eco, color: AppColors.primary),
             const SizedBox(width: AppSpacing.sm),
             Expanded(child: Text('Rota Verde', style: textos.titleLarge)),
-            const _SeloDeAmbiente(),
+            const EnvironmentBadge(),
           ],
         ),
         actions: [
-          _SeletorDeTema(controller: themeController),
+          ThemeModeSelector(controller: themeController),
           const SizedBox(width: AppSpacing.xs),
         ],
       ),
@@ -169,86 +173,3 @@ class TelaDeAndaime extends StatelessWidget {
   }
 }
 
-/// O selo de ambiente no canto da barra.
-///
-/// Amarelo fora de produção, verde em produção — e com as cores trocadas
-/// conforme o tema, porque `yellow-100` sobre fundo escuro é exatamente o
-/// tipo de mancha clara que o tema escuro existe para evitar.
-class _SeloDeAmbiente extends StatelessWidget {
-  const _SeloDeAmbiente();
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final escuro = tema.brightness == Brightness.dark;
-    final chamaAtencao = !AppConfig.isPrd;
-
-    final Color fundo;
-    final Color borda;
-    final Color texto;
-
-    if (chamaAtencao) {
-      fundo = escuro
-          ? AppColors.warningBackgroundDark
-          : AppColors.warningBackground;
-      borda = AppColors.warning;
-      texto = escuro ? AppColors.warningTextDark : AppColors.warningText;
-    } else {
-      fundo = escuro
-          ? AppColors.primaryDarkContainer
-          : AppColors.primaryBackground;
-      borda = AppColors.primary;
-      texto = escuro ? AppColors.primaryLight : AppColors.primaryDark;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: fundo,
-        borderRadius: AppRadius.full,
-        border: Border.all(color: borda),
-      ),
-      child: Text(
-        AppConfig.environmentTag,
-        style: tema.textTheme.labelSmall?.copyWith(color: texto),
-      ),
-    );
-  }
-}
-
-/// Os três botões de tema na barra: claro, escuro e do sistema.
-///
-/// Existem para validar a tarefa #63 em tempo real — tocar num botão troca o
-/// tema na hora, sem reiniciar o aplicativo, porque `ThemeController` é
-/// `ChangeNotifier` e `RotaVerdeApp` escuta essa notificação.
-class _SeletorDeTema extends StatelessWidget {
-  const _SeletorDeTema({required this.controller});
-
-  final ThemeController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
-
-    Widget botao(ThemeMode modo, IconData icone, String rotulo) {
-      final ativo = controller.themeMode == modo;
-      return IconButton(
-        tooltip: rotulo,
-        icon: Icon(icone, color: ativo ? cores.primary : cores.onSurface),
-        onPressed: () async => controller.setThemeMode(modo),
-      );
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        botao(ThemeMode.light, Icons.light_mode, 'Tema claro'),
-        botao(ThemeMode.dark, Icons.dark_mode, 'Tema escuro'),
-        botao(ThemeMode.system, Icons.brightness_auto, 'Tema do sistema'),
-      ],
-    );
-  }
-}
