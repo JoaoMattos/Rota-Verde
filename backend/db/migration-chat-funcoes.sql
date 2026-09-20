@@ -84,6 +84,33 @@
 -- aplicado. Leia a saída antes de dar a migração por concluída.
 -- =============================================================
 
+-- -------------------------------------------------------------
+-- REGRA DESTE ARQUIVO: NENHUM SELECT DE TOPO LÊ information_schema
+--
+-- Toda consulta ao catálogo entra como subconsulta de
+-- `SET @x := (SELECT ... FROM information_schema....)`, e a saída
+-- legível monta-se depois, lendo só as variáveis.
+--
+-- Não é estilo. É o que faz o arquivo rodar no phpMyAdmin.
+--
+-- Descoberto em 19/09/2026, importando isto no cPanel da HostGator:
+-- ao ver um SELECT de topo apontando para information_schema, o
+-- phpMyAdmin troca o contexto da conexão para aquele banco. Na
+-- instrução seguinte ele emite `USE information_schema`, e o usuário
+-- efêmero do cPanel não tem permissão lá:
+--
+--     #1044 - Acesso negado para o usuário 'cpses_...'@'localhost'
+--             ao banco de dados 'information_schema'
+--
+-- A importação morre na primeira guarda. Subconsulta dentro de SET
+-- não dispara a troca — é o que a migration do fluxo de compra já
+-- fazia, e por isso ela passou.
+--
+-- É também a explicação do defeito de 15/09, quando a conferência
+-- disse FALTA para tabela que existia: era o mesmo desvio de
+-- contexto, só que no fim do arquivo, depois de o DDL já ter rodado.
+-- -------------------------------------------------------------
+
 SET NAMES utf8mb4;
 
 -- -------------------------------------------------------------
@@ -108,14 +135,16 @@ SET @bd := DATABASE();
 -- pare aqui — o que vem depois vai falhar com #1046 de qualquer jeito.
 SELECT CONCAT('Aplicando no banco: ',
               IFNULL(@bd, '>>> NENHUM BANCO SELECIONADO — PARE <<<')) AS passo;
-
 -- Segunda coisa: a dependência. Sem a tabela `mensagem` não há o
 -- que alterar, e todos os ALTER abaixo falhariam um a um.
-SELECT IF(COUNT(*) > 0,
+
+SET @c1 := (SELECT IF(COUNT(*) > 0,
           'Dependencia ok: tabela mensagem existe',
-          '>>> FALTA RODAR rota-verde-mysql.sql ANTES — PARE <<<') AS passo
+          '>>> FALTA RODAR rota-verde-mysql.sql ANTES — PARE <<<') 
   FROM information_schema.TABLES
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem';
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem');
+
+SELECT @c1 AS item, '' AS situacao;
 
 -- =============================================================
 -- BLOCO 1: Mensagem de sistema (tipo e evento)
@@ -359,77 +388,89 @@ PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 -- =============================================================
 
 SELECT 'CONFERENCIA DA MIGRATION' AS '';
-
-SELECT 'mensagem: as 5 colunas novas do schema.prisma' AS item,
-       IF(COUNT(*) = 5, 'ok', CONCAT('FALTA (', COUNT(*), ' de 5)')) AS situacao
+SET @c2 := (SELECT IF(COUNT(*) = 5, 'ok', CONCAT('FALTA (', COUNT(*), ' de 5)')) 
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem'
-   AND COLUMN_NAME IN ('tipo','evento','anexo_tipo','anexo_nome','anexo_conteudo')
-UNION ALL
+   AND COLUMN_NAME IN ('tipo','evento','anexo_tipo','anexo_nome','anexo_conteudo'));
+
 -- Não basta a coluna existir: a LISTA e a ORDEM dos valores são a
 -- chave de leitura de tudo que for gravado nela daqui para a
 -- frente, porque o MySQL guarda o índice numérico.
-SELECT 'mensagem.tipo: enum usuario,sistema na ordem certa',
-       IF(LOWER(COLUMN_TYPE) = 'enum(''usuario'',''sistema'')',
+
+SET @c3 := (SELECT IF(LOWER(COLUMN_TYPE) = 'enum(''usuario'',''sistema'')',
           'ok', CONCAT('FALTA (esta: ', COLUMN_TYPE, ')'))
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'tipo'
-UNION ALL
-SELECT 'mensagem.tipo: NOT NULL com default usuario',
-       IF(IS_NULLABLE = 'NO' AND COLUMN_DEFAULT = 'usuario', 'ok', 'FALTA')
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'tipo');
+
+SET @c4 := (SELECT IF(IS_NULLABLE = 'NO' AND COLUMN_DEFAULT = 'usuario', 'ok', 'FALTA')
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'tipo'
-UNION ALL
-SELECT 'mensagem.evento: os 6 valores na ordem do schema.prisma',
-       IF(LOWER(COLUMN_TYPE) = 'enum(''compra_aceita'',''pagamento_confirmado'',''transporte_contratado'',''documentos_emitidos'',''entrega_confirmada'',''compra_cancelada'',''transporte_a_caminho'')',
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'tipo');
+
+SET @c5 := (SELECT IF(LOWER(COLUMN_TYPE) = 'enum(''compra_aceita'',''pagamento_confirmado'',''transporte_contratado'',''documentos_emitidos'',''entrega_confirmada'',''compra_cancelada'',''transporte_a_caminho'')',
           'ok', CONCAT('FALTA (esta: ', COLUMN_TYPE, ')'))
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'evento'
-UNION ALL
-SELECT 'mensagem.anexo_conteudo e LONGTEXT (data URL nao cabe em TEXT)',
-       IF(LOWER(DATA_TYPE) = 'longtext', 'ok', CONCAT('FALTA (esta: ', DATA_TYPE, ')'))
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'evento');
+
+SET @c6 := (SELECT IF(LOWER(DATA_TYPE) = 'longtext', 'ok', CONCAT('FALTA (esta: ', DATA_TYPE, ')'))
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'anexo_conteudo'
-UNION ALL
-SELECT 'mensagem.remetente_id aceita NULL (mensagem de sistema)',
-       IF(IS_NULLABLE = 'YES', 'ok', 'FALTA')
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'anexo_conteudo');
+
+SET @c7 := (SELECT IF(IS_NULLABLE = 'YES', 'ok', 'FALTA')
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'remetente_id'
-UNION ALL
-SELECT 'mensagem.texto aceita NULL (mensagem so com imagem)',
-       IF(IS_NULLABLE = 'YES', 'ok', 'FALTA')
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'remetente_id');
+
+SET @c8 := (SELECT IF(IS_NULLABLE = 'YES', 'ok', 'FALTA')
   FROM information_schema.COLUMNS
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'texto'
-UNION ALL
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem' AND COLUMN_NAME = 'texto');
+
 -- Uma FK só. Duas na mesma coluna e a mais restritiva vence: o
 -- CASCADE voltaria a valer sem aparecer em lugar nenhum.
-SELECT 'mensagem.remetente_id tem UMA foreign key',
-       IF(COUNT(*) = 1, 'ok', CONCAT('FALTA (tem ', COUNT(*), ')'))
+
+SET @c9 := (SELECT IF(COUNT(*) = 1, 'ok', CONCAT('FALTA (tem ', COUNT(*), ')'))
   FROM information_schema.KEY_COLUMN_USAGE
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem'
-   AND COLUMN_NAME = 'remetente_id' AND REFERENCED_TABLE_NAME IS NOT NULL
-UNION ALL
-SELECT 'e ela e ON DELETE SET NULL (apagar usuario nao apaga a conversa)',
-       IF(COUNT(*) = 1, 'ok', 'FALTA (ainda esta CASCADE?)')
+   AND COLUMN_NAME = 'remetente_id' AND REFERENCED_TABLE_NAME IS NOT NULL);
+
+SET @c10 := (SELECT IF(COUNT(*) = 1, 'ok', 'FALTA (ainda esta CASCADE?)')
   FROM information_schema.REFERENTIAL_CONSTRAINTS r
   JOIN information_schema.KEY_COLUMN_USAGE k
     ON k.CONSTRAINT_SCHEMA = r.CONSTRAINT_SCHEMA
    AND k.CONSTRAINT_NAME = r.CONSTRAINT_NAME
    AND k.TABLE_NAME = r.TABLE_NAME
  WHERE r.CONSTRAINT_SCHEMA = @bd AND r.TABLE_NAME = 'mensagem'
-   AND k.COLUMN_NAME = 'remetente_id' AND r.DELETE_RULE = 'SET NULL'
-UNION ALL
-SELECT 'idx_mensagem_coleta_id (consulta de delta do polling)',
-       IF(COUNT(*) > 0, 'ok', 'FALTA')
+   AND k.COLUMN_NAME = 'remetente_id' AND r.DELETE_RULE = 'SET NULL');
+
+SET @c11 := (SELECT IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.STATISTICS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem'
-   AND INDEX_NAME = 'idx_mensagem_coleta_id'
-UNION ALL
-SELECT 'idx_mensagem_coleta_criado continua existindo',
-       IF(COUNT(*) > 0, 'ok', 'FALTA')
+   AND INDEX_NAME = 'idx_mensagem_coleta_id');
+
+SET @c12 := (SELECT IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.STATISTICS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'mensagem'
-   AND INDEX_NAME = 'idx_mensagem_coleta_criado';
+   AND INDEX_NAME = 'idx_mensagem_coleta_criado');
+
+SELECT 'mensagem: as 5 colunas novas do schema.prisma' AS item, @c2 AS situacao
+UNION ALL
+SELECT 'mensagem.tipo: enum usuario,sistema na ordem certa' AS item, @c3 AS situacao
+UNION ALL
+SELECT 'mensagem.tipo: NOT NULL com default usuario' AS item, @c4 AS situacao
+UNION ALL
+SELECT 'mensagem.evento: os 6 valores na ordem do schema.prisma' AS item, @c5 AS situacao
+UNION ALL
+SELECT 'mensagem.anexo_conteudo e LONGTEXT (data URL nao cabe em TEXT)' AS item, @c6 AS situacao
+UNION ALL
+SELECT 'mensagem.remetente_id aceita NULL (mensagem de sistema)' AS item, @c7 AS situacao
+UNION ALL
+SELECT 'mensagem.texto aceita NULL (mensagem so com imagem)' AS item, @c8 AS situacao
+UNION ALL
+SELECT 'mensagem.remetente_id tem UMA foreign key' AS item, @c9 AS situacao
+UNION ALL
+SELECT 'e ela e ON DELETE SET NULL (apagar usuario nao apaga a conversa)' AS item, @c10 AS situacao
+UNION ALL
+SELECT 'idx_mensagem_coleta_id (consulta de delta do polling)' AS item, @c11 AS situacao
+UNION ALL
+SELECT 'idx_mensagem_coleta_criado continua existindo' AS item, @c12 AS situacao;
 
 -- Linhas sem autor que não são de sistema. Tem de dar zero: antes
 -- desta migration remetente_id era NOT NULL, então nenhuma linha
