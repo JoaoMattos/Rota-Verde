@@ -456,7 +456,7 @@ SELECT 'mensagem.tipo: enum usuario,sistema na ordem certa' AS item, @c3 AS situ
 UNION ALL
 SELECT 'mensagem.tipo: NOT NULL com default usuario' AS item, @c4 AS situacao
 UNION ALL
-SELECT 'mensagem.evento: os 6 valores na ordem do schema.prisma' AS item, @c5 AS situacao
+SELECT 'mensagem.evento: os 7 valores na ordem do schema.prisma' AS item, @c5 AS situacao
 UNION ALL
 SELECT 'mensagem.anexo_conteudo e LONGTEXT (data URL nao cabe em TEXT)' AS item, @c6 AS situacao
 UNION ALL
