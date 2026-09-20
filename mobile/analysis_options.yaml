@@ -70,3 +70,5 @@ linter:
     require_trailing_commas: true
     sort_child_properties_last: true
     directives_ordering: true
+    use_null_aware_elements: false
+

@@ -1,0 +1,44 @@
+import '../api_client.dart';
+import '../api_exceptions.dart';
+
+class ColetasApi {
+  const ColetasApi(this._client);
+  final ApiClient _client;
+
+  Future<dynamic> getColetas({
+    String? status,
+    int? geradorId,
+    int page = 1,
+    int limit = 20,
+  }) => _client.get(
+    'coletas',
+    query: {
+      'status': status,
+      'gerador_id': geradorId,
+      'page': page,
+      'limit': limit,
+    },
+  );
+  Future<dynamic> getColetaById(int id) => _client.get('coletas/$id');
+
+  /// Valores monetários do corpo devem ser inteiros em centavos.
+  Future<dynamic> createColeta(Map<String, dynamic> data) =>
+      _client.post('coletas', body: data);
+
+  /// Não confundir edição de conteúdo com PATCH /coletas/:id/status.
+  Future<dynamic> updateColeta(int id, Map<String, dynamic> data) =>
+      Future.error(
+        const ApiException(
+          'Edição de coletas ainda não está disponível no backend.',
+        ),
+      );
+  Future<dynamic> deleteColeta(int id) => Future.error(
+    const ApiException(
+      'Exclusão de coletas ainda não está disponível no backend.',
+    ),
+  );
+  Future<dynamic> getMinhasColetas({int page = 1, int limit = 20}) async {
+    final user = await _client.get('users/me') as Map<String, dynamic>;
+    return getColetas(geradorId: user['id'] as int, page: page, limit: limit);
+  }
+}
