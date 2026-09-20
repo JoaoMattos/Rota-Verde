@@ -64,6 +64,33 @@
 -- aplicado. Leia a saída antes de dar a migração por concluída.
 -- =============================================================
 
+-- -------------------------------------------------------------
+-- REGRA DESTE ARQUIVO: NENHUM SELECT DE TOPO LÊ information_schema
+--
+-- Toda consulta ao catálogo entra como subconsulta de
+-- `SET @x := (SELECT ... FROM information_schema....)`, e a saída
+-- legível monta-se depois, lendo só as variáveis.
+--
+-- Não é estilo. É o que faz o arquivo rodar no phpMyAdmin.
+--
+-- Descoberto em 19/09/2026, importando isto no cPanel da HostGator:
+-- ao ver um SELECT de topo apontando para information_schema, o
+-- phpMyAdmin troca o contexto da conexão para aquele banco. Na
+-- instrução seguinte ele emite `USE information_schema`, e o usuário
+-- efêmero do cPanel não tem permissão lá:
+--
+--     #1044 - Acesso negado para o usuário 'cpses_...'@'localhost'
+--             ao banco de dados 'information_schema'
+--
+-- A importação morre na primeira guarda. Subconsulta dentro de SET
+-- não dispara a troca — é o que a migration do fluxo de compra já
+-- fazia, e por isso ela passou.
+--
+-- É também a explicação do defeito de 15/09, quando a conferência
+-- disse FALTA para tabela que existia: era o mesmo desvio de
+-- contexto, só que no fim do arquivo, depois de o DDL já ter rodado.
+-- -------------------------------------------------------------
+
 SET NAMES utf8mb4;
 
 -- -------------------------------------------------------------
@@ -88,15 +115,17 @@ SET @bd := DATABASE();
 -- pare aqui — o que vem depois vai falhar com #1046 de qualquer jeito.
 SELECT CONCAT('Aplicando no banco: ',
               IFNULL(@bd, '>>> NENHUM BANCO SELECIONADO — PARE <<<')) AS passo;
-
 -- Segunda coisa: a dependência. Sem a tabela `pagamento`, a FK
 -- fk_documento_pagamento não tem como ser criada, e o módulo de
 -- documentos não tem o que observar para emitir.
-SELECT IF(COUNT(*) > 0,
+
+SET @c1 := (SELECT IF(COUNT(*) > 0,
           'Dependencia ok: tabela pagamento existe',
-          '>>> FALTA RODAR migration-fluxo-compra-completo.sql ANTES — PARE <<<') AS passo
+          '>>> FALTA RODAR migration-fluxo-compra-completo.sql ANTES — PARE <<<') 
   FROM information_schema.TABLES
- WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'pagamento';
+ WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'pagamento');
+
+SELECT @c1 AS item, '' AS situacao;
 
 -- =============================================================
 -- BLOCO 1: Campos fiscais da empresa
@@ -396,89 +425,101 @@ MODIFY COLUMN tipo ENUM(
 -- =============================================================
 
 SELECT 'CONFERENCIA DA MIGRATION' AS '';
-
-SELECT 'empresa: inscricao_estadual, codigo_ibge, crt' AS item,
-       IF(COUNT(*) = 3, 'ok', CONCAT('FALTA (', COUNT(*), ' de 3)')) AS situacao
+SET @c2 := (SELECT IF(COUNT(*) = 3, 'ok', CONCAT('FALTA (', COUNT(*), ' de 3)')) 
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'empresa'
-   AND COLUMN_NAME IN ('inscricao_estadual','codigo_ibge','crt')
-UNION ALL
-SELECT 'tabelas documento, documento_evento',
-       IF(COUNT(*) = 2, 'ok', CONCAT('FALTA (', COUNT(*), ' de 2)'))
+   AND COLUMN_NAME IN ('inscricao_estadual','codigo_ibge','crt'));
+
+SET @c3 := (SELECT IF(COUNT(*) = 2, 'ok', CONCAT('FALTA (', COUNT(*), ' de 2)'))
   FROM information_schema.TABLES
  WHERE TABLE_SCHEMA = @bd
-   AND TABLE_NAME IN ('documento','documento_evento')
-UNION ALL
-SELECT 'documento: as 24 colunas do schema.prisma',
-       IF(COUNT(*) = 24, 'ok', CONCAT('FALTA (', COUNT(*), ' de 24)'))
+   AND TABLE_NAME IN ('documento','documento_evento'));
+
+SET @c4 := (SELECT IF(COUNT(*) = 24, 'ok', CONCAT('FALTA (', COUNT(*), ' de 24)'))
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'documento'
    AND COLUMN_NAME IN ('id','coleta_id','pagamento_id','transacao_id','tipo',
                        'situacao','ambiente','provedor','simulado','aviso',
                        'numero','serie','chave_acesso','codigo_barras','protocolo',
                        'conteudo','content_type','valor_total','pendencias',
-                       'motivo_recusa','tentativa','emitido_em','criado_em','atualizado_em')
-UNION ALL
-SELECT 'documento_evento: as 9 colunas do schema.prisma',
-       IF(COUNT(*) = 9, 'ok', CONCAT('FALTA (', COUNT(*), ' de 9)'))
+                       'motivo_recusa','tentativa','emitido_em','criado_em','atualizado_em'));
+
+SET @c5 := (SELECT IF(COUNT(*) = 9, 'ok', CONCAT('FALTA (', COUNT(*), ' de 9)'))
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'documento_evento'
    AND COLUMN_NAME IN ('id','documento_id','de','para','ator','ator_id',
-                       'simulado','detalhe','criado_em')
-UNION ALL
-SELECT 'documento.documento_vivo (coluna gerada, so no banco)',
-       IF(COUNT(*) > 0, 'ok', 'FALTA')
+                       'simulado','detalhe','criado_em'));
+
+SET @c6 := (SELECT IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'documento'
-   AND COLUMN_NAME = 'documento_vivo'
-UNION ALL
-SELECT 'uk_documento_vivo (impede duas emissoes vivas do mesmo tipo)',
-       IF(COUNT(*) > 0, 'ok', 'FALTA')
+   AND COLUMN_NAME = 'documento_vivo');
+
+SET @c7 := (SELECT IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.STATISTICS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'documento'
-   AND INDEX_NAME = 'uk_documento_vivo'
-UNION ALL
-SELECT 'fk_documento_coleta',
-       IF(COUNT(*) > 0, 'ok', 'FALTA')
+   AND INDEX_NAME = 'uk_documento_vivo');
+
+SET @c8 := (SELECT IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.TABLE_CONSTRAINTS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'documento'
-   AND CONSTRAINT_NAME = 'fk_documento_coleta'
-UNION ALL
-SELECT 'fk_documento_pagamento (exige a migration do fluxo de compra)',
-       IF(COUNT(*) > 0, 'ok', 'FALTA')
+   AND CONSTRAINT_NAME = 'fk_documento_coleta');
+
+SET @c9 := (SELECT IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.TABLE_CONSTRAINTS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'documento'
-   AND CONSTRAINT_NAME = 'fk_documento_pagamento'
-UNION ALL
-SELECT 'fk_documento_evento_documento',
-       IF(COUNT(*) > 0, 'ok', 'FALTA')
+   AND CONSTRAINT_NAME = 'fk_documento_pagamento');
+
+SET @c10 := (SELECT IF(COUNT(*) > 0, 'ok', 'FALTA')
   FROM information_schema.TABLE_CONSTRAINTS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'documento_evento'
-   AND CONSTRAINT_NAME = 'fk_documento_evento_documento'
-UNION ALL
-SELECT 'indices idx_documento_coleta, idx_documento_situacao, idx_documento_tipo',
-       IF(COUNT(DISTINCT INDEX_NAME) = 3, 'ok', CONCAT('FALTA (', COUNT(DISTINCT INDEX_NAME), ' de 3)'))
+   AND CONSTRAINT_NAME = 'fk_documento_evento_documento');
+
+SET @c11 := (SELECT IF(COUNT(DISTINCT INDEX_NAME) = 3, 'ok', CONCAT('FALTA (', COUNT(DISTINCT INDEX_NAME), ' de 3)'))
   FROM information_schema.STATISTICS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'documento'
-   AND INDEX_NAME IN ('idx_documento_coleta','idx_documento_situacao','idx_documento_tipo')
-UNION ALL
-SELECT 'notificacao.tipo com os 27 valores',
-       IF((LENGTH(COLUMN_TYPE) - LENGTH(REPLACE(COLUMN_TYPE, ',', ''))) + 1 = 27,
+   AND INDEX_NAME IN ('idx_documento_coleta','idx_documento_situacao','idx_documento_tipo'));
+
+SET @c12 := (SELECT IF((LENGTH(COLUMN_TYPE) - LENGTH(REPLACE(COLUMN_TYPE, ',', ''))) + 1 = 27,
           'ok',
           CONCAT('FALTA (', (LENGTH(COLUMN_TYPE) - LENGTH(REPLACE(COLUMN_TYPE, ',', ''))) + 1, ' de 27)'))
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'notificacao'
-   AND COLUMN_NAME = 'tipo'
-UNION ALL
+   AND COLUMN_NAME = 'tipo');
+
 -- Não basta contar 27: os dois novos têm de estar NO FIM. Se esta
 -- linha disser FALTA e a de cima disser ok, alguém reordenou o
 -- ENUM e as notificações já gravadas estão com o sentido trocado.
-SELECT 'notificacao.tipo: documento_emitido e documento_falhou NO FIM',
-       IF(RIGHT(COLUMN_TYPE, 61) = '''pagamento_estornado'',''documento_emitido'',''documento_falhou'')',
+
+SET @c13 := (SELECT IF(RIGHT(COLUMN_TYPE, 61) = '''pagamento_estornado'',''documento_emitido'',''documento_falhou'')',
           'ok', 'FALTA (confira a ORDEM da lista antes de mexer)')
   FROM information_schema.COLUMNS
  WHERE TABLE_SCHEMA = @bd AND TABLE_NAME = 'notificacao'
-   AND COLUMN_NAME = 'tipo';
+   AND COLUMN_NAME = 'tipo');
+
+SELECT 'empresa: inscricao_estadual, codigo_ibge, crt' AS item, @c2 AS situacao
+UNION ALL
+SELECT 'tabelas documento, documento_evento' AS item, @c3 AS situacao
+UNION ALL
+SELECT 'documento: as 24 colunas do schema.prisma' AS item, @c4 AS situacao
+UNION ALL
+SELECT 'documento_evento: as 9 colunas do schema.prisma' AS item, @c5 AS situacao
+UNION ALL
+SELECT 'documento.documento_vivo (coluna gerada, so no banco)' AS item, @c6 AS situacao
+UNION ALL
+SELECT 'uk_documento_vivo (impede duas emissoes vivas do mesmo tipo)' AS item, @c7 AS situacao
+UNION ALL
+SELECT 'fk_documento_coleta' AS item, @c8 AS situacao
+UNION ALL
+SELECT 'fk_documento_pagamento (exige a migration do fluxo de compra)' AS item, @c9 AS situacao
+UNION ALL
+SELECT 'fk_documento_evento_documento' AS item, @c10 AS situacao
+UNION ALL
+SELECT 'indices idx_documento_coleta, idx_documento_situacao, idx_documento_tipo' AS item, @c11 AS situacao
+UNION ALL
+SELECT 'notificacao.tipo com os 27 valores' AS item, @c12 AS situacao
+UNION ALL
+SELECT 'notificacao.tipo: documento_emitido e documento_falhou NO FIM' AS item, @c13 AS situacao;
 
 -- Documentos que nasceram sem marca de simulação. Tem de dar
 -- zero: enquanto não houver certificado A1 nem credencial FEAM,
