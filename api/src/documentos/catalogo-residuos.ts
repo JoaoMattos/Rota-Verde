@@ -200,10 +200,38 @@ function tecnologiaPara(categoria: string): string {
   return 'Reciclagem';
 }
 
-function cfopPara(ufOrigem: string, ufDestino: string): string {
+/**
+ * A ÚNICA definição de "operação interna" do sistema.
+ *
+ * Existe porque havia duas, e elas discordavam. `cfopPara` comparava as duas
+ * UFs direto: com as duas vazias, `'' === ''` dava interna e o CFOP saía
+ * 5101. `montarXmlNfe` exigia as duas preenchidas: com as duas vazias dava
+ * interestadual e o XML saía com `idDest=2` e `CST 90`.
+ *
+ * Resultado, visto num documento emitido de verdade em 20/09/2026: a mesma
+ * nota com CFOP de operação interna e destino interestadual. Nenhuma SEFAZ
+ * aceitaria, e nenhum teste pegava, porque cada metade estava certa sozinha.
+ *
+ * `conhecida` é o que faltava para decidir honestamente. UF vazia não é
+ * "igual", é DESCONHECIDA — e aí a escolha segura é tratar como
+ * interestadual, que é o caminho SEM benefício fiscal. Errar para o lado de
+ * pagar imposto é recuperável; errar para o lado de não pagar é autuação.
+ */
+export function resolverOperacao(
+  ufOrigem: string,
+  ufDestino: string,
+): { interna: boolean; conhecida: boolean } {
   const origem = (ufOrigem ?? '').trim().toUpperCase();
   const destino = (ufDestino ?? '').trim().toUpperCase();
-  return origem === destino ? CFOP_INTERNO : CFOP_INTERESTADUAL;
+  const conhecida = origem.length === 2 && destino.length === 2;
+
+  return { interna: conhecida && origem === destino, conhecida };
+}
+
+function cfopPara(ufOrigem: string, ufDestino: string): string {
+  return resolverOperacao(ufOrigem, ufDestino).interna
+    ? CFOP_INTERNO
+    : CFOP_INTERESTADUAL;
 }
 
 /**

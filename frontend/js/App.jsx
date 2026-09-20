@@ -227,6 +227,71 @@ const App = () => {
         return () => clearInterval(interval);
     }, [auth.token, auth.user]);
 
+    /**
+     * ATUALIZAÇÃO AUTOMÁTICA das telas de lista.
+     *
+     * O polling de notificações acima já recarregava as coletas — mas só
+     * quando chegava uma notificação DESTE usuário sobre UMA COMPRA DELE.
+     * Tudo o que acontece fora disso ficava parado até alguém recarregar a
+     * página: card novo publicado por outro vendedor no mapa, proposta que
+     * mudou de estado, compra que o vendedor aceitou. O autor descreveu o
+     * efeito em 20/09/2026 — "muito arcaico e ruim para o usuário", e é.
+     *
+     * Vale só nas três telas de lista, e não no app inteiro: recarregar a
+     * lista de coletas embaixo de quem está preenchendo o cadastro de resíduo
+     * ou lendo o chat é gastar rede para atrapalhar.
+     *
+     * As três regras são as mesmas do polling do chat, e pelas mesmas razões:
+     *   - só com a aba VISÍVEL, porque aba em segundo plano não tem ninguém
+     *     olhando e a Render é plano gratuito;
+     *   - recarrega NA HORA quando a aba volta a ficar visível, que é
+     *     exatamente quando o usuário quer ver o estado atual;
+     *   - limpa o timer ao trocar de tela, senão cada navegação deixa um
+     *     intervalo vivo e a página passa a disparar várias consultas por
+     *     ciclo.
+     *
+     * 20 s, e não os 5 s do chat: lista de compras não muda a cada segundo, e
+     * cada ciclo aqui é uma consulta que devolve todas as coletas.
+     */
+    useEffect(() => {
+        const TELAS_QUE_ATUALIZAM = ['gestao', 'minhas-compras', 'propostas-recebidas'];
+        if (!auth.token || !auth.user) return;
+        if (TELAS_QUE_ATUALIZAM.indexOf(currentView) === -1) return;
+
+        const INTERVALO_MS = 20000;
+        let timer = null;
+
+        const agendar = () => {
+            clearTimeout(timer);
+            timer = setTimeout(ciclo, INTERVALO_MS);
+        };
+
+        const ciclo = () => {
+            if (document.visibilityState !== 'visible') {
+                agendar();
+                return;
+            }
+            // `recarregarColetas` já engole o próprio erro e avança a marca de
+            // atualização: falha de rede aqui não pode virar mensagem na tela
+            // a cada 20 segundos.
+            recarregarColetas().finally(agendar);
+        };
+
+        const aoVoltarAVer = () => {
+            if (document.visibilityState !== 'visible') return;
+            clearTimeout(timer);
+            ciclo();
+        };
+
+        agendar();
+        document.addEventListener('visibilitychange', aoVoltarAVer);
+
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', aoVoltarAVer);
+        };
+    }, [auth.token, auth.user, currentView]);
+
     // Compras minhas, com transporte terceirizado, que ainda não têm
     // transportadora definida: são as candidatas ao aviso de espera.
     const candidatasEspera = coletas.filter(c =>

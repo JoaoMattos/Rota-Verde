@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -14,6 +15,8 @@ import {
   type TipoLogisticaFinanceiro,
 } from '../comum/calculo-financeiro';
 import { classificar } from './catalogo-residuos';
+import { pesoAproximadoDoTexto } from './peso-do-texto';
+import { gerarPdfDanfe, gerarPdfMtr } from './pdf/gerar-pdf';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import {
@@ -228,6 +231,17 @@ interface ContextoEmissao {
 
 @Injectable()
 export class DocumentosService {
+  /**
+   * As pendências da emissão saem por AQUI, e não pela tela.
+   *
+   * Elas eram desenhadas em cima dos botões de download, em catorze linhas de
+   * linguagem de programador. Quem compra resíduo não causou nenhuma delas e
+   * não resolve nenhuma delas: são lacunas de CADASTRO. Continuam gravadas em
+   * `documento.pendencias`, para auditoria, e agora também no log, que é onde
+   * quem mantém o sistema de fato olha.
+   */
+  private readonly log = new Logger(DocumentosService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     // O adaptador entra por token, como no pagamento: trocar de emissor é
@@ -413,6 +427,46 @@ export class DocumentosService {
       aviso: documento.aviso,
       conteudo: documento.conteudo,
     };
+  }
+
+  /**
+   * O mesmo documento, impresso.
+   *
+   * GERADO AGORA E NAO GUARDADO. O PDF nasce do XML (ou do JSON do MTR) no
+   * momento deste pedido, vai para o navegador e morre. Decidido com o autor
+   * em 20/09/2026, depois de medir: o documento legal e o XML, que ja esta no
+   * banco, e o DANFE e representacao — guardar o PDF seria guardar um derivado
+   * do que ja se guarda. Ver o cabecalho de `pdf/gerar-pdf.ts` e a issue #3.
+   *
+   * A autorizacao e a MESMA de `obterConteudo`: participante da coleta. Nao
+   * reescrita aqui — reusada, porque duas checagens de acesso para o mesmo
+   * documento sao duas chances de divergir.
+   */
+  async obterPdf(documentoId: number, usuarioId: number) {
+    const documento = await this.obterConteudo(documentoId, usuarioId);
+
+    const arquivo =
+      documento.tipo === 'nfe'
+        ? await gerarPdfDanfe(documento.conteudo)
+        : await gerarPdfMtr(documento.conteudo, await this.codigoBarrasDe(documentoId));
+
+    return {
+      arquivo,
+      // O nome do arquivo troca a extensao do original: o usuario baixa
+      // `nfe-simulada-<chave>.pdf` ao lado de `nfe-simulada-<chave>.xml`, e os
+      // dois se reconhecem como o mesmo documento.
+      nomeArquivo: documento.nomeArquivo.replace(/\.(xml|json)$/i, '') + '.pdf',
+      simulado: documento.simulado,
+    };
+  }
+
+  /** Só o código de barras, para o impresso do MTR. */
+  private async codigoBarrasDe(documentoId: number): Promise<string | null> {
+    const d = await this.prisma.documento.findUnique({
+      where: { id: documentoId },
+      select: { codigoBarras: true },
+    });
+    return d?.codigoBarras ?? null;
   }
 
   // ============================================================
@@ -835,6 +889,13 @@ export class DocumentosService {
       'CFOP, CST e enquadramento tributário não foram validados por contador: a classificação fiscal deste documento é leitura de programador.',
     );
 
+    if (pendencias.length > 0) {
+      this.log.warn(
+        `Coleta ${coleta.id}: documento montado com ${pendencias.length} pendência(s) de cadastro — ` +
+          pendencias.join(' | '),
+      );
+    }
+
     // O TOTAL DO DOCUMENTO NÃO É O TOTAL QUE O COMPRADOR PAGOU.
     //
     // O comprador paga material + 1% de comissão + frete. A comissão é receita
@@ -1165,6 +1226,7 @@ export class DocumentosService {
     fechamento: FechamentoFinanceiro,
     pendencias: string[],
   ): ItemFiscal[] {
+    const coletaQuantidadeTexto = String(coleta?.quantidadeEstimada ?? '').trim();
     const materiais: any[] = Array.isArray(coleta.materiais)
       ? coleta.materiais
       : [];
@@ -1235,11 +1297,44 @@ export class DocumentosService {
     const somaBases = pesos.reduce((soma, p) => soma + p.base, 0);
     const somaQuantidades = pesos.reduce((soma, p) => soma + p.quantidade, 0);
 
+    let somaQuantidadesFinal = somaQuantidades;
+
     if (somaQuantidades <= 0) {
-      acrescentarPendencia(
-        pendencias,
-        'Nenhum material desta compra tem peso informado: o documento sai com quantidade zero, e o MTR-MG precisa da massa real.',
-      );
+      // ÚLTIMO RECURSO: a quantidade que o vendedor digitou no card.
+      //
+      // `Material.quantidadeEstimadaKg` é a coluna certa e quase nunca está
+      // preenchida — o cadastro pede a quantidade como TEXTO LIVRE, em
+      // `Coleta.quantidadeEstimada`, com coisas como "2", "1kg" ou
+      // "Aprox. 50kg, 2 sacolas". Até 20/09/2026 esse texto era ignorado e o
+      // documento saía com `qCom 0.0000`; o autor viu isso no XML de uma
+      // emissão real.
+      //
+      // Um documento com massa aproximada, declarada como aproximada, é mais
+      // útil que um documento com massa zero — que é um valor impossível, não
+      // uma estimativa. A pendência continua, com texto diferente: o
+      // MTR-MG exige massa real, e isto não é massa real.
+      const doTexto = pesoAproximadoDoTexto(coletaQuantidadeTexto);
+
+      if (doTexto > 0) {
+        // Dividido igualmente: sem peso por material não há como repartir de
+        // outro jeito, e concentrar tudo no primeiro seria pior — daria a um
+        // item um peso que o vendedor nunca atribuiu a ele.
+        const porMaterial = doTexto / materiais.length;
+        for (const p of pesos) p.quantidade = porMaterial;
+        somaQuantidadesFinal = doTexto;
+
+        acrescentarPendencia(
+          pendencias,
+          `Peso APROXIMADO, lido do texto livre do anúncio ("${coletaQuantidadeTexto}"): ` +
+            'nenhum material tem quantidade cadastrada em quilos. O MTR-MG exige massa real, ' +
+            'e este valor não serve para a emissão oficial.',
+        );
+      } else {
+        acrescentarPendencia(
+          pendencias,
+          'Nenhum material desta compra tem peso informado: o documento sai com quantidade zero, e o MTR-MG precisa da massa real.',
+        );
+      }
     }
 
     const total = fechamento.valorMaterial;
@@ -1256,8 +1351,8 @@ export class DocumentosService {
         valorLinha = total - distribuido;
       } else if (somaBases > 0) {
         valorLinha = Math.round((total * base) / somaBases);
-      } else if (somaQuantidades > 0) {
-        valorLinha = Math.round((total * quantidade) / somaQuantidades);
+      } else if (somaQuantidadesFinal > 0) {
+        valorLinha = Math.round((total * quantidade) / somaQuantidadesFinal);
       } else {
         valorLinha = Math.round(total / materiais.length);
       }

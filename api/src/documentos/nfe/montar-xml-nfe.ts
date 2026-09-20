@@ -1,3 +1,4 @@
+import { resolverOperacao } from '../catalogo-residuos';
 import {
   EntradaEmissao,
   ItemFiscal,
@@ -503,11 +504,17 @@ export function montarXmlNfe(entrada: EntradaEmissao, chave: string): string {
 
   const ufEmitente = texto(emitente?.endereco?.uf, 2).toUpperCase();
   const ufDestinatario = texto(destinatario?.endereco?.uf, 2).toUpperCase();
-  // Sem UF dos dois lados não dá para afirmar que é interestadual; tratar como
-  // interna seria aplicar diferimento sem base. Na dúvida, o caminho é o que
-  // NÃO concede benefício: interestadual, com a lacuna declarada em infCpl.
-  const operacaoInterna =
-    !!ufEmitente && !!ufDestinatario && ufEmitente === ufDestinatario;
+  // A decisão vem de `resolverOperacao`, do catálogo, e NÃO é recalculada
+  // aqui. Era recalculada, com outra regra, e as duas discordavam quando a UF
+  // estava vazia: o CFOP saía 5101 (interna) e o resto do XML saía como
+  // interestadual. A nota de 20/09/2026 saiu assim.
+  //
+  // Enquanto houver duas contas para a mesma pergunta, elas vão divergir de
+  // novo. Uma conta, um lugar.
+  const { interna: operacaoInterna } = resolverOperacao(
+    ufEmitente,
+    ufDestinatario,
+  );
 
   const itens = Array.isArray(entrada.itens) ? entrada.itens : [];
   const detalhes = itens.map((item, indice) =>

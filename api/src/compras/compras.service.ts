@@ -1,11 +1,12 @@
 import {
-  Injectable,
-  Inject,
-  forwardRef,
-  NotFoundException,
   BadRequestException,
   ForbiddenException,
   HttpException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  forwardRef,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PagamentosService } from '../pagamentos/pagamentos.service';
@@ -58,6 +59,8 @@ const AVISO_PAGAMENTO_PENDENTE =
 
 @Injectable()
 export class ComprasService {
+  private readonly log = new Logger(ComprasService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     // forwardRef porque os dois módulos se chamam: compras libera o pagamento
@@ -516,7 +519,25 @@ export class ComprasService {
   // AGENDAMENTO (Sprint 2)
   // ============================================================
 
-  async agendarColeta(coletaId: number, compradorId: number, disponibilidadeId: number) {
+  /**
+   * O comprador escolhe data, hora E COMO O MATERIAL SAI, de uma vez só.
+   *
+   * O `tipoLogistica` passou a entrar aqui em 20/09/2026. Antes a escolha
+   * acontecia só depois do aceite do vendedor, numa segunda tela, e o autor
+   * relatou o efeito ao usar o sistema: ele escolhia a modalidade no card,
+   * esperava o vendedor aceitar, e o sistema perguntava de novo — como se a
+   * primeira resposta não tivesse existido.
+   *
+   * Quando a janela reservada oferece uma modalidade só, ela é adotada sem
+   * perguntar nada: não há escolha a fazer, e transformar isso numa pergunta
+   * é fabricar trabalho para o usuário.
+   */
+  async agendarColeta(
+    coletaId: number,
+    compradorId: number,
+    disponibilidadeId: number,
+    tipoLogistica?: string | null,
+  ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
     });
@@ -603,11 +624,33 @@ export class ComprasService {
     const expiraEm = new Date();
     expiraEm.setHours(expiraEm.getHours() + PRAZO_ACEITE_VENDEDOR_HORAS);
 
+    // A modalidade fica gravada JÁ AQUI, para não haver segunda pergunta.
+    //
+    // Duas fontes, nesta ordem: a que o comprador escolheu no card, e — se
+    // ele não escolheu — a única que a janela oferece. Se a janela oferece
+    // mais de uma e nada veio, aí sim fica nulo e a tela de Minhas Compras
+    // pergunta, porque aí existe uma escolha de verdade a fazer.
+    //
+    // Escolha fora do que a janela oferece é IGNORADA, não recusada: o
+    // agendamento segue, e a modalidade fica para a etapa seguinte. Recusar o
+    // agendamento inteiro por causa disso travava o comprador numa tela sem
+    // saída.
+    const escolhido = (tipoLogistica ?? '').trim();
+    const modalidadeDefinida =
+      escolhido && tiposLogistica.includes(escolhido)
+        ? escolhido
+        : tiposLogistica.length === 1
+          ? tiposLogistica[0]
+          : null;
+
     const updated = await this.prisma.coleta.update({
       where: { id: coletaId },
       data: {
         agendadaPara,
         expiraEm,
+        ...(modalidadeDefinida
+          ? { tipoLogistica: modalidadeDefinida as any }
+          : {}),
       },
       include: {
         materiais: true,
@@ -1015,9 +1058,23 @@ export class ComprasService {
         );
       }
 
+      // A janela NÃO barra mais a escolha da modalidade.
+      //
+      // Barrava, e o autor topou com isso em 20/09/2026: a compra parava com
+      // "Tipo de logística 'retirada' não está disponível neste horário", sem
+      // caminho nenhum para frente — a tela oferecia as três, o servidor
+      // recusava depois, e o comprador ficava preso.
+      //
+      // A decisão dele, e é a certa: o horário cadastrado pelo vendedor diz
+      // em que condições ELE consegue atender, e isso é motivo para impedir a
+      // CONFIRMAÇÃO de uma retirada fora de hora — não para impedir o
+      // comprador de escolher e seguir. A operação continua; a divergência
+      // fica registrada para quem for executá-la resolver com a outra parte.
       if (!tiposDisponiveis.includes(data.tipoLogistica)) {
-        throw new BadRequestException(
-          `Tipo de logística '${data.tipoLogistica}' não está disponível neste horário. Opções: ${tiposDisponiveis.join(', ')}`,
+        this.log.warn(
+          `Coleta ${coletaId}: modalidade '${data.tipoLogistica}' fora do que a ` +
+            `janela reservada oferece (${tiposDisponiveis.join(', ')}). ` +
+            'Seguindo assim mesmo, por decisão de produto.',
         );
       }
     }

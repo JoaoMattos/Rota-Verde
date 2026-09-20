@@ -16,15 +16,17 @@
  *   P = preço do material   F = preço do frete definido pelo vendedor
  *
  *   retirada          comprador P + 1%P        vendedor P - 1%P
- *   entrega_gerador   comprador P + 1%P + F    vendedor P - 1%P + F - 1%F
+ *   entrega_gerador   comprador P + 1%P + F    vendedor P - 1%P + F
  *   terceirizada      comprador P + 1%P + F    vendedor P - 1%P    transportadora F - 1%F
  *
- * A comissão de 1% do comprador incide só sobre P, nunca sobre o frete: o frete
- * já carrega a própria fatia de 1%, e cobrar as duas seria bitributar a mesma
- * perna da operação.
+ * A comissão de 1% do comprador incide só sobre P, nunca sobre o frete.
  *
- * Quem transporta paga o 1% do transporte. Na entrega pelo vendedor quem
- * transporta é o próprio vendedor, então o 1% sai dele.
+ * O 1% do transporte incide SÓ na terceirizada, e sai de quem presta o
+ * serviço: a transportadora. Corrigido pelo autor em 20/09/2026. Até então
+ * também incidia na entrega pelo vendedor, o que estava errado quanto ao fato
+ * gerador — a plataforma cobra por intermediar transporte, e ali não há
+ * transporte intermediado. Empresa com frota própria só reaproveita um
+ * caminhão que já ia rodar.
  */
 
 export type TipoLogisticaFinanceiro =
@@ -110,17 +112,26 @@ export function calcularFechamento(
 
   const comissaoComprador = fatia(P, TAXA_COMPRA);
   const comissaoVendedor = fatia(P, TAXA_VENDA);
-  const comissaoTransporte = temFrete ? fatia(freteCobrado, TAXA_TRANSPORTE) : 0;
+
+  // O 1% do transporte incide SÓ quando o frete é de terceiro.
+  //
+  // Regra corrigida pelo autor em 20/09/2026, depois de usar o sistema. Antes
+  // ela também incidia na entrega pelo vendedor, sob o raciocínio de que ali
+  // "quem transporta é o próprio vendedor". O raciocínio estava errado quanto
+  // ao fato gerador: a plataforma cobra por intermediar um serviço de
+  // transporte, e na entrega pelo vendedor não há serviço intermediado
+  // nenhum. Empresa com frota própria — um CD, por exemplo — está só
+  // reaproveitando um caminhão que já ia rodar, e cobrar 1% disso é cobrar
+  // por um serviço que a plataforma não prestou.
+  const comissaoTransporte =
+    fretePagoTerceiro > 0 ? fatia(fretePagoTerceiro, TAXA_TRANSPORTE) : 0;
 
   const totalComprador = P + comissaoComprador + freteCobrado;
 
   // O vendedor sempre recebe o material menos o 1% da venda. Quando é ele quem
-  // entrega, soma o frete que o comprador pagou e paga o 1% do transporte,
-  // porque nessa modalidade o transportador é ele.
-  const liquidoVendedor =
-    P -
-    comissaoVendedor +
-    (freteAbsorvidoVendedor > 0 ? freteAbsorvidoVendedor - comissaoTransporte : 0);
+  // entrega, soma o frete INTEIRO que o comprador pagou: o frete é dele, e a
+  // plataforma não tira fatia de transporte que ela não intermediou.
+  const liquidoVendedor = P - comissaoVendedor + freteAbsorvidoVendedor;
 
   const liquidoTransportadora =
     fretePagoTerceiro > 0 ? fretePagoTerceiro - comissaoTransporte : 0;

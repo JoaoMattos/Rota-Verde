@@ -104,21 +104,21 @@ const EditProfileModal = ({ isOpen, onClose, onSave, currentUser }) => {
     return (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black bg-opacity-50 transition-opacity p-4">
             <Card className="w-full max-w-lg mx-auto relative max-h-[95vh] overflow-y-auto">
-                <h2 className="text-2xl font-bold text-gray-800 mb-6">Editar Perfil</h2>
-                <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-2xl" disabled={isLoading}>&times;</button>
-                {error && <p className="bg-red-100 text-red-700 p-3 rounded-lg mb-4 text-center">{error}</p>}
+                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-6">Editar Perfil</h2>
+                <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 dark:text-gray-500 hover:text-gray-600 text-2xl" disabled={isLoading}>&times;</button>
+                {error && <p className="bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 p-3 rounded-lg mb-4 text-center">{error}</p>}
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div><label className="block text-sm font-medium text-gray-700 mb-1">Nome Completo</label><input type="text" required className="w-full px-4 py-3 border rounded-lg" value={fullName} onChange={e => setFullName(e.target.value)} /></div>
-                    <div><label className="block text-sm font-medium text-gray-700 mb-1">Email</label><input type="email" required className="w-full px-4 py-3 border rounded-lg" value={email} onChange={e => setEmail(e.target.value)} /></div>
+                    <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nome Completo</label><input type="text" required className="w-full px-4 py-3 border rounded-lg" value={fullName} onChange={e => setFullName(e.target.value)} /></div>
+                    <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label><input type="email" required className="w-full px-4 py-3 border rounded-lg" value={email} onChange={e => setEmail(e.target.value)} /></div>
                     {currentUser.role === 'Pessoa Fisica' ? (
-                        <div><label className="block text-sm font-medium text-gray-700 mb-1">CPF</label><input type="text" className="w-full px-4 py-3 border rounded-lg bg-gray-100 text-gray-500" value={currentUser.cpf || ''} disabled readOnly /></div>
+                        <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">CPF</label><input type="text" className="w-full px-4 py-3 border rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400" value={currentUser.cpf || ''} disabled readOnly /></div>
                     ) : (
-                        <div><label className="block text-sm font-medium text-gray-700 mb-1">CNPJ</label><input type="text" className="w-full px-4 py-3 border rounded-lg bg-gray-100 text-gray-500" value={currentUser.cnpj || ''} disabled readOnly /></div>
+                        <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">CNPJ</label><input type="text" className="w-full px-4 py-3 border rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400" value={currentUser.cnpj || ''} disabled readOnly /></div>
                     )}
                     <hr className="my-4" />
-                    <h3 className="text-lg font-semibold text-gray-700">Endereço</h3>
+                    <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300">Endereço</h3>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">CEP</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">CEP</label>
                         <input
                             type="text"
                             placeholder={isFetchingCep ? "Buscando..." : "CEP"}
@@ -131,7 +131,7 @@ const EditProfileModal = ({ isOpen, onClose, onSave, currentUser }) => {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Endereço</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Endereço</label>
                         <input
                             type="text"
                             placeholder="Endereço (Rua, Bairro, Cidade)"
@@ -143,7 +143,7 @@ const EditProfileModal = ({ isOpen, onClose, onSave, currentUser }) => {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Número</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Número</label>
                         <input
                             type="text"
                             placeholder="Número"
@@ -155,7 +155,7 @@ const EditProfileModal = ({ isOpen, onClose, onSave, currentUser }) => {
                     </div>
 
                     <div className="flex justify-end pt-4 space-x-3">
-                        <button type="button" onClick={onClose} disabled={isLoading} className="px-4 py-2 bg-gray-200 text-gray-800 font-semibold rounded-lg hover:bg-gray-300">Cancelar</button>
+                        <button type="button" onClick={onClose} disabled={isLoading} className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100 font-semibold rounded-lg hover:bg-gray-300">Cancelar</button>
                         <button type="submit" disabled={isLoading || isFetchingCep} className="px-4 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">{isLoading ? 'Salvando...' : 'Salvar Alterações'}</button>
                     </div>
                 </form>

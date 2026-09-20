@@ -363,11 +363,16 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
-    agendarColeta: async (coletaId, disponibilidadeId) => {
+    // `tipoLogistica` entra JUNTO com a data: é a mesma decisão do comprador,
+    // tomada na mesma tela, e mandá-la aqui é o que faz o sistema parar de
+    // perguntar de novo depois que o vendedor aceita.
+    agendarColeta: async (coletaId, disponibilidadeId, tipoLogistica) => {
+        const corpo = { disponibilidadeId };
+        if (tipoLogistica) corpo.tipoLogistica = tipoLogistica;
         const response = await fetch(`${API_BASE_URL}/compras/${coletaId}/agendar`, {
             method: 'POST',
             headers: getAuthHeaders(),
-            body: JSON.stringify({ disponibilidadeId })
+            body: JSON.stringify(corpo)
         });
         return await handleResponse(response);
     },
@@ -529,6 +534,42 @@ const fakeApi = {
             headers: getAuthHeaders()
         });
         return await handleResponse(response);
+    },
+
+    // O PDF vem como ARQUIVO, não embrulhado em JSON como o XML acima.
+    //
+    // A diferença é proposital e está explicada no controller: o XML vai
+    // embrulhado para o navegador não tratar um documento simulado como
+    // documento fiscal; o PDF já carrega a tarja de "SEM VALOR FISCAL"
+    // impressa na primeira página, então se explica sozinho ao ser aberto.
+    //
+    // Devolve { blob, nomeArquivo }. Não usa handleResponse porque a resposta
+    // não é JSON — mas o corpo de ERRO é, e por isso o caminho de falha lê
+    // como texto e tenta interpretar antes de desistir.
+    baixarDocumentoPdf: async (documentoId) => {
+        const response = await fetch(`${API_BASE_URL}/documentos/item/${documentoId}/pdf`, {
+            headers: getAuthHeaders()
+        });
+
+        if (!response.ok) {
+            const texto = await response.text().catch(() => '');
+            let mensagem = `Erro ${response.status}`;
+            try {
+                const corpo = JSON.parse(texto);
+                if (corpo && corpo.message) {
+                    mensagem = Array.isArray(corpo.message) ? corpo.message.join(', ') : corpo.message;
+                }
+            } catch (e) { /* corpo não é JSON: fica a mensagem genérica */ }
+            throw new Error(mensagem);
+        }
+
+        // O nome vem no Content-Disposition, que é quem sabe a extensão certa.
+        const disposicao = response.headers.get('Content-Disposition') || '';
+        const casado = /filename="([^"]+)"/.exec(disposicao);
+        return {
+            blob: await response.blob(),
+            nomeArquivo: casado ? casado[1] : `documento-${documentoId}.pdf`
+        };
     },
 
     reemitirDocumentos: async (coletaId) => {

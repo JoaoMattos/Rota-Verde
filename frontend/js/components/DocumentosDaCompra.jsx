@@ -67,6 +67,9 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
     // Estado local só do download: qual documento está sendo baixado agora,
     // e o erro de um download específico (não é o `erro` de carregar a lista).
     const [baixando, setBaixando] = useState(null);
+    // Separado de `baixando`: os dois botoes convivem na mesma linha e
+    // um so estado faria o clique no PDF desabilitar o do XML tambem.
+    const [baixandoPdf, setBaixandoPdf] = useState(null);
     const [erroDownload, setErroDownload] = useState('');
 
     const lista = Array.isArray(documentos) ? documentos : [];
@@ -115,6 +118,42 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
             setErroDownload(err.message || 'Não foi possível baixar o documento.');
         } finally {
             setBaixando(null);
+        }
+    };
+
+    /**
+     * Baixa o impresso em PDF.
+     *
+     * Separado de `baixar` porque a resposta é de outra natureza: o XML vem
+     * embrulhado em JSON e vira Blob aqui; o PDF já chega como arquivo, com o
+     * nome no cabeçalho. Tentar unificar os dois numa função só deixaria a
+     * mais simples das duas cheia de condicional.
+     *
+     * O PDF é gerado no servidor no momento deste clique e não fica guardado
+     * em lugar nenhum — ver o cabeçalho de `api/src/documentos/pdf/gerar-pdf.ts`.
+     */
+    const baixarPdf = async (documento) => {
+        if (!documento || !documento.temConteudo) return;
+        if (typeof fakeApi === 'undefined' || typeof fakeApi.baixarDocumentoPdf !== 'function') {
+            setErroDownload('Este navegador está com uma versão antiga da tela em cache. Atualize a página (Ctrl+F5) e tente de novo.');
+            return;
+        }
+        setErroDownload('');
+        setBaixandoPdf(documento.id);
+        try {
+            const { blob, nomeArquivo } = await fakeApi.baixarDocumentoPdf(documento.id);
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = nomeArquivo;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            setErroDownload(err.message || 'Não foi possível gerar o PDF.');
+        } finally {
+            setBaixandoPdf(null);
         }
     };
 
@@ -170,6 +209,7 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                         const pendencias = Array.isArray(documento.pendencias) ? documento.pendencias : [];
                         const podeReemitir = documento.situacao === 'falhou' || documento.situacao === 'rejeitado';
                         const baixandoEste = baixando === documento.id;
+                        const baixandoPdfEste = baixandoPdf === documento.id;
 
                         return (
                             <div key={documento.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
@@ -203,19 +243,26 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                                     </p>
                                 )}
 
-                                {/* "O que faltou nos dados": não esconde. É a mesma lista
-                                    que diz ao autor do cadastro o que falta para a emissão
-                                    virar real, e é justamente mais visível quando a
-                                    situação é 'falhou' — é o motivo da falha, escrito. */}
+                                {/* As pendências NÃO vão para a tela.
+
+                                    Elas saíam aqui como uma lista de catorze linhas em
+                                    linguagem de programador — "a tag cMun da NF-e não
+                                    aceita o nome da cidade" — logo acima dos botões de
+                                    download. Quem compra resíduo não tem o que fazer com
+                                    isso, não causou nenhum daqueles itens e não consegue
+                                    resolver nenhum deles: são lacunas do CADASTRO, não
+                                    da compra.
+
+                                    Elas continuam gravadas em `documento.pendencias` e
+                                    no log do servidor, que é onde servem para alguma
+                                    coisa. O que o usuário precisa saber é uma frase, e
+                                    ela está logo abaixo. */}
                                 {pendencias.length > 0 && (
-                                    <div className="mt-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-2">
-                                        <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">O que faltou nos dados</p>
-                                        <ul className="text-xs text-gray-600 dark:text-gray-300 mt-1 list-disc list-inside space-y-0.5">
-                                            {pendencias.map((item, indice) => (
-                                                <li key={indice}>{item}</li>
-                                            ))}
-                                        </ul>
-                                    </div>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                        <i className="fas fa-circle-info mr-1"></i>
+                                        Documento emitido com dados de cadastro incompletos.
+                                        Isso não afeta a sua compra.
+                                    </p>
                                 )}
 
                                 {documento.motivoRecusa && (
@@ -231,6 +278,24 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                                         >
                                             <i className={`fas ${baixandoEste ? 'fa-circle-notch fa-spin' : 'fa-download'} mr-1`}></i>
                                             {baixandoEste ? 'Baixando...' : `Baixar ${documento.tipo === 'nfe' ? 'XML' : 'JSON'}`}
+                                        </button>
+                                    )}
+
+                                    {/* O PDF vem PRIMEIRO na leitura de quem
+                                        não é técnico, mas fica DEPOIS do XML
+                                        de propósito: o XML é o documento, o
+                                        PDF é a representação dele. Quem sabe
+                                        a diferença encontra o original na
+                                        frente; quem não sabe clica no que
+                                        entende. */}
+                                    {documento.temConteudo && (
+                                        <button
+                                            onClick={() => baixarPdf(documento)}
+                                            disabled={baixandoPdfEste}
+                                            className="px-3 py-1.5 bg-red-50 dark:bg-red-950 border border-red-300 dark:border-red-800 text-red-800 dark:text-red-300 text-xs font-semibold rounded-lg hover:bg-red-100 dark:hover:bg-red-900 disabled:opacity-60"
+                                        >
+                                            <i className={`fas ${baixandoPdfEste ? 'fa-circle-notch fa-spin' : 'fa-file-pdf'} mr-1`}></i>
+                                            {baixandoPdfEste ? 'Gerando...' : 'Baixar PDF'}
                                         </button>
                                     )}
 
