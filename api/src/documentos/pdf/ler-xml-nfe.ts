@@ -26,6 +26,13 @@ export interface ItemDanfe {
   quantidade: string;
   valorUnitario: string;
   valorTotal: string;
+  /** Situacao tributaria do ICMS. A montagem emite 51 (interna) ou 90. */
+  cst: string;
+  baseIcms: string;
+  valorIcms: string;
+  aliquotaIcms: string;
+  valorIpi: string;
+  aliquotaIpi: string;
 }
 
 export interface EnderecoDanfe {
@@ -35,6 +42,7 @@ export interface EnderecoDanfe {
   municipio: string;
   uf: string;
   cep: string;
+  fone: string;
 }
 
 export interface ParteDanfe {
@@ -55,9 +63,20 @@ export interface DadosDanfe {
   emitente: ParteDanfe;
   destinatario: ParteDanfe;
   itens: ItemDanfe[];
+  /** tpNF: '0' entrada, '1' saida. O DANFE marca um dos dois no cabecalho. */
+  tipoOperacao: string;
   valorProdutos: string;
   valorFrete: string;
   valorTotal: string;
+  /** Quadro CALCULO DO IMPOSTO — todos os campos sao obrigatorios no layout. */
+  baseIcms: string;
+  valorIcms: string;
+  baseIcmsSt: string;
+  valorIcmsSt: string;
+  valorSeguro: string;
+  desconto: string;
+  outrasDespesas: string;
+  valorIpi: string;
   modalidadeFrete: string;
   informacoesComplementares: string;
   /** Sem protocolo o DANFE não vale para acompanhar mercadoria. */
@@ -112,6 +131,7 @@ function lerParte(escopo: string): ParteDanfe {
       municipio: tag(ender, 'xMun'),
       uf: tag(ender, 'UF'),
       cep: tag(ender, 'CEP'),
+      fone: tag(ender, 'fone'),
     },
   };
 }
@@ -131,6 +151,12 @@ export function lerXmlNfe(xml: string): DadosDanfe {
 
   const itens: ItemDanfe[] = blocos(escopo, 'det').map((det) => {
     const prod = bloco(det, 'prod');
+    // O grupo do ICMS muda de nome conforme a tributacao (ICMS51 quando a
+    // operacao e interna e diferida, ICMS90 quando e interestadual). Ler os
+    // dois e a unica forma de a coluna do DANFE nao sair vazia num deles.
+    const imposto = bloco(det, 'imposto');
+    const icms = bloco(imposto, 'ICMS51') || bloco(imposto, 'ICMS90') || bloco(imposto, 'ICMS');
+    const ipi = bloco(bloco(imposto, 'IPI'), 'IPITrib');
     return {
       codigo: tag(prod, 'cProd'),
       descricao: tag(prod, 'xProd'),
@@ -140,6 +166,12 @@ export function lerXmlNfe(xml: string): DadosDanfe {
       quantidade: tag(prod, 'qCom'),
       valorUnitario: tag(prod, 'vUnCom'),
       valorTotal: tag(prod, 'vProd'),
+      cst: tag(icms, 'CST'),
+      baseIcms: tag(icms, 'vBC'),
+      valorIcms: tag(icms, 'vICMS'),
+      aliquotaIcms: tag(icms, 'pICMS'),
+      valorIpi: tag(ipi, 'vIPI'),
+      aliquotaIpi: tag(ipi, 'pIPI'),
     };
   });
 
@@ -153,9 +185,18 @@ export function lerXmlNfe(xml: string): DadosDanfe {
     emitente: lerParte(emit),
     destinatario: lerParte(dest),
     itens,
+    tipoOperacao: tag(ide, 'tpNF'),
     valorProdutos: tag(total, 'vProd'),
     valorFrete: tag(total, 'vFrete'),
     valorTotal: tag(total, 'vNF'),
+    baseIcms: tag(total, 'vBC'),
+    valorIcms: tag(total, 'vICMS'),
+    baseIcmsSt: tag(total, 'vBCST'),
+    valorIcmsSt: tag(total, 'vST'),
+    valorSeguro: tag(total, 'vSeg'),
+    desconto: tag(total, 'vDesc'),
+    outrasDespesas: tag(total, 'vOutro'),
+    valorIpi: tag(total, 'vIPI'),
     modalidadeFrete: tag(transp, 'modFrete'),
     informacoesComplementares: tag(bloco(escopo, 'infAdic'), 'infCpl'),
     // Ausentes de propósito no simulado, e o DANFE precisa dizer isso.

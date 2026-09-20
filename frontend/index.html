@@ -15,7 +15,7 @@
         quem escolheu escuro veria um lampejo branco de tela cheia a cada
         visita. O custo é bloquear o parse por um arquivo local pequeno.
     -->
-    <script src="js/tema.js?v=20260920b"></script>
+    <script src="js/tema.js?v=20260920c"></script>
 
     <!-- React (Produção) -->
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
@@ -65,7 +65,20 @@
     </script>
 
     <!-- Estilos customizados -->
-    <link rel="stylesheet" href="css/styles.css" />
+    <!--
+        O ?v= AQUI NAO E ENFEITE, e faltar dele foi um defeito real.
+
+        Em 20/09/2026 o tema escuro do mapa foi publicado dentro deste
+        arquivo CSS e NAO apareceu no navegador do autor. A causa: o
+        servidor guarda CSS e JS por muito tempo, todos os .js carregam
+        ?v= (o loader.js ainda repassa a versao para cada .jsx), e a folha
+        de estilo era a UNICA sem. O arquivo novo estava no servidor —
+        conferido por md5 — e o navegador continuava usando o antigo.
+
+        Licao que vale alem deste arquivo: conferir que o arquivo subiu NAO
+        e o mesmo que conferir que o navegador vai busca-lo.
+    -->
+    <link rel="stylesheet" href="css/styles.css?v=20260920c" />
 
     <!--
         Fundo da página — precisa vir DEPOIS de css/styles.css.
@@ -126,9 +139,9 @@
     <div id="root"></div>
 
     <!-- API Real (conexão com backend NestJS) -->
-    <script src="js/api.js?v=20260920b"></script>
+    <script src="js/api.js?v=20260920c"></script>
     <!-- Loader: carrega e compila todos os componentes JSX -->
-    <script src="js/loader.js?v=20260920b"></script>
+    <script src="js/loader.js?v=20260920c"></script>
 </body>
 
 </html>

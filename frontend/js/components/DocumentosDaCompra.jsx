@@ -141,7 +141,7 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
         setErroDownload('');
         setBaixandoPdf(documento.id);
         try {
-            const { blob, nomeArquivo } = await fakeApi.baixarDocumentoPdf(documento.id);
+            const { blob, nomeArquivo } = await fakeApi.baixarDocumentoPdf(documento.id, documento);
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;

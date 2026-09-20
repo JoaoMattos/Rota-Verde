@@ -733,7 +733,24 @@ describe('DocumentosService', () => {
     const conteudo = await servico.obterConteudo(nfe.id, 20);
     expect(conteudo.conteudo).toContain('<infNFe');
     expect(conteudo.simulado).toBe(true);
-    expect(conteudo.nomeArquivo).toMatch(/^nfe-simulada-.*\.xml$/);
+    // NOME NO PADRAO DE MERCADO, mudado em 20/09/2026 a pedido do autor: a
+    // chave de acesso primeiro, que e como ERP, contador e download da
+    // SEFAZ nomeiam o arquivo, e e por ela que ele e procurado.
+    expect(conteudo.nomeArquivo).toMatch(/^[0-9]{44}-nfe\.xml$/);
+
+    // O impresso tem nome proprio, e nao a extensao trocada: DANFE e XML
+    // sao documentos diferentes e precisam poder conviver na mesma pasta.
+    const impresso = await servico.obterPdf(nfe.id, 20);
+    expect(impresso.nomeArquivo).toMatch(/^[0-9]{44}-danfe\.pdf$/);
+    expect(impresso.nomeArquivo).not.toContain('.xml');
+
+    // O MTR segue a convencao do proprio sistema: MTR-<numero>.
+    const mtr = documentos.find((d) => d.tipo === 'mtr');
+    if (mtr) {
+      const doMtr = await servico.obterConteudo(mtr.id, 20);
+      expect(doMtr.nomeArquivo.startsWith('MTR-')).toBe(true);
+      expect(doMtr.nomeArquivo.endsWith('.json')).toBe(true);
+    }
   });
 
   // ============================================================

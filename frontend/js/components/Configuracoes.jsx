@@ -369,7 +369,7 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
                                 <div className={`h-12 rounded-lg mb-3 border flex items-center justify-end p-2 gap-1 ${
                                     c.valor === 'escuro' ? 'bg-gray-800 border-gray-600'
                                     : c.valor === 'claro' ? 'bg-gray-50 border-gray-200'
-                                    : 'bg-gradient-to-r from-gray-50 to-gray-800 border-gray-300'
+                                    : 'bg-gradient-to-r from-gray-50 to-gray-800 dark:from-gray-50 dark:to-gray-800 border-gray-300'
                                 }`}>
                                     <span className={`block w-3 h-3 rounded-full ${c.valor === 'escuro' ? 'bg-gray-500' : 'bg-gray-300'}`}></span>
                                 </div>

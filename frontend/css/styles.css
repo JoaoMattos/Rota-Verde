@@ -8,9 +8,33 @@ body,
     min-height: 100vh;
 }
 
-.nav-link.active {
+/* O ITEM ATIVO DO MENU LATERAL.
+ *
+ * Isto e CSS escrito a mao, nao Tailwind, e por isso ele NAO ganhou variante
+ * escura quando o tema entrou (#34). O resultado, visto pelo autor em
+ * 20/09/2026: no escuro a caixa continuava azul-clara enquanto a letra
+ * virava cinza-clara, pela variante dark:text-gray-200 do proprio link.
+ * Letra clara sobre fundo claro — o item selecionado era o unico ilegivel
+ * do menu inteiro.
+ *
+ * Por que html.dark e html:not(.dark), e nao so .nav-link.active:
+ *
+ * .nav-link.active tem especificidade 0-2-0, e a classe que o Tailwind gera
+ * para o modo escuro (.dark .dark\:text-gray-200) tem exatamente a mesma.
+ * Empate de especificidade e decidido pela ORDEM em que as folhas entram — e
+ * o Tailwind aqui e o Play CDN, que injeta um <style> em tempo de execucao.
+ * Depender dessa ordem e depender de um detalhe fora do nosso controle.
+ * Prefixar com html acrescenta um seletor de tipo, leva a especificidade a
+ * 0-2-1 e encerra a disputa nos dois temas. */
+html:not(.dark) .nav-link.active {
     background-color: #e0f2fe;
     color: #0c4a6e;
+    font-weight: bold;
+}
+
+html.dark .nav-link.active {
+    background-color: #0c4a6e;
+    color: #e0f2fe;
     font-weight: bold;
 }
 
