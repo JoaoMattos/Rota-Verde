@@ -20,6 +20,10 @@ class AppColors {
   /// Verde escuro para texto/destaque (Tailwind green-800: #166534)
   static const Color primaryDark = Color(0xFF166534);
 
+  /// Fundo verde para contêiner NO TEMA ESCURO (Tailwind green-950: #052e16).
+  /// É o mesmo tom que a web usa em `dark:bg-green-950`.
+  static const Color primaryDarkContainer = Color(0xFF052E16);
+
   // --- Paleta Secundária / Ações (Azul) ---
   /// Azul padrão (Tailwind blue-500: #3b82f6)
   static const Color secondary = Color(0xFF3B82F6);
@@ -29,6 +33,9 @@ class AppColors {
 
   /// Azul escuro / texto de ação (Tailwind blue-800: #1e40af)
   static const Color secondaryDark = Color(0xFF1E40AF);
+
+  /// Fundo azul para contêiner NO TEMA ESCURO (Tailwind blue-950: #172554).
+  static const Color secondaryDarkContainer = Color(0xFF172554);
 
   // --- Neutros & Superfícies ---
   /// Fundo global do aplicativo (espelho de #f0f2f5 da web)
@@ -53,18 +60,41 @@ class AppColors {
   /// Texto secundário e corpo (Tailwind gray-700: #374151)
   static const Color textSecondary = Color(0xFF374151);
 
-  /// Texto atenuado / legendas / placeholders (Tailwind gray-500: #6b7280)
-  static const Color textMuted = Color(0xFF6B7280);
+  /// Texto atenuado, legendas e marcadores (Tailwind gray-600: #4b5563).
+  ///
+  /// ERA gray-500 (#6b7280), como na web, e FALHA no contraste: medido em
+  /// 20/09/2026, dá **4,31** sobre `background` (#f0f2f5), abaixo do mínimo
+  /// 4,5 do WCAG AA. Passa raspando sobre card branco (4,83) e reprova
+  /// exatamente onde mais texto de apoio aparece — sobre o fundo da tela.
+  ///
+  /// gray-600 dá 6,74 sobre o fundo e 7,56 sobre o card.
+  ///
+  /// Isto é uma divergência consciente da web, que segue com gray-500 e com
+  /// o mesmo problema. Quem for mexer no tema da web pode usar esta medida.
+  static const Color textMuted = Color(0xFF4B5563);
 
   /// Texto sobre superfícies escuras
   static const Color textLight = Color(0xFFF9FAFB);
+
+  /// Texto atenuado NO TEMA ESCURO (Tailwind gray-400: #9ca3af).
+  ///
+  /// `textMuted` (gray-500) existe para o tema claro e não serve aqui: sobre
+  /// `backgroundDark` ele fica na fronteira do ilegível. A web faz o mesmo
+  /// mapeamento, `text-gray-500` -> `dark:text-gray-400`.
+  static const Color textMutedDark = Color(0xFF9CA3AF);
 
   // --- Bordas e Divisores ---
   /// Borda padrão (Tailwind gray-200: #e5e7eb)
   static const Color border = Color(0xFFE5E7EB);
 
-  /// Borda de maior contraste (Tailwind gray-300: #d1d5db)
+  /// Borda de maior contraste no tema CLARO (Tailwind gray-300: #d1d5db).
+  ///
+  /// O nome engana e ficou por compatibilidade: "Dark" aqui é a intensidade
+  /// da borda, não o tema. A borda do tema escuro é `borderDarkMode`.
   static const Color borderDark = Color(0xFFD1D5DB);
+
+  /// Borda no TEMA ESCURO (Tailwind gray-700: #374151), como na web.
+  static const Color borderDarkMode = Color(0xFF374151);
 
   // --- Feedback & Status ---
   /// Sucesso / Concluído (Tailwind green-500: #22c55e)
@@ -78,6 +108,12 @@ class AppColors {
 
   /// Texto de alerta (Tailwind yellow-800: #854d0e)
   static const Color warningText = Color(0xFF854D0E);
+
+  /// Fundo de alerta NO TEMA ESCURO (Tailwind yellow-950: #422006).
+  static const Color warningBackgroundDark = Color(0xFF422006);
+
+  /// Texto de alerta NO TEMA ESCURO (Tailwind yellow-300: #fde047).
+  static const Color warningTextDark = Color(0xFFFDE047);
 
   /// Erro / Cancelado (Tailwind red-500: #ef4444)
   static const Color error = Color(0xFFEF4444);
