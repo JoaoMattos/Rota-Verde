@@ -502,6 +502,43 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
+    // ==================== DOCUMENTOS FISCAIS (NF-e / MTR) ====================
+    // Rota pública de propósito: mesma razão de getProvedorPagamento — quem
+    // avalia o sistema confere em um clique se o emissor é simulado (sem
+    // certificado A1 da SEFAZ nem credencial da FEAM), sem precisar de conta.
+    getProvedorDocumentos: async () => {
+        const response = await fetch(`${API_BASE_URL}/documentos/provedor`);
+        return await handleResponse(response);
+    },
+
+    // Os documentos (NF-e e MTR) daquela compra. Só participante da coleta
+    // (comprador, gerador ou transportadora) enxerga; quem decide isso é o
+    // servidor, não esta função.
+    getDocumentosDaCompra: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/documentos/${coletaId}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // O conteúdo em si (XML da NF-e ou JSON do manifesto), embrulhado em JSON
+    // junto com `simulado` e `aviso` — quem transforma isso em arquivo para
+    // baixar é a tela, não esta função.
+    baixarDocumento: async (documentoId) => {
+        const response = await fetch(`${API_BASE_URL}/documentos/item/${documentoId}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    reemitirDocumentos: async (coletaId) => {
+        const response = await fetch(`${API_BASE_URL}/documentos/${coletaId}/reemitir`, {
+            method: 'POST',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
     // ==================== PAGAMENTOS ====================
     // Rota pública de propósito: quem avalia o sistema confere em um clique
     // qual provedor está ligado, sem precisar de conta nem do código.

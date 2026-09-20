@@ -4,6 +4,7 @@ import { PagamentosService } from './pagamentos.service';
 import { PROVEDOR_PAGAMENTO } from './provedores/provedor-pagamento';
 import { ProvedorSimulado } from './provedores/provedor-simulado';
 import { ComprasModule } from '../compras/compras.module';
+import { DocumentosModule } from '../documentos/documentos.module';
 
 @Module({
   imports: [
@@ -11,6 +12,20 @@ import { ComprasModule } from '../compras/compras.module';
     // custódia manda registrar a comissão e abrir o card de transporte, e a
     // confirmação do recebimento manda liberar o pagamento.
     forwardRef(() => ComprasModule),
+    // DocumentosModule entra DIRETO, sem forwardRef, e a diferença em relação
+    // à linha de cima é o ponto: aqui não há ciclo.
+    //
+    // Documentos depende do Prisma e do provedor de emissão, e de mais nada —
+    // não importa pagamentos, não injeta PagamentosService e não teria como:
+    // um documento que não saiu não desfaz um pagamento que já aconteceu, e o
+    // dia em que alguém escrever essa volta é o dia em que a emissão passa a
+    // poder derrubar a cobrança do comprador.
+    //
+    // É o mesmo raciocínio já escrito em coletas.module.ts: forwardRef onde
+    // não é preciso esconde o ciclo de verdade quando ele aparece. Se algum
+    // dia isto aqui só compilar com forwardRef, a leitura correta não é
+    // acrescentá-lo — é procurar a dependência de volta que alguém criou.
+    DocumentosModule,
   ],
   controllers: [PagamentosController],
   providers: [

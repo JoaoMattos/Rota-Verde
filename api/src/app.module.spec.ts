@@ -5,6 +5,7 @@ import { PagamentosService } from './pagamentos/pagamentos.service';
 import { ColetasService } from './coletas/coletas.service';
 import { FreteService } from './frete/frete.service';
 import { MensagensService } from './mensagens/mensagens.service';
+import { DocumentosService } from './documentos/documentos.service';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -46,6 +47,11 @@ describe('AppModule — o grafo de injeção sobe', () => {
     expect(mod.get(ColetasService)).toBeDefined();
     expect(mod.get(FreteService)).toBeDefined();
     expect(mod.get(MensagensService)).toBeDefined();
+    // Este arquivo já pegou um módulo faltando que o `tsc` e o `nest build`
+    // deixaram passar. O de documentos é exatamente o mesmo risco: ele não é
+    // importado por nenhum outro módulo a não ser aqui e em pagamentos, e
+    // esquecê-lo tira as rotas de /documentos da API sem quebrar compilação.
+    expect(mod.get(DocumentosService)).toBeDefined();
 
     await mod.close();
   });
@@ -81,6 +87,52 @@ describe('AppModule — o grafo de injeção sobe', () => {
     expect(provedor.simulado).toBe(true);
     expect(provedor.nome).toBe('simulado');
     expect(provedor.aviso.toUpperCase()).toContain('SIMULA');
+
+    await mod.close();
+  });
+
+  it('o emissor de documentos ligado é o simulado, e se anuncia como tal', async () => {
+    const mod = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    const provedor: any = mod.get('PROVEDOR_DOCUMENTOS');
+
+    // Enquanto não houver certificado ICP-Brasil A1 para a NF-e nem credencial
+    // da FEAM para o MTR, isto precisa ser verdade. Se um dia falhar sem que
+    // ninguém tenha trocado o adaptador de propósito, é porque a plataforma
+    // passou a apresentar como documento fiscal algo que não é.
+    expect(provedor.simulado).toBe(true);
+    expect(provedor.nome).toBe('simulado');
+    expect(provedor.aviso.toUpperCase()).toContain('SIMULA');
+
+    // A mesma advertência tem de chegar pelo serviço, que é por onde a tela a
+    // lê. Provedor honesto e serviço calado dariam no mesmo que mentir.
+    const documentos = mod.get(DocumentosService);
+    const descricao: any = documentos.descreverProvedor();
+
+    expect(descricao.simulado).toBe(true);
+    expect(descricao.aviso.toUpperCase()).toContain('SIMULA');
+
+    await mod.close();
+  });
+
+  it('pagamentos alcança documentos, e é a mesma instância do grafo', async () => {
+    const mod = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    const pagamentos: any = mod.get(PagamentosService);
+    const documentos = mod.get(DocumentosService);
+
+    // A dependência é de mão única e entra SEM forwardRef. Uma injeção mal
+    // resolvida deixaria `documentos` como `undefined` sem um erro sequer na
+    // subida — e como a chamada da emissão vive dentro de um try/catch que
+    // protege o pagamento, o sintoma em produção não seria um erro: seria
+    // compra paga, nenhum documento, e nenhuma pista.
+    expect(pagamentos.documentos).toBeDefined();
+    expect(pagamentos.documentos).toBe(documentos);
+    expect(typeof pagamentos.documentos.emitirPorPagamento).toBe('function');
 
     await mod.close();
   });
