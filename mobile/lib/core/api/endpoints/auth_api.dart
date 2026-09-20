@@ -16,6 +16,22 @@ class AuthApi {
   const AuthApi(this._client);
   final ApiClient _client;
 
+  Future<User> getProfile() async =>
+      User.fromJson(await _client.get('users/me') as Map<String, dynamic>);
+
+  // O servidor usa JWT sem endpoint de revogação. A saída é local.
+  Future<void> logout() async => _client.token = null;
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _client.patch(
+      'auth/senha',
+      body: {'senhaAtual': currentPassword, 'novaSenha': newPassword},
+    );
+  }
+
   Future<AuthResult> login({
     required String email,
     required String password,

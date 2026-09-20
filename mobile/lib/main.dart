@@ -1,11 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'core/api/api_client.dart';
+import 'core/api/endpoints/auth_api.dart';
 import 'core/config/env.dart';
+import 'core/storage/secure_storage_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_radius.dart';
 import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'features/auth/data/auth_repository.dart';
+import 'features/auth/presentation/controllers/auth_controller.dart';
+import 'features/auth/presentation/screens/auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,14 +26,33 @@ Future<void> main() async {
   final themeController = ThemeController();
   await themeController.carregar();
 
-  runApp(RotaVerdeApp(themeController: themeController));
+  final client = ApiClient();
+  final authController = AuthController(
+    AuthRepository(
+      api: AuthApi(client),
+      storage: SecureStorageService(),
+      client: client,
+    ),
+  );
+  unawaited(authController.restoreSession());
+  runApp(
+    RotaVerdeApp(
+      themeController: themeController,
+      authController: authController,
+    ),
+  );
 }
 
 /// Ponto de entrada do aplicativo Rota Verde.
 class RotaVerdeApp extends StatelessWidget {
-  const RotaVerdeApp({super.key, required this.themeController});
+  const RotaVerdeApp({
+    super.key,
+    required this.themeController,
+    this.authController,
+  });
 
   final ThemeController themeController;
+  final AuthController? authController;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +67,9 @@ class RotaVerdeApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: themeController.themeMode,
-          home: TelaDeAndaime(themeController: themeController),
+          home: authController == null
+              ? TelaDeAndaime(themeController: themeController)
+              : AuthGate(controller: authController!),
         );
       },
     );
@@ -70,9 +99,7 @@ class TelaDeAndaime extends StatelessWidget {
           children: [
             const Icon(Icons.eco, color: AppColors.primary),
             const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text('Rota Verde', style: textos.titleLarge),
-            ),
+            Expanded(child: Text('Rota Verde', style: textos.titleLarge)),
             const _SeloDeAmbiente(),
           ],
         ),

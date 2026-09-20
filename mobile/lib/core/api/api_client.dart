@@ -25,7 +25,7 @@ class ApiClient {
   final String _baseUrl;
   final Duration timeout;
   String? token;
-  final FutureOr<void> Function()? onUnauthorized;
+  FutureOr<void> Function()? onUnauthorized;
   Future<void>? _unauthorizedInFlight;
 
   Future<dynamic> get(String path, {Map<String, Object?>? query}) =>
