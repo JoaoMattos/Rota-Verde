@@ -25,18 +25,31 @@ describe('calcularFechamento — os números aprovados', () => {
     expect(f.comissaoTransporte).toBe(0);
   });
 
-  it('entrega pelo vendedor: comprador 585,00 e vendedor 574,20', () => {
+  it('entrega pelo vendedor: comprador 585,00 e vendedor 575,00', () => {
     const f = calcularFechamento(P, F, 'entrega_gerador');
 
     expect(paraReais(f.totalComprador)).toBe(585.0);
-    expect(paraReais(f.liquidoVendedor)).toBe(574.2);
+    expect(paraReais(f.liquidoVendedor)).toBe(575.0);
     expect(paraReais(f.liquidoTransportadora)).toBe(0);
 
-    // O frete fica com o vendedor, que fez a viagem, e é ele quem paga o 1%
-    // do transporte nessa modalidade.
+    // O frete fica INTEIRO com o vendedor, que fez a viagem com meios
+    // próprios. A plataforma não cobra o 1% de transporte aqui porque não
+    // intermediou transporte nenhum — regra corrigida pelo autor em
+    // 20/09/2026. Antes o vendedor recebia 574,20.
     expect(paraReais(f.freteAbsorvidoVendedor)).toBe(80.0);
     expect(paraReais(f.fretePagoTerceiro)).toBe(0);
-    expect(paraReais(f.comissaoTransporte)).toBe(0.8);
+    expect(f.comissaoTransporte).toBe(0);
+  });
+
+  it('a entrega pelo vendedor paga menos comissao que a terceirizada', () => {
+    const proprio = calcularFechamento(P, F, 'entrega_gerador');
+    const terceiro = calcularFechamento(P, F, 'terceirizada');
+
+    // O comprador paga o mesmo nas duas; o que muda é quanto a plataforma
+    // retém. Se este teste inverter, a regra de 20/09 se perdeu.
+    expect(proprio.totalComprador).toBe(terceiro.totalComprador);
+    expect(proprio.totalPlataforma).toBeLessThan(terceiro.totalPlataforma);
+    expect(paraReais(terceiro.totalPlataforma - proprio.totalPlataforma)).toBe(0.8);
   });
 
   it('terceirizada: comprador 585,00, vendedor 495,00, transportadora 79,20', () => {
@@ -63,6 +76,12 @@ describe('calcularFechamento — a comissão', () => {
   it('a plataforma fica com 1% + 1% do material e 1% do frete', () => {
     const f = calcularFechamento(500, 80, 'terceirizada');
     expect(paraReais(f.totalPlataforma)).toBe(5.0 + 5.0 + 0.8);
+  });
+
+  it('só a terceirizada gera comissão de transporte', () => {
+    expect(calcularFechamento(500, 80, 'retirada').comissaoTransporte).toBe(0);
+    expect(calcularFechamento(500, 80, 'entrega_gerador').comissaoTransporte).toBe(0);
+    expect(calcularFechamento(500, 80, 'terceirizada').comissaoTransporte).toBe(80);
   });
 
   it('a retirada não gera comissão de transporte', () => {

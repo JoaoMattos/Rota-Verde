@@ -1,10 +1,11 @@
 import {
-  classificar,
-  CFOP_INTERNO,
-  CFOP_INTERESTADUAL,
   CFOP_ALTERNATIVO,
-  UNIDADE_COMERCIAL_NFE,
+  CFOP_INTERESTADUAL,
+  CFOP_INTERNO,
   ORIGEM_MERCADORIA,
+  UNIDADE_COMERCIAL_NFE,
+  classificar,
+  resolverOperacao,
 } from './catalogo-residuos';
 
 describe('classificar', () => {
@@ -139,5 +140,42 @@ describe('classificar', () => {
     expect(classificar('eletronico', 'MG', 'MG').codigoResiduoIbama).toBe('200136');
     expect(classificar('organico', 'MG', 'MG').codigoResiduoIbama).toBe('200108');
     expect(classificar('outro', 'MG', 'MG').codigoResiduoIbama).toBe('200399');
+  });
+});
+
+/**
+ * Estes testes existem por causa de um documento emitido de verdade em
+ * 20/09/2026, que saiu com CFOP 5101 (operação interna) e idDest 2
+ * (interestadual) na mesma nota. Cada metade estava certa sozinha; havia
+ * duas contas para a mesma pergunta.
+ */
+describe('resolverOperacao — uma conta só para "é interna?"', () => {
+  it('UF vazia dos dois lados NÃO é operação interna', () => {
+    const r = resolverOperacao('', '');
+    expect(r.interna).toBe(false);
+    expect(r.conhecida).toBe(false);
+  });
+
+  it('e o CFOP concorda com isso: interestadual', () => {
+    expect(classificar('plastico', '', '').cfop).toBe(CFOP_INTERESTADUAL);
+  });
+
+  it('mesma UF conhecida é interna', () => {
+    expect(resolverOperacao('MG', 'MG')).toEqual({ interna: true, conhecida: true });
+    expect(classificar('plastico', 'MG', 'MG').cfop).toBe(CFOP_INTERNO);
+  });
+
+  it('UFs diferentes são interestaduais', () => {
+    expect(resolverOperacao('MG', 'SP')).toEqual({ interna: false, conhecida: true });
+    expect(classificar('plastico', 'MG', 'SP').cfop).toBe(CFOP_INTERESTADUAL);
+  });
+
+  it('uma UF só preenchida não basta para afirmar interna', () => {
+    expect(resolverOperacao('MG', '').interna).toBe(false);
+    expect(resolverOperacao('', 'MG').interna).toBe(false);
+  });
+
+  it('espaço e caixa não mudam a resposta', () => {
+    expect(resolverOperacao(' mg ', 'MG').interna).toBe(true);
   });
 });

@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -228,6 +229,17 @@ interface ContextoEmissao {
 
 @Injectable()
 export class DocumentosService {
+  /**
+   * As pendências da emissão saem por AQUI, e não pela tela.
+   *
+   * Elas eram desenhadas em cima dos botões de download, em catorze linhas de
+   * linguagem de programador. Quem compra resíduo não causou nenhuma delas e
+   * não resolve nenhuma delas: são lacunas de CADASTRO. Continuam gravadas em
+   * `documento.pendencias`, para auditoria, e agora também no log, que é onde
+   * quem mantém o sistema de fato olha.
+   */
+  private readonly log = new Logger(DocumentosService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     // O adaptador entra por token, como no pagamento: trocar de emissor é
@@ -834,6 +846,13 @@ export class DocumentosService {
       pendencias,
       'CFOP, CST e enquadramento tributário não foram validados por contador: a classificação fiscal deste documento é leitura de programador.',
     );
+
+    if (pendencias.length > 0) {
+      this.log.warn(
+        `Coleta ${coleta.id}: documento montado com ${pendencias.length} pendência(s) de cadastro — ` +
+          pendencias.join(' | '),
+      );
+    }
 
     // O TOTAL DO DOCUMENTO NÃO É O TOTAL QUE O COMPRADOR PAGOU.
     //

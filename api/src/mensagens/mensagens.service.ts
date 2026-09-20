@@ -440,14 +440,49 @@ export class MensagensService {
     };
   }
 
-  private registrarLeitura(coletaId: number, usuarioId: number) {
-    return this.prisma.conversaLeitura.upsert({
-      where: { coletaId_usuarioId: { coletaId, usuarioId } },
-      // primeiroAcessoEm e ultimaLeituraEm já nascem com a hora de agora.
-      create: { coletaId, usuarioId },
-      // primeiroAcessoEm fica congelado; só a última leitura anda.
-      update: { ultimaLeituraEm: new Date() },
-    });
+  /**
+   * Marca a conversa como lida agora.
+   *
+   * O `upsert` do Prisma NÃO é atômico no MySQL: ele consulta, não acha, e
+   * insere. Duas chamadas simultâneas para o mesmo par (coleta, usuário) veem
+   * as duas "não existe", as duas tentam inserir, e a que perde a corrida bate
+   * no índice `uk_conversa_leitura` e vira erro 500.
+   *
+   * Isso não é hipótese: em 20/09/2026 o HAR da sessão do autor mostrou três
+   * erros 500 em `/mensagens/:id` e `/mensagens/:id/lida` disparados NO MESMO
+   * MILISSEGUNDO, um par por conversa aberta. Era aleatório porque dependia de
+   * quem chegasse primeiro, e "tentar de novo" resolvia porque na segunda vez
+   * a linha já existia e o caminho virava UPDATE.
+   *
+   * A correção é tratar o `P2002` como o que ele é aqui — outra requisição já
+   * criou a linha, o que é exatamente o resultado desejado — e seguir com o
+   * update. Mesmo tratamento que `pagamentos.service.ts` dá ao índice de
+   * cobrança viva, e pela mesma razão: quem garante a unicidade é o índice, e
+   * a consulta prévia sempre pode perder a corrida.
+   *
+   * Comparação por `erro.code`, e não `instanceof`, porque os testes rodam com
+   * um dublê de Prisma sem o client gerado.
+   */
+  private async registrarLeitura(coletaId: number, usuarioId: number) {
+    const agora = new Date();
+
+    try {
+      return await this.prisma.conversaLeitura.upsert({
+        where: { coletaId_usuarioId: { coletaId, usuarioId } },
+        // primeiroAcessoEm e ultimaLeituraEm já nascem com a hora de agora.
+        create: { coletaId, usuarioId },
+        // primeiroAcessoEm fica congelado; só a última leitura anda.
+        update: { ultimaLeituraEm: agora },
+      });
+    } catch (erro: any) {
+      if (erro?.code !== 'P2002') throw erro;
+
+      // A linha nasceu entre a consulta e o insert. Só resta andar a leitura.
+      return this.prisma.conversaLeitura.update({
+        where: { coletaId_usuarioId: { coletaId, usuarioId } },
+        data: { ultimaLeituraEm: agora },
+      });
+    }
   }
 
   /**

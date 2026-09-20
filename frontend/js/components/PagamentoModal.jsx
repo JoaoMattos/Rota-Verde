@@ -300,21 +300,24 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
     const meiosDoProvedor = (provedor && provedor.meios) || ['pix', 'credito', 'debito'];
     const meiosVisiveis = catalogoMeios.filter(m => meiosDoProvedor.indexOf(m.chave) >= 0);
 
-    // O percentual sai da divisão entre o que o servidor cobrou e a base sobre a
-    // qual ele cobrou — nunca escrito na mão. Rótulo fixo mente no dia em que a
-    // taxa mudar, e quem lê está justamente conferindo quanto vai pagar. Se
-    // faltar um dos dois números, o rótulo sai sem percentual: melhor não dizer
-    // do que inventar.
-    const percentualDe = (parte, base) => {
-        const valor = Number(parte);
-        const referencia = Number(base);
-        if (!isFinite(valor) || !isFinite(referencia) || valor <= 0 || referencia <= 0) return '';
-        const pct = (valor / referencia) * 100;
-        const texto = Math.abs(pct - Math.round(pct)) < 0.05
-            ? String(Math.round(pct))
-            : pct.toFixed(1).replace('.', ',');
-        return ` (${texto}%)`;
-    };
+    // O percentual do rótulo é a TAXA CONTRATADA, não a divisão do valor
+    // cobrado pela base.
+    //
+    // A versão anterior dividia, para que o rótulo nunca discordasse do que
+    // foi cobrado. A intenção era boa e o efeito foi o contrário: numa compra
+    // de R$ 1,50, o 1% dá 1,5 centavo, arredonda para R$ 0,02, e a divisão
+    // devolve 1,33% — a tela anunciava "Taxa da plataforma (1,3%)" para uma
+    // taxa de 1%. O autor viu isso em 20/09/2026 e leu, com razão, como
+    // cobrança errada.
+    //
+    // A cobrança estava certa: R$ 0,02 é o arredondamento correto de 1% de
+    // R$ 1,50. Quem mentia era o rótulo derivado. Em valor pequeno o
+    // arredondamento domina a fração, e nenhum arredondamento de exibição
+    // conserta isso — 1 centavo em 1,50 já é 0,67 ponto percentual.
+    //
+    // Então o rótulo passa a dizer a taxa, e a linha ao lado diz o valor. Os
+    // dois juntos são verdade, e o usuário confere um contra o outro.
+    const TAXA_PLATAFORMA_TEXTO = '1%';
 
     const linhaResumo = (rotulo, valor, destaque) => {
         const texto = emReais(valor);
@@ -390,7 +393,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         {linhaResumo('Material', valorMaterial)}
                         {/* Na retirada não há frete: linha zerada só confundiria. */}
                         {linhaResumo('Frete', Number(valorFrete) > 0 ? valorFrete : null)}
-                        {linhaResumo('Taxa da plataforma' + percentualDe(taxaComprador, valorMaterial), taxaComprador)}
+                        {linhaResumo('Taxa da plataforma (' + TAXA_PLATAFORMA_TEXTO + ' do material)', taxaComprador)}
                         {linhaResumo('Total a pagar', valorTotal, true)}
                         {emReais(valorTotal) === null && (
                             <p className="text-sm text-gray-500">Os valores aparecem quando a cobrança é aberta.</p>

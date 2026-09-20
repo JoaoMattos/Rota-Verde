@@ -203,19 +203,26 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                                     </p>
                                 )}
 
-                                {/* "O que faltou nos dados": não esconde. É a mesma lista
-                                    que diz ao autor do cadastro o que falta para a emissão
-                                    virar real, e é justamente mais visível quando a
-                                    situação é 'falhou' — é o motivo da falha, escrito. */}
+                                {/* As pendências NÃO vão para a tela.
+
+                                    Elas saíam aqui como uma lista de catorze linhas em
+                                    linguagem de programador — "a tag cMun da NF-e não
+                                    aceita o nome da cidade" — logo acima dos botões de
+                                    download. Quem compra resíduo não tem o que fazer com
+                                    isso, não causou nenhum daqueles itens e não consegue
+                                    resolver nenhum deles: são lacunas do CADASTRO, não
+                                    da compra.
+
+                                    Elas continuam gravadas em `documento.pendencias` e
+                                    no log do servidor, que é onde servem para alguma
+                                    coisa. O que o usuário precisa saber é uma frase, e
+                                    ela está logo abaixo. */}
                                 {pendencias.length > 0 && (
-                                    <div className="mt-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded p-2">
-                                        <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">O que faltou nos dados</p>
-                                        <ul className="text-xs text-gray-600 dark:text-gray-300 mt-1 list-disc list-inside space-y-0.5">
-                                            {pendencias.map((item, indice) => (
-                                                <li key={indice}>{item}</li>
-                                            ))}
-                                        </ul>
-                                    </div>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                        <i className="fas fa-circle-info mr-1"></i>
+                                        Documento emitido com dados de cadastro incompletos.
+                                        Isso não afeta a sua compra.
+                                    </p>
                                 )}
 
                                 {documento.motivoRecusa && (

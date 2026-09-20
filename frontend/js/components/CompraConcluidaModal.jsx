@@ -48,20 +48,14 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
         return `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
     };
 
-    // O percentual sai da própria transação, nunca escrito na mão. Quando a
-    // comissão mudou de 2% para 1%, o rótulo fixo passou a mentir para quem
-    // acabava de pagar; calculando, a tela não tem como discordar do que foi
-    // cobrado.
-    const percentualDe = (parte, base) => {
-        const valor = Number(parte);
-        const referencia = Number(base);
-        if (!isFinite(valor) || !isFinite(referencia) || valor <= 0 || referencia <= 0) return '';
-        const pct = (valor / referencia) * 100;
-        const texto = Math.abs(pct - Math.round(pct)) < 0.05
-            ? String(Math.round(pct))
-            : pct.toFixed(1).replace('.', ',');
-        return ` ${texto}%`;
-    };
+    // A taxa contratada, escrita como taxa — e o valor ao lado, como valor.
+    //
+    // Antes isto dividia o valor cobrado pela base, para o rótulo nunca
+    // discordar da cobrança. Em compra pequena o arredondamento domina: 1% de
+    // R$ 1,50 são 1,5 centavo, viram R$ 0,02, e a divisão anuncia 1,3%. O
+    // rótulo passou a mentir justamente onde queria ser exato. Ver o mesmo
+    // comentário em PagamentoModal.jsx.
+    const TAXA_PLATAFORMA_TEXTO = '1%';
 
     const t = transacaoData || {};
 
@@ -160,14 +154,14 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
 
                                 <div className="flex justify-between text-sm">
                                     <span className="text-gray-600">
-                                        Taxa da plataforma (comprador{percentualDe(t.comissaoComprador, valorMaterial)})
+                                        Taxa da plataforma (comprador, {TAXA_PLATAFORMA_TEXTO} do material)
                                     </span>
                                     <span className="text-orange-600">{formatCurrency(t.comissaoComprador)}</span>
                                 </div>
 
                                 <div className="flex justify-between text-sm">
                                     <span className="text-gray-600">
-                                        Taxa da plataforma (vendedor{percentualDe(t.comissaoVendedor, valorMaterial)})
+                                        Taxa da plataforma (vendedor, {TAXA_PLATAFORMA_TEXTO} do material)
                                     </span>
                                     <span className="text-orange-600">{formatCurrency(t.comissaoVendedor)}</span>
                                 </div>
@@ -175,7 +169,7 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
                                 {Number(t.comissaoTransporte || 0) > 0 && (
                                     <div className="flex justify-between text-sm">
                                         <span className="text-gray-600">
-                                            Taxa da plataforma (transporte{percentualDe(t.comissaoTransporte, freteCobrado)})
+                                            Taxa da plataforma (transporte, {TAXA_PLATAFORMA_TEXTO} do frete)
                                         </span>
                                         <span className="text-orange-600">{formatCurrency(t.comissaoTransporte)}</span>
                                     </div>

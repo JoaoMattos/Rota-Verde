@@ -239,15 +239,20 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
         setErroEnvio('');
         carregarMensagens();
 
-        // "Chame fakeApi.marcarConversaLida(coletaId) ... ao abrir a
-        // conversa." O GET acima (findByColeta) já faz esse upsert sozinho
-        // antes de ler — chamar de novo aqui é redundante nesse caso e por
-        // isso inofensivo (upsert idempotente); o que ele cobre A MAIS é a
-        // troca de conversa que não recarrega a página, então é o único
-        // sinal explícito desse evento que sai daqui.
-        if (typeof fakeApi.marcarConversaLida === 'function') {
-            fakeApi.marcarConversaLida(selectedCollectionId).catch(() => {});
-        }
+        // NÃO chamar marcarConversaLida aqui. O GET acima (findByColeta) já
+        // registra a leitura antes de ler.
+        //
+        // A versão anterior chamava os dois, com o comentário de que era
+        // "redundante e por isso inofensivo, porque o upsert é idempotente".
+        // Idempotente no RESULTADO, sim; ATÔMICO, não. Os dois saíam no mesmo
+        // milissegundo, os dois faziam upsert na mesma linha de
+        // ConversaLeitura, e quem perdia a corrida batia no índice único e
+        // voltava 500 — o "Internal server error" aleatório que o autor viu
+        // em 20/09/2026, e que sumia ao clicar em "Tentar de novo" porque aí
+        // a linha já existia.
+        //
+        // O servidor passou a tolerar essa corrida, mas provocá-la de graça
+        // seria pedir para o defeito voltar por outro caminho.
     }, [selectedCollectionId]);
 
     /**
