@@ -1,6 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+        A PERMISSAO DE INTERNET PRECISA ESTAR AQUI, e nao so no manifesto de
+        debug. O `flutter create` coloca INTERNET apenas em
+        `src/debug/AndroidManifest.xml`, porque quem precisa dela e a
+        ferramenta de desenvolvimento. Um aplicativo que existe para falar
+        com uma API e que so pede internet em debug funciona no emulador e
+        falha na primeira chamada da versao publicada — com erro de rede, que
+        parece problema de servidor.
+    -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
-        android:label="rota_verde"
+        android:label="Rota Verde"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

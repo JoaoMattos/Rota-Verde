@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
+
 import 'core/config/env.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_radius.dart';
 import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
-import 'core/theme/app_typography.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Antes de desenhar qualquer coisa: se o `--dart-define=ENV` veio errado, o
+  // aplicativo falha aqui, com a mensagem certa, em vez de subir apontando
+  // para o ambiente errado em silêncio.
+  AppConfig.validar();
+
   runApp(const RotaVerdeApp());
 }
 
@@ -23,21 +29,25 @@ class RotaVerdeApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
-      home: const ScaffoldPlaceholder(),
+      home: const TelaDeAndaime(),
     );
   }
 }
 
-/// Tela inicial de andaime (vazia / scaffold), conforme especificação do Card #59.
+/// A tela vazia que a tarefa #59 pede: prova que o projeto compila, que o
+/// tema funciona nos dois modos e que a configuração de ambiente chegou.
 ///
-/// Não contém regras de negócio ou telas de produto, servindo como base
-/// estável e verificável para as tarefas seguintes.
-class ScaffoldPlaceholder extends StatelessWidget {
-  const ScaffoldPlaceholder({super.key});
+/// Nenhuma regra de negócio mora aqui. Quando as telas de produto chegarem
+/// (#64 em diante), esta sai.
+class TelaDeAndaime extends StatelessWidget {
+  const TelaDeAndaime({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isDev = AppConfig.isDev;
+    // TUDO que é cor de texto sai daqui, do tema. Nenhum `style:` desta tela
+    // aponta para um token de tipografia direto — foi assim que a primeira
+    // versão ficou invisível no escuro. Ver `app_typography.dart`.
+    final textos = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -45,38 +55,15 @@ class ScaffoldPlaceholder extends StatelessWidget {
           children: [
             const Icon(Icons.eco, color: AppColors.primary),
             const SizedBox(width: AppSpacing.sm),
-            const Text(
-              'Rota Verde',
-              style: AppTypography.titleLarge,
+            Expanded(
+              child: Text('Rota Verde', style: textos.titleLarge),
             ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: isDev ? AppColors.warningBackground : AppColors.primaryBackground,
-                borderRadius: AppRadius.full,
-                border: Border.all(
-                  color: isDev ? AppColors.warning : AppColors.primary,
-                  width: 1,
-                ),
-              ),
-              child: Text(
-                AppConfig.currentEnvironment.name.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 11.0,
-                  fontWeight: FontWeight.bold,
-                  color: isDev ? AppColors.warningText : AppColors.primaryDark,
-                ),
-              ),
-            ),
+            const _SeloDeAmbiente(),
           ],
         ),
       ),
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -91,36 +78,96 @@ class ScaffoldPlaceholder extends StatelessWidget {
                 child: const Icon(
                   Icons.eco,
                   size: 40,
-                  color: AppColors.primary,
+                  // Fixo de propósito: o círculo tem fundo claro nos dois
+                  // temas, então o ícone precisa da cor escura nos dois.
+                  color: AppColors.primaryDark,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              const Text(
+              Text(
                 'Rota Verde Mobile',
-                style: AppTypography.displayMedium,
+                style: textos.displayMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'Ambiente: ${AppConfig.environmentName}',
-                style: AppTypography.bodyMedium,
+                style: textos.bodyMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'API: ${AppConfig.apiBaseUrl}',
-                style: AppTypography.bodySmall,
+                style: textos.bodySmall,
                 textAlign: TextAlign.center,
               ),
+              if (AppConfig.apiUrlFoiSobrescrita) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Endereco vindo de --dart-define=API_URL',
+                  style: textos.bodySmall?.copyWith(color: AppColors.warning),
+                  textAlign: TextAlign.center,
+                ),
+              ],
               const SizedBox(height: AppSpacing.xl),
-              const Text(
-                'Fundação e andaime prontos para as próximas tarefas.',
-                style: AppTypography.bodySmall,
+              Text(
+                'Fundacao e andaime prontos para as proximas tarefas.',
+                style: textos.bodySmall,
                 textAlign: TextAlign.center,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// O selo de ambiente no canto da barra.
+///
+/// Amarelo fora de produção, verde em produção — e com as cores trocadas
+/// conforme o tema, porque `yellow-100` sobre fundo escuro é exatamente o
+/// tipo de mancha clara que o tema escuro existe para evitar.
+class _SeloDeAmbiente extends StatelessWidget {
+  const _SeloDeAmbiente();
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final escuro = tema.brightness == Brightness.dark;
+    final chamaAtencao = !AppConfig.isPrd;
+
+    final Color fundo;
+    final Color borda;
+    final Color texto;
+
+    if (chamaAtencao) {
+      fundo = escuro
+          ? AppColors.warningBackgroundDark
+          : AppColors.warningBackground;
+      borda = AppColors.warning;
+      texto = escuro ? AppColors.warningTextDark : AppColors.warningText;
+    } else {
+      fundo = escuro
+          ? AppColors.primaryDarkContainer
+          : AppColors.primaryBackground;
+      borda = AppColors.primary;
+      texto = escuro ? AppColors.primaryLight : AppColors.primaryDark;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: fundo,
+        borderRadius: AppRadius.full,
+        border: Border.all(color: borda),
+      ),
+      child: Text(
+        AppConfig.environmentTag,
+        style: tema.textTheme.labelSmall?.copyWith(color: texto),
       ),
     );
   }
