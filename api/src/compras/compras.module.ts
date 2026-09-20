@@ -3,6 +3,7 @@ import { ComprasController } from './compras.controller';
 import { ComprasService } from './compras.service';
 import { NotificacoesModule } from '../notificacoes/notificacoes.module';
 import { PagamentosModule } from '../pagamentos/pagamentos.module';
+import { MensagensModule } from '../mensagens/mensagens.module';
 
 @Module({
   imports: [
@@ -12,6 +13,17 @@ import { PagamentosModule } from '../pagamentos/pagamentos.module';
     // criar o card de transporte quando o valor entra em custódia. Sem isto o
     // Nest não consegue resolver a ordem de instanciação.
     forwardRef(() => PagamentosModule),
+    // MensagensModule entra DIRETO, sem forwardRef, e a razao e a mais forte
+    // que ha: ele NAO TEM array `imports`. Nao importa modulo nenhum, logo nao
+    // pode fechar ciclo com este nem com qualquer outro. O que ele exporta e
+    // apenas o MensagensSistemaService, cujo unico metodo nao lanca.
+    //
+    // E o mesmo criterio ja escrito em coletas.module.ts: usar forwardRef onde
+    // nao e preciso esconde o ciclo de verdade no dia em que ele aparecer. Se
+    // um dia este import so funcionar com forwardRef, a leitura certa nao e
+    // acrescenta-lo — e procurar a dependencia de volta que alguem criou do
+    // chat para este modulo.
+    MensagensModule,
   ],
   controllers: [ComprasController],
   providers: [ComprasService],

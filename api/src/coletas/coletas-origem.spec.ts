@@ -6,6 +6,7 @@ import { GeocodingService } from '../geocoding/geocoding.service';
 import { FreteService } from '../frete/frete.service';
 import { ComprasService } from '../compras/compras.service';
 import { PagamentosService } from '../pagamentos/pagamentos.service';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
 
 /**
  * `latOrigem` e `lngOrigem` são obrigatórios no modelo. Antes o cliente
@@ -69,6 +70,12 @@ describe('ColetasService — resolução da origem na criação', () => {
         // Idem: a criação não passa pelo portão do pagamento, que só existe em
         // `updateStatus`.
         { provide: PagamentosService, useValue: { exigirPagamentoEmCustodia: jest.fn() } },
+        // Idem: a resolução da origem não escreve evento na conversa. O
+        // dublê existe só para satisfazer a injeção.
+        {
+          provide: MensagensSistemaService,
+          useValue: { registrar: jest.fn() },
+        },
       ],
     }).compile();
 

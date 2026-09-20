@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PagamentosService } from '../pagamentos/pagamentos.service';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import type { MensagemEvento } from '@prisma/client';
 import { DefinirLogisticaDto } from './dto/definir-logistica.dto';
 import {
   calcularFechamento,
@@ -62,7 +64,46 @@ export class ComprasService {
     // transporte quando o valor entra em custódia.
     @Inject(forwardRef(() => PagamentosService))
     private readonly pagamentos: PagamentosService,
+    // SEM forwardRef, de propósito: MensagensModule não importa módulo nenhum
+    // (não tem sequer array `imports`), então não há como ele fechar ciclo com
+    // compras. É o mesmo raciocínio já escrito em coletas.module.ts: usar
+    // forwardRef onde não é preciso esconde o ciclo de verdade no dia em que
+    // ele aparecer.
+    //
+    // O que entra aqui é SÓ o serviço de sistema, e não o MensagensService
+    // inteiro. Compras não tem o que fazer com `create` nem `findByColeta`; o
+    // único método que chega até aqui não lança e não devolve nada, então o
+    // chat não consegue, por acidente, derrubar uma compra.
+    private readonly mensagensSistema: MensagensSistemaService,
   ) {}
+
+  /**
+   * A rede de segurança entre este serviço e o chat.
+   *
+   * `MensagensSistemaService.registrar` JÁ promete nunca lançar, e ainda assim
+   * toda chamada daqui passa por este try. O motivo é o mesmo já escrito em
+   * pagamentos.service.ts sobre a emissão de documentos: a promessa é DO OUTRO
+   * SERVIÇO e pode ser quebrada numa refatoração distante daqui, e o efeito de
+   * quebrá-la seria derrubar um aceite, um cancelamento ou uma confirmação de
+   * recebimento que JÁ estão gravados no banco. Depender da promessa alheia
+   * para não derrubar uma operação dessas é frágil demais para o preço de um
+   * try/catch.
+   *
+   * O catch é silencioso AQUI, e não no sistema: quem registra a falha no log
+   * é o próprio MensagensSistemaService. Logar de novo só duplicaria o ruído.
+   */
+  private async registrarNaConversa(
+    coletaId: number,
+    evento: MensagemEvento,
+    texto: string,
+    atorId?: number | null,
+  ) {
+    try {
+      await this.mensagensSistema.registrar(coletaId, evento, texto, atorId);
+    } catch {
+      // Intencionalmente engolido. Ver o bloco acima.
+    }
+  }
 
   // ============================================================
   // COMPRA DIRETA — Preço Fixo
@@ -794,6 +835,18 @@ export class ComprasService {
         { coletaId },
       );
 
+      // A conversa registra o desfecho depois de a coleta já ter voltado ao
+      // mercado e de o comprador já ter sido avisado. Se a escrita falhar, o
+      // que se perde é uma linha informativa — a recusa em si está feita.
+      await this.registrarNaConversa(
+        coletaId,
+        'compra_cancelada',
+        motivo
+          ? `O vendedor não aceitou esta compra. Motivo: ${motivo}`
+          : 'O vendedor não aceitou esta compra. A coleta voltou a ficar disponível para outros compradores.',
+        geradorId,
+      );
+
       return { message: 'Compra recusada. A coleta voltou a ficar disponível.' };
     }
 
@@ -828,6 +881,20 @@ export class ComprasService {
       'Compra aceita!',
       'O vendedor aceitou sua compra. Escolha agora como o material será retirado ou entregue.',
       { coletaId },
+    );
+
+    // O MARCO QUE ABRE A CONVERSA.
+    //
+    // Antes do aceite as duas partes nem são participantes uma da outra; é
+    // daqui para a frente que o chat da coleta passa a fazer sentido, e esta
+    // linha é a primeira coisa que os dois leem lá dentro. Fica DEPOIS do
+    // update de status e das notificações, de propósito: o aceite já está
+    // gravado e nada abaixo desta linha pode desfazê-lo.
+    await this.registrarNaConversa(
+      coletaId,
+      'compra_aceita',
+      'Compra aceita pelo vendedor. O próximo passo é o comprador escolher como o material será retirado ou entregue e fazer o pagamento.',
+      geradorId,
     );
 
     // O comprador ainda não escolheu a modalidade, então o frete ainda não
@@ -1194,6 +1261,16 @@ export class ComprasService {
       { coletaId },
     );
 
+    // Último marco da conversa. Fica depois da liberação da custódia e do
+    // registro da transação: o dinheiro já mudou de lado quando esta linha é
+    // escrita, e uma falha aqui não pode voltar atrás nisso.
+    await this.registrarNaConversa(
+      coletaId,
+      'entrega_confirmada',
+      'O comprador confirmou o recebimento do material. O valor que estava guardado foi liberado para o vendedor e a compra está concluída.',
+      userId,
+    );
+
     return {
       message: 'Entrega finalizada com sucesso',
       coleta: updated,
@@ -1428,6 +1505,15 @@ export class ComprasService {
           { coletaId },
         );
       }
+
+      // Sem ator: ninguém cancelou, o prazo venceu sozinho. Passar o comprador
+      // aqui diria que ele desistiu, que é outra coisa e tem outra tela.
+      await this.registrarNaConversa(
+        coletaId,
+        'compra_cancelada',
+        'A compra expirou por falta de resposta dentro do prazo. A coleta voltou a ficar disponível para outros compradores.',
+        null,
+      );
 
       return true;
     }

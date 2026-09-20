@@ -20,6 +20,8 @@ import {
   ProvedorPagamento,
 } from './provedores/provedor-pagamento';
 import { DocumentosService } from '../documentos/documentos.service';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import type { MensagemEvento } from '@prisma/client';
 
 /**
  * As situações do pagamento, iguais ao ENUM do banco.
@@ -97,6 +99,12 @@ export class PagamentosService {
     // forwardRef onde não é preciso esconde o ciclo de verdade no dia em que
     // ele aparecer — é o mesmo raciocínio já escrito em coletas.module.ts.
     private readonly documentos: DocumentosService,
+    // Também SEM forwardRef, pela razão mais forte que existe: MensagensModule
+    // não tem array `imports`. Ele não importa módulo nenhum, logo não pode
+    // fechar ciclo com ninguém. Se um dia isto só compilar com forwardRef, a
+    // leitura certa não é acrescentá-lo — é procurar a dependência de volta
+    // que alguém criou do chat para o pagamento.
+    private readonly mensagensSistema: MensagensSistemaService,
   ) {}
 
   // ============================================================
@@ -838,6 +846,29 @@ export class PagamentosService {
       );
     }
 
+    // A conversa recebe o marco do pagamento AQUI, e a posição é escolhida.
+    //
+    // Depois da contrapartida financeira: comissão e card de transporte já
+    // estão gravados, então esta chamada não tem como atrapalhar nenhum dos
+    // dois — e, se ela sumisse, o que se perde é um recado.
+    //
+    // E ANTES da emissão documental, que é o ponto menos óbvio: a emissão
+    // escreve o próprio evento `documentos_emitidos` na mesma conversa, e a
+    // ordem das linhas do chat é a ordem dos ids. Registrar o pagamento depois
+    // da emissão faria a conversa mostrar "documentos emitidos" ACIMA de
+    // "pagamento confirmado", contando a história ao contrário para quem lê.
+    //
+    // Isso NÃO desfaz a regra escrita logo abaixo. O que aquele bloco protege
+    // é que a emissão seja a última coisa que pode FALHAR antes do `update` de
+    // custódia; esta linha aqui não falha, por contrato do próprio serviço.
+    const dados = dadosDoPagamento(pagamento);
+    await this.registrarNaConversa(
+      dados.coletaId,
+      'pagamento_confirmado',
+      'Pagamento confirmado. O valor fica guardado pela plataforma até o comprador confirmar que recebeu o material, e o transporte já pode seguir.',
+      dados.compradorId ?? null,
+    );
+
     // ------------------------------------------------------------
     // DAQUI PARA BAIXO A REGRA DESTA FUNÇÃO SE INVERTE.
     // ------------------------------------------------------------
@@ -870,6 +901,34 @@ export class PagamentosService {
     // `DocumentosService`. Logar de novo neste ponto só duplicaria o ruído.
     try {
       await this.documentos.emitirPorPagamento(pagamento);
+    } catch {
+      // Intencionalmente engolido. Ver o bloco acima.
+    }
+  }
+
+  /**
+   * A rede de segurança entre este serviço e o chat.
+   *
+   * `MensagensSistemaService.registrar` JÁ promete nunca lançar, e ainda assim
+   * toda chamada daqui passa por este try. O motivo é o mesmo já escrito em
+   * pagamentos.service.ts sobre a emissão de documentos: a promessa é DO OUTRO
+   * SERVIÇO e pode ser quebrada numa refatoração distante daqui, e o efeito de
+   * quebrá-la seria estornar o pagamento de um comprador por causa
+   * de um recado no chat. Depender da promessa alheia
+   * para não derrubar uma operação dessas é frágil demais para o preço de um
+   * try/catch.
+   *
+   * O catch é silencioso AQUI, e não no sistema: quem registra a falha no log
+   * é o próprio MensagensSistemaService. Logar de novo só duplicaria o ruído.
+   */
+  private async registrarNaConversa(
+    coletaId: number,
+    evento: MensagemEvento,
+    texto: string,
+    atorId?: number | null,
+  ) {
+    try {
+      await this.mensagensSistema.registrar(coletaId, evento, texto, atorId);
     } catch {
       // Intencionalmente engolido. Ver o bloco acima.
     }
@@ -1034,4 +1093,21 @@ export class PagamentosService {
       encerradoEm: p.encerradoEm,
     };
   }
+}
+
+/**
+ * Lê da linha de pagamento os dois campos que a conversa precisa, COM TIPO.
+ *
+ * Este arquivo recebe `pagamento: any` em toda a cadeia da custódia, herdado
+ * de antes dos tipos gerados. Ler `pagamento.coletaId` direto devolve `any`, e
+ * esse `any` entraria numa função que espera `number` sem o compilador
+ * conferir nada — que é exatamente onde um `undefined` viraria mensagem
+ * escrita na conversa de outra coleta.
+ *
+ * Não converte nada em tempo de execução: é recorte de tipo sobre o que já
+ * está ali. Existe para não AUMENTAR a dívida de `any` do arquivo; o conserto
+ * de verdade é tipar a cadeia da custódia, e isso é maior do que este lote.
+ */
+function dadosDoPagamento(pagamento: unknown) {
+  return pagamento as { coletaId: number; compradorId: number | null };
 }

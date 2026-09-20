@@ -167,6 +167,14 @@ describe('DocumentosService', () => {
         Object.assign(linha, data);
         return linha;
       }),
+      // Usado pelo anúncio na conversa, para saber se ao menos um documento
+      // saiu. Faltar aqui não daria erro visível: a chamada estouraria dentro
+      // do try/catch do anúncio e o evento simplesmente nunca seria escrito,
+      // com todos os testes continuando verdes. Foi o que aconteceu até este
+      // dublê ganhar o método.
+      count: jest.fn(async ({ where }: any) =>
+        documentos.filter((d) => casa(d, where)).length,
+      ),
     },
     documentoEvento: {
       create: jest.fn(async ({ data }: any) => {
@@ -200,6 +208,8 @@ describe('DocumentosService', () => {
   };
 
   let prisma: any;
+  // Dublê do registro de eventos na conversa, reconstruído a cada teste.
+  let mensagensSistema: any;
 
   /** Um provedor de mentira, para decidir o desfecho em cada teste. */
   const espiao = (
@@ -235,15 +245,20 @@ describe('DocumentosService', () => {
   };
 
   const comProvedor = (provedor: any) =>
-    new DocumentosService(prisma, provedor);
+    new DocumentosService(prisma, provedor, mensagensSistema);
 
   const comSimulado = () =>
-    new DocumentosService(prisma, new ProvedorDocumentosSimulado());
+    new DocumentosService(
+      prisma,
+      new ProvedorDocumentosSimulado(),
+      mensagensSistema,
+    );
 
   beforeEach(() => {
     documentos = [];
     eventos = [];
     notificacoes = [];
+    mensagensSistema = { registrar: jest.fn(async () => undefined) };
     coleta = novaColeta();
     pagamentos = [novoPagamento()];
     prisma = criarPrisma();
@@ -297,6 +312,108 @@ describe('DocumentosService', () => {
   // ============================================================
   // FALHA DO PROVEDOR NÃO DERRUBA O PAGAMENTO
   // ============================================================
+
+  // ============================================================
+  // O MARCO DOS DOCUMENTOS NA CONVERSA
+  // ============================================================
+
+  it('anuncia na conversa quando a papelada sai', async () => {
+    await comSimulado().emitirPorPagamento(novoPagamento());
+
+    expect(mensagensSistema.registrar).toHaveBeenCalledTimes(1);
+    const [coletaId, evento, texto, atorId] =
+      mensagensSistema.registrar.mock.calls[0];
+    expect(coletaId).toBe(coleta.id);
+    expect(evento).toBe('documentos_emitidos');
+    // Sem ator: nenhuma pessoa emitiu, foi consequência do pagamento.
+    expect(atorId).toBeNull();
+    // A advertência de simulação viaja junto. É no chat que a pessoa vai atrás
+    // do documento, e é ali que ela precisa ler que ele não vale.
+    expect(texto.toUpperCase()).toContain('SIMULA');
+  });
+
+  /**
+   * O SILÊNCIO TAMBÉM É UMA DECISÃO, E ESTE TESTE A PRENDE.
+   *
+   * Quando nada foi emitido, a conversa não diz nada. A falha já vira
+   * notificação para as duas partes, com motivo e com o que fazer; repeti-la
+   * no chat como marco da transação só anunciaria ao comprador, no meio da
+   * conversa com o vendedor, um problema que nenhum dos dois pode resolver.
+   */
+  it('fica calada na conversa quando nenhum documento saiu', async () => {
+    const provedor = espiao(async () => ({
+      resultado: 'indisponivel',
+      motivo: 'Sem certificado A1 para assinar o XML.',
+      faltando: ['certificado ICP-Brasil A1'],
+    }));
+
+    await comProvedor(provedor).emitirPorPagamento(novoPagamento());
+
+    expect(documentos.every((d) => d.situacao === 'falhou')).toBe(true);
+    expect(mensagensSistema.registrar).not.toHaveBeenCalled();
+    // Mas a notificação, essa sai: quem precisa saber, sabe — por onde é o
+    // lugar certo.
+    expect(notificacoes.every((n) => n.tipo === 'documento_falhou')).toBe(true);
+  });
+
+  it('um tipo só que saiu já é motivo para anunciar', async () => {
+    // NF-e sai, MTR não. Do ponto de vista de quem lê a conversa existe
+    // documento disponível, e dizer que não há seria falso.
+    let chamadas = 0;
+    const provedor = espiao(async () => {
+      chamadas += 1;
+      return chamadas === 1
+        ? ({ resultado: 'emitido' } as any)
+        : ({
+            resultado: 'indisponivel',
+            motivo: 'Sem credencial do MTR-MG.',
+            faltando: ['credencial do MTR-MG'],
+          } as any);
+    });
+
+    await comProvedor(provedor).emitirPorPagamento(novoPagamento());
+
+    expect(documentos.filter((d) => d.situacao === 'emitido')).toHaveLength(1);
+    expect(mensagensSistema.registrar).toHaveBeenCalledTimes(1);
+    expect(mensagensSistema.registrar.mock.calls[0][1]).toBe(
+      'documentos_emitidos',
+    );
+  });
+
+  /**
+   * A ARMADILHA QUE O try/catch DO ANÚNCIO EVITA.
+   *
+   * O anúncio roda DENTRO do try de `emitirPorPagamento`, cujo catch dispara
+   * `avisarFalhaGeral`. Sem um catch próprio, uma falha ao ANUNCIAR — ou ao
+   * contar os documentos — avisaria as duas partes de que a emissão falhou
+   * justamente quando ela deu certo: documento emitido na tela e notificação
+   * dizendo que não saiu.
+   */
+  it('falha no anúncio não vira aviso de emissão falhada', async () => {
+    mensagensSistema.registrar.mockRejectedValueOnce(
+      new Error('banco fora do ar'),
+    );
+
+    await expect(
+      comSimulado().emitirPorPagamento(novoPagamento()),
+    ).resolves.toBeUndefined();
+
+    // Os documentos continuam emitidos...
+    expect(documentos.every((d) => d.situacao === 'emitido')).toBe(true);
+    // ...e ninguém foi avisado de falha nenhuma.
+    expect(notificacoes.some((n) => n.tipo === 'documento_falhou')).toBe(false);
+  });
+
+  it('falha ao CONTAR documentos também não vira aviso de emissão falhada', async () => {
+    prisma.documento.count.mockRejectedValueOnce(new Error('banco fora do ar'));
+
+    await expect(
+      comSimulado().emitirPorPagamento(novoPagamento()),
+    ).resolves.toBeUndefined();
+
+    expect(documentos.every((d) => d.situacao === 'emitido')).toBe(true);
+    expect(notificacoes.some((n) => n.tipo === 'documento_falhou')).toBe(false);
+  });
 
   it('não lança quando o provedor devolve indisponível: grava falhou e avisa', async () => {
     const provedor = espiao(async () => ({
@@ -629,6 +746,41 @@ describe('DocumentosService', () => {
       'mtr:emitido',
     ]);
     expect(documentos[2].tentativa).toBe(2);
+  });
+
+  /**
+   * O CASO MAIS PROVAVEL DE TODOS, e o que ficaria mudo sem uma linha extra.
+   *
+   * `reemitir` nao passa por `emitirPorPagamento`: chama `emitirTipo` direto.
+   * O roteiro real e SEFAZ fora do ar na hora do pagamento, nada emitido,
+   * nenhum anuncio (correto), e o documento saindo depois pelo botao do card.
+   * Se a reemissao nao anunciasse, a conversa nunca contaria que a nota
+   * existe — justamente para quem estava esperando por ela.
+   */
+  it('a reemissão que dá certo anuncia na conversa o que a primeira não pôde', async () => {
+    let falhar = true;
+    const provedor = espiao(async () =>
+      falhar
+        ? ({
+            resultado: 'indisponivel',
+            motivo: 'Sem certificado A1.',
+          } as SaidaEmissao)
+        : ({ resultado: 'emitido', numero: '9' } as SaidaEmissao),
+    );
+
+    const servico = comProvedor(provedor);
+    await servico.emitirPorPagamento(novoPagamento());
+
+    // Nada saiu: a conversa fica calada, como manda o outro teste.
+    expect(mensagensSistema.registrar).not.toHaveBeenCalled();
+
+    falhar = false;
+    await servico.reemitir(1, 20);
+
+    expect(mensagensSistema.registrar).toHaveBeenCalledTimes(1);
+    expect(mensagensSistema.registrar.mock.calls[0][1]).toBe(
+      'documentos_emitidos',
+    );
   });
 
   it('não reemite quando não há documento com falha', async () => {

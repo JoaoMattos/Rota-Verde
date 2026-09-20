@@ -600,41 +600,118 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
+    // Abre a conversa inteira. NÃO tem try/catch interno de propósito — ao
+    // contrário de getNotifications/getMaterialTypes (widgets secundários
+    // onde falhar em silêncio é aceitável), esta é a tela principal do chat:
+    // ChatView precisa saber que a carga inicial falhou para mostrar o aviso
+    // de erro, igual ao que getConversas já permite para a lista lateral. Os
+    // ciclos de POLLING (getMensagensNovas, abaixo) é que engolem erro, e só
+    // eles: falha de rede a cada 5s não pode acender um aviso vermelho na
+    // tela inteira, mas a carga inicial pode e deve avisar.
+    //
+    // O formato da resposta mudou nesta issue: GET /mensagens/:coletaId
+    // passou a devolver { data, leitura, truncado, busca }, e cada mensagem
+    // ganhou tipo/evento/temAnexo/anexoTipo/anexoNome — texto sozinho não dá
+    // mais conta (mensagem pode ser só imagem, ou nem ter remetente humano).
     getMessages: async (collectionId) => {
-        try {
-            const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}`, {
-                headers: getAuthHeaders()
-            });
-            const data = await handleResponse(response);
-            const items = data.data || data || [];
-            return (Array.isArray(items) ? items : []).map(m => ({
-                id: m.id,
-                collection_id: m.coletaId,
-                sender_role: m.remetente?.nomeCompleto || 'Sistema',
-                text: m.texto,
-                timestamp: m.criadoEm
-            }));
-        } catch (e) {
-            console.warn('Erro ao buscar mensagens:', e.message);
-            return [];
-        }
+        const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}`, {
+            headers: getAuthHeaders()
+        });
+        const data = await handleResponse(response);
+        const items = data.data || data || [];
+        return {
+            data: (Array.isArray(items) ? items : []).map(mapearMensagem),
+            // Recibo de leitura por outra parte da coleta (ConversaLeitura),
+            // nunca um booleano: com até três partes (gerador, comprador,
+            // transportadora), "visto" sozinho não sabe responder por quem.
+            leitura: data.leitura || [],
+            truncado: !!data.truncado
+        };
     },
 
+    // Delta do polling: só o que entrou depois do id que o cliente já tem.
+    // Isto atende "mensagem nova aparece sem recarregar" com POLLING, e não
+    // com WebSocket — a infraestrutura de tempo real é a issue #13, ainda
+    // aberta, e instalar @nestjs/websockets por baixo do pano aqui seria
+    // entregar a #13 sem a decisão de arquitetura que ela pede. Falha em
+    // silêncio é responsabilidade de quem chama (ChatView), não desta função:
+    // aqui o erro sempre é propagado, para o chamador decidir engolir.
+    getMensagensNovas: async (collectionId, depoisDe) => {
+        const params = new URLSearchParams();
+        if (depoisDe) params.set('depoisDe', String(depoisDe));
+        const query = params.toString();
+        const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}/novas${query ? `?${query}` : ''}`, {
+            headers: getAuthHeaders()
+        });
+        const data = await handleResponse(response);
+        return {
+            data: (Array.isArray(data.data) ? data.data : []).map(mapearMensagem),
+            leitura: data.leitura || [],
+            ultimoId: data.ultimoId ?? depoisDe ?? 0,
+            completo: data.completo !== false
+        };
+    },
+
+    // Leitura explícita: chamada quando a aba volta a ficar visível e ao
+    // abrir a conversa. O GET da conversa (getMessages) já faz o upsert de
+    // ConversaLeitura no servidor antes de ler (exceto durante busca); esta
+    // chamada é redundante nesse caso e por isso mesmo inofensiva — o upsert
+    // é idempotente — e é ela quem cobre o caso que o GET não cobre: a aba
+    // que estava em segundo plano e voltou sem trocar de conversa.
+    marcarConversaLida: async (collectionId) => {
+        const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}/lida`, {
+            method: 'POST',
+            headers: getAuthHeaders()
+        });
+        const data = await handleResponse(response);
+        return {
+            ultimaLeituraEm: data.ultimaLeituraEm,
+            leitura: data.leitura || []
+        };
+    },
+
+    // Conteúdo do anexo (data URL), uma imagem por vez. anexoConteudo NUNCA
+    // sai das rotas de listagem — nem da carga inicial, nem do polling —
+    // porque é uma data URL de até 2 MB e o polling repetiria isso a cada
+    // ciclo. Por isso a tela busca aqui, sob demanda, só para a mensagem que
+    // vai desenhar.
+    getAnexoMensagem: async (mensagemId) => {
+        const response = await fetch(`${API_BASE_URL}/mensagens/anexo/${mensagemId}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // Envio de mensagem com texto e/ou anexo. `anexo`, quando vem, é
+    // { tipo, nome, conteudo } — o mesmo formato que prepararImagem (veja
+    // MinhasCompras.jsx) produz: conteudo é a data URL já redimensionada no
+    // cliente, lado máximo 1280px. O servidor valida de novo (lista branca de
+    // tipo, prefixo batendo com o tipo, base64 canônico, teto de 2 MB); o
+    // redimensionamento do cliente é conveniência, não é a fronteira de
+    // segurança.
+    enviarMensagem: async (collectionId, texto, anexo) => {
+        const body = {};
+        if (texto && texto.trim()) body.texto = texto;
+        if (anexo) body.anexo = anexo;
+        const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(body)
+        });
+        const data = await handleResponse(response);
+        return mapearMensagem(data);
+    },
+
+    // CASCA MANTIDA DE PROPÓSITO: sendMessage é a assinatura antiga (id,
+    // papel, texto solto), preservada só para não quebrar quem ainda a
+    // chamar. Todo caminho novo (ChatView reescrito nesta issue) usa
+    // enviarMensagem, que também aceita anexo. Sem chamador conhecido
+    // restante depois desta entrega — se sobrar algum, ele continua
+    // funcionando, só sem a parte de anexo.
     sendMessage: async (collectionId, senderRole, text) => {
         try {
-            const response = await fetch(`${API_BASE_URL}/mensagens/${collectionId}`, {
-                method: 'POST',
-                headers: getAuthHeaders(),
-                body: JSON.stringify({ texto: text })
-            });
-            const data = await handleResponse(response);
-            return {
-                id: data.id,
-                collection_id: data.coletaId,
-                sender_role: senderRole,
-                text: data.texto,
-                timestamp: data.criadoEm
-            };
+            const msg = await fakeApi.enviarMensagem(collectionId, text, null);
+            return { id: msg.id, collection_id: msg.coletaId, sender_role: senderRole, text: msg.texto, timestamp: msg.criadoEm };
         } catch (e) {
             console.warn('Erro ao enviar mensagem:', e.message);
             return { id: Date.now(), collection_id: collectionId, sender_role: senderRole, text, timestamp: new Date().toISOString() };
@@ -666,6 +743,47 @@ function mapCategoria(descricao) {
     if (desc.includes('eletrônico') || desc.includes('eletronico')) return 'eletronico';
     if (desc.includes('orgânico') || desc.includes('organico')) return 'organico';
     return 'outro';
+}
+
+// Achata a mensagem que o servidor devolve (já sem anexoConteudo, veja o
+// comentário de getAnexoMensagem) para o formato que ChatView desenha.
+//
+// O NOME 'Sistema' DEIXOU DE SER FALLBACK DE GENTE. Antes desta issue,
+// `m.remetente?.nomeCompleto || 'Sistema'` usava 'Sistema' para dois casos
+// bem diferentes: um humano cujo vínculo com a mensagem tinha se perdido
+// (remetente null por algum motivo) e — agora que o backend grava tipo
+// 'sistema' de verdade para os eventos da transação — uma mensagem que não
+// tem autor humano nenhum. Misturar os dois debaixo do mesmo rótulo escondia
+// justamente a diferença que "eventos da transação aparecem na conversa"
+// precisa mostrar. A partir de agora: `tipo === 'sistema'` é o evento de
+// verdade (remetenteNome fica null, e é o `evento` que decide o ícone e o
+// texto); sem remetente E sem ser evento de sistema é um participante que
+// saiu da coleta — a FK de remetente_id virou ON DELETE SET NULL nesta
+// mesma issue — e chama-se 'Usuário removido', não 'Sistema'.
+function mapearMensagem(m) {
+    const ehSistema = m.tipo === 'sistema';
+    const nomeRemetente = ehSistema ? null : (m.remetente?.nomeCompleto || 'Usuário removido');
+    return {
+        id: m.id,
+        coletaId: m.coletaId,
+        remetenteId: m.remetenteId,
+        tipo: m.tipo || 'usuario',
+        evento: m.evento || null,
+        texto: m.texto,
+        temAnexo: !!m.temAnexo,
+        anexoTipo: m.anexoTipo || null,
+        anexoNome: m.anexoNome || null,
+        criadoEm: m.criadoEm,
+        remetenteNome: nomeRemetente,
+        remetenteAvatarUrl: m.remetente?.avatarUrl || null,
+        // Campos de compatibilidade com o formato antigo (collection_id/
+        // sender_role/text/timestamp), para o dia em que outra tela vier a
+        // ler mensagem sem passar por ChatView.
+        collection_id: m.coletaId,
+        sender_role: ehSistema ? 'Sistema' : nomeRemetente,
+        text: m.texto,
+        timestamp: m.criadoEm
+    };
 }
 
 function formatTimeAgo(dateStr) {
