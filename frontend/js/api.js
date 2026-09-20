@@ -546,7 +546,7 @@ const fakeApi = {
     // Devolve { blob, nomeArquivo }. Não usa handleResponse porque a resposta
     // não é JSON — mas o corpo de ERRO é, e por isso o caminho de falha lê
     // como texto e tenta interpretar antes de desistir.
-    baixarDocumentoPdf: async (documentoId) => {
+    baixarDocumentoPdf: async (documentoId, dadosDoDocumento) => {
         const response = await fetch(`${API_BASE_URL}/documentos/item/${documentoId}/pdf`, {
             headers: getAuthHeaders()
         });
@@ -563,13 +563,38 @@ const fakeApi = {
             throw new Error(mensagem);
         }
 
-        // O nome vem no Content-Disposition, que é quem sabe a extensão certa.
+        // O nome vem no Content-Disposition, que é quem sabe o nome certo.
+        //
+        // ATENÇÃO, e isto custou um defeito: `Content-Disposition` NÃO é um
+        // cabeçalho seguro do CORS. Como a API está em outra origem, este
+        // `get` devolvia null mesmo com o servidor mandando o cabeçalho, e
+        // todo download caía no nome de reserva — foi assim que o usuário
+        // baixou `documento-3.pdf` em 20/09/2026. A correção de verdade está
+        // no servidor (`exposedHeaders` em `main.ts`); aqui ficam as duas
+        // defesas que continuam valendo.
+        //
+        // Defesa 1: ler também a forma `filename*=UTF-8''...`, que é a que
+        // carrega acento e é a que alguns servidores mandam sozinha.
         const disposicao = response.headers.get('Content-Disposition') || '';
-        const casado = /filename="([^"]+)"/.exec(disposicao);
-        return {
-            blob: await response.blob(),
-            nomeArquivo: casado ? casado[1] : `documento-${documentoId}.pdf`
-        };
+        const estendido = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(disposicao);
+        const simples = /filename\s*=\s*"([^"]+)"/i.exec(disposicao)
+            || /filename\s*=\s*([^;]+)/i.exec(disposicao);
+
+        let nomeArquivo = '';
+        if (estendido) {
+            try { nomeArquivo = decodeURIComponent(estendido[1]); } catch (e) { nomeArquivo = estendido[1]; }
+        } else if (simples) {
+            nomeArquivo = simples[1].trim().replace(/^"|"$/g, '');
+        }
+
+        // Defesa 2: o nome de reserva deixa de ser genérico. Se o cabeçalho
+        // sumir de novo, o arquivo ainda sai identificável em vez de virar
+        // `documento-3.pdf` na pasta de downloads de quem baixou dez.
+        if (!nomeArquivo) {
+            nomeArquivo = `${dadosDoDocumento?.chaveAcesso || 'documento-' + documentoId}-danfe.pdf`;
+        }
+
+        return { blob: await response.blob(), nomeArquivo };
     },
 
     reemitirDocumentos: async (coletaId) => {

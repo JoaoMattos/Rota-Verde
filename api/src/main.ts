@@ -8,6 +8,17 @@ async function bootstrap() {
   app.enableCors({
     origin: true,
     credentials: true,
+    // SEM ISTO O NOME DO ARQUIVO NAO CHEGA AO NAVEGADOR.
+    //
+    // `Content-Disposition` nao esta na lista segura do CORS: numa resposta
+    // de outra origem — e o front esta em dev.rottaverde.com enquanto a API
+    // esta na Render — `response.headers.get('Content-Disposition')` devolve
+    // null mesmo com o cabecalho tendo sido enviado. O cliente caia no nome
+    // de reserva e todo download saia como `documento-3.pdf`.
+    //
+    // O servidor mandava o nome certo desde sempre; o navegador e que nao
+    // tinha permissao de le-lo. Descoberto em 20/09/2026.
+    exposedHeaders: ['Content-Disposition'],
   });
 
   // Validação de entrada em todas as rotas.

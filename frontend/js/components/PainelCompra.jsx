@@ -180,9 +180,9 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                     {/* LADO ESQUERDO — Info (estilo QAS) */}
                     <div className={`${isExpanded ? 'w-[350px] border-r' : 'w-full'} overflow-y-auto`}>
                         {/* Foto placeholder */}
-                        <div className="w-full h-28 bg-gradient-to-r from-green-50 to-green-100 flex items-center justify-center">
+                        <div className="w-full h-28 bg-gradient-to-r from-green-50 to-green-100 dark:from-green-950 dark:to-green-900 flex items-center justify-center">
                             <i className="fas fa-recycle text-green-400 text-3xl"></i>
-                            <span className="ml-2 text-sm text-green-600">Foto do local de coleta</span>
+                            <span className="ml-2 text-sm text-green-600 dark:text-green-300">Foto do local de coleta</span>
                         </div>
 
                         <div className="p-4">

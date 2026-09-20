@@ -452,10 +452,12 @@ export class DocumentosService {
 
     return {
       arquivo,
-      // O nome do arquivo troca a extensao do original: o usuario baixa
-      // `nfe-simulada-<chave>.pdf` ao lado de `nfe-simulada-<chave>.xml`, e os
-      // dois se reconhecem como o mesmo documento.
-      nomeArquivo: documento.nomeArquivo.replace(/\.(xml|json)$/i, '') + '.pdf',
+      // O impresso tem nome proprio, nao a extensao trocada: o DANFE e um
+      // documento diferente do XML, e `<chave>-danfe.pdf` ao lado de
+      // `<chave>-nfe.xml` diz isso sem que ninguem precise abrir os dois.
+      nomeArquivo: documento.nomeArquivo
+        .replace(/-nfe\.xml$/i, '-danfe.pdf')
+        .replace(/\.(xml|json)$/i, '.pdf'),
       simulado: documento.simulado,
     };
   }
@@ -1636,14 +1638,32 @@ export class DocumentosService {
     );
   }
 
-  /** Nome que o navegador vai sugerir ao salvar. Diz "simulado" no arquivo. */
+  /**
+   * Nome que o navegador sugere ao salvar, no padrao de mercado.
+   *
+   * MUDOU EM 20/09/2026, a pedido do autor: antes era `nfe-simulada-<chave>`.
+   * O nome dizia a verdade, mas nao era o que qualquer ERP, contador ou
+   * download da SEFAZ produz. A convencao e a CHAVE DE ACESSO PRIMEIRO —
+   * porque e por ela que o arquivo e procurado, ordenado e conferido — com o
+   * tipo como sufixo.
+   *
+   * O aviso de simulacao NAO se perdeu, e mudou para onde e mais forte: a
+   * marca d'agua atravessa a pagina do PDF, o quadro de dados adicionais
+   * repete a frase inteira, o XML carrega `tpAmb=2` e o destinatario da nota
+   * e literalmente "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR
+   * FISCAL". Nome de arquivo e a camada mais facil de renomear; nenhuma
+   * dessas outras e.
+   */
   private nomeArquivo(documento: any): string {
     if (documento.tipo === 'nfe') {
-      const base = documento.chaveAcesso || documento.numero || documento.id;
-      return `nfe-simulada-${base}.xml`;
+      const chave = String(documento.chaveAcesso ?? '').replace(/\D/g, '');
+      if (chave.length === 44) return `${chave}-nfe.xml`;
+      // Sem chave nao ha nome padrao possivel; o numero identifica o registro.
+      return `nfe-${documento.numero ?? documento.id}.xml`;
     }
-    const base = documento.codigoBarras || documento.numero || documento.id;
-    return `mtr-simulado-${base}.json`;
+    const codigo = String(documento.codigoBarras ?? '').trim();
+    if (codigo) return `MTR-${codigo.replace(/[^\w.-]/g, '-')}.json`;
+    return `MTR-${documento.numero ?? documento.id}.json`;
   }
 
   /**

@@ -68,7 +68,7 @@ const LandingPage = ({ user, onLoginClick, onRegisterClick, onWorkspaceClick, on
                 </div>
                 
                 {/* Chat Messages */}
-                <div className="flex-1 overflow-y-auto p-6 bg-slate-50 flex flex-col space-y-6 relative">
+                <div className="flex-1 overflow-y-auto p-6 bg-slate-50 dark:bg-gray-900 flex flex-col space-y-6 relative">
                     <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/clean-gray-paper.png')] opacity-50 mix-blend-multiply pointer-events-none"></div>
                     <div className="text-center text-xs text-gray-400 dark:text-gray-500 my-2 font-medium bg-gray-200 dark:bg-gray-700/50 backdrop-blur-sm border border-gray-200 dark:border-gray-700/50 mx-auto px-4 py-1.5 rounded-full z-10">Hoje</div>
                     {aiMessages.map((msg, idx) => (
@@ -146,7 +146,7 @@ const LandingPage = ({ user, onLoginClick, onRegisterClick, onWorkspaceClick, on
             </header>
 
             {/* Hero Section */}
-            <section id="home" className="pt-32 pb-20 lg:pt-48 lg:pb-32 bg-gradient-to-br from-green-50 to-teal-100 overflow-hidden relative">
+            <section id="home" className="pt-32 pb-20 lg:pt-48 lg:pb-32 bg-gradient-to-br from-green-50 to-teal-100 dark:from-gray-900 dark:to-gray-800 overflow-hidden relative">
                 <div className="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 20px 20px, #10b981 2px, transparent 0)', backgroundSize: '40px 40px' }}></div>
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 flex flex-col lg:flex-row items-center">
                     <div className="lg:w-1/2 text-center lg:text-left mb-12 lg:mb-0">
@@ -170,7 +170,7 @@ const LandingPage = ({ user, onLoginClick, onRegisterClick, onWorkspaceClick, on
                     <div className="lg:w-1/2 flex justify-center">
                         {/* Simple illustration using icons/css */}
                         <div className="relative w-80 h-80 md:w-96 md:h-96 mt-8 lg:mt-0">
-                            <div className="absolute inset-0 bg-green-200 rounded-full blur-3xl opacity-50 animate-pulse"></div>
+                            <div className="absolute inset-0 bg-green-200 dark:bg-green-900 rounded-full blur-3xl opacity-50 animate-pulse"></div>
                             <div className="relative z-10 w-full h-full bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6 flex flex-col justify-between border border-gray-100 dark:border-gray-700 transform rotate-3 hover:rotate-0 transition-transform duration-500">
                                 <div className="flex justify-between items-center border-b pb-4">
                                     <div className="flex items-center space-x-2"><div className="w-3 h-3 rounded-full bg-red-400"></div><div className="w-3 h-3 rounded-full bg-yellow-400"></div><div className="w-3 h-3 rounded-full bg-green-400"></div></div>
@@ -257,7 +257,7 @@ const LandingPage = ({ user, onLoginClick, onRegisterClick, onWorkspaceClick, on
             </section>
 
             {/* Suporte AI Section */}
-            <section id="suporte" className="py-24 bg-gradient-to-b from-white to-gray-50/50 border-t border-gray-100 dark:border-gray-700">
+            <section id="suporte" className="py-24 bg-gradient-to-b from-white to-gray-50/50 dark:from-gray-900 dark:to-gray-900 border-t border-gray-100 dark:border-gray-700">
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                     <h2 className="text-3xl font-bold text-center text-gray-800 dark:text-gray-100 mb-12 relative inline-block left-1/2 transform -translate-x-1/2">
                         Precisa de Ajuda?
