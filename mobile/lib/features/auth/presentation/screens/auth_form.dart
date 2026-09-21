@@ -206,6 +206,10 @@ class _AuthFormState extends State<AuthForm> {
                           value: UserRole.transportadora,
                           child: Text('Transportadora'),
                         ),
+                        DropdownMenuItem(
+                          value: UserRole.cooperativa,
+                          child: Text('Cooperativa'),
+                        ),
                       ],
                       onChanged: _busy
                           ? null

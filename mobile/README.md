@@ -137,10 +137,23 @@ autenticada — hoje nada ainda chama esse método.
 
 ```bash
 flutter analyze     # sem aviso
-flutter test        # 28 testes
+flutter test        # suíte completa, incluindo contrato com ../api/src
 ```
 
 As regras de lint em `analysis_options.yaml` foram **escolhidas**, não
 herdadas com tudo comentado: cada uma corresponde a um defeito que este
 projeto já cometeu. `unawaited_futures` e
 `use_build_context_synchronously` são **erro**, não aviso.
+
+## Papéis e primeira conexão
+
+Contas com vários papéis usam o seletor **Atuando como**. A barra inferior
+mostra somente os destinos do papel selecionado, com até cinco posições.
+Cooperativa não implica gerador: as ações de compra e transporte dependem
+dos papéis adicionais concedidos pela API. Trocar de papel reinicia a aba e
+o histórico; alternar abas dentro do mesmo papel preserva o estado.
+
+Na primeira chamada, o aplicativo informa **Acordando o servidor** e mostra
+progresso enquanto prepara a conexão. Operações de escrita não têm retry
+automático. Ver decisões, medições e limites em
+[Revisão #83–#85](docs/revisao-83-84-85.md).

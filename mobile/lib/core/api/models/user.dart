@@ -5,7 +5,15 @@ import '../api_exceptions.dart';
 enum UserRole {
   gerador,
   comprador,
-  transportadora;
+  transportadora,
+  cooperativa;
+
+  String get label => switch (this) {
+    gerador => 'Gerador',
+    comprador => 'Comprador',
+    transportadora => 'Transportadora',
+    cooperativa => 'Cooperativa',
+  };
 
   static UserRole fromString(String role) {
     for (final value in values) {

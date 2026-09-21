@@ -14,6 +14,7 @@ import 'package:rota_verde/core/theme/theme_controller.dart';
 import 'package:rota_verde/features/auth/data/auth_repository.dart';
 import 'package:rota_verde/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:rota_verde/features/navigation/controllers/navigation_controller.dart';
+import 'package:rota_verde/features/navigation/models/nav_destination.dart';
 import 'package:rota_verde/features/navigation/widgets/navigation_shell.dart';
 
 void main() {
@@ -22,13 +23,16 @@ void main() {
   /// Cria um `AuthController` já autenticado com [role], usando o mesmo
   /// mecanismo de `AuthState.authenticated` (ver `auth_test.dart`): sem
   /// atalho por trás das costas do controlador real.
-  Future<AuthController> autenticarComPapel(UserRole role) async {
+  Future<AuthController> autenticarComPapel(
+    UserRole role, {
+    List<UserRole>? roles,
+  }) async {
     FlutterSecureStorage.setMockInitialValues({});
     final profile = {
       'id': 1,
       'nomeCompleto': 'Ana',
       'email': 'ana@example.test',
-      'roles': [role.name],
+      'roles': (roles ?? [role]).map((role) => role.name).toList(),
     };
     final client = ApiClient(
       baseUrl: 'https://example.test/api',
@@ -79,6 +83,113 @@ void main() {
   }
 
   group('destinos por papel', () {
+    test('todo destino da barra e da gaveta respeita o papel', () {
+      for (final role in UserRole.values) {
+        final bottom = NavCatalog.bottomDestinationsFor(role);
+        expect(bottom.length, inInclusiveRange(2, 5));
+        for (final destination in [
+          ...bottom,
+          ...NavCatalog.drawerDestinations,
+        ]) {
+          expect(destination.allowsRole(role), isTrue);
+        }
+      }
+      expect(NavCatalog.bottomDestinationsFor(UserRole.cooperativa), [
+        NavCatalog.dashboard,
+        NavCatalog.mais,
+      ]);
+    });
+
+    testWidgets(
+      'cooperativa acessa todos os papéis sem ganhar ações de gerador',
+      (tester) async {
+        final controller = await autenticarComPapel(
+          UserRole.cooperativa,
+          roles: [
+            UserRole.cooperativa,
+            UserRole.comprador,
+            UserRole.transportadora,
+          ],
+        );
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(shellPara(controller));
+        await tester.pumpAndSettle();
+        expect(rotulosDaBarra(tester), ['Início', 'Mais']);
+        expect(find.text('Atuando como: '), findsOneWidget);
+
+        Future<void> escolher(String label) async {
+          await tester.tap(find.byType(DropdownButton<UserRole>));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label).last);
+          await tester.pumpAndSettle();
+        }
+
+        await escolher('Comprador');
+        expect(rotulosDaBarra(tester), [
+          'Início',
+          'Mapa de Resíduos',
+          'Minhas Compras',
+          'Propostas Enviadas',
+          'Mais',
+        ]);
+        await tester.tap(find.text('Minhas Compras'));
+        await tester.pumpAndSettle();
+        await escolher('Transportadora');
+        expect(rotulosDaBarra(tester), [
+          'Início',
+          'Fretes Disponíveis',
+          'Minhas Propostas',
+          'Minhas Rotas',
+          'Mais',
+        ]);
+        expect(
+          tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .selectedIndex,
+          0,
+        );
+        expect(
+          tester
+              .widget<PopScope>(find.byWidgetPredicate((w) => w is PopScope))
+              .canPop,
+          isTrue,
+        );
+        expect(find.text('Cadastrar Resíduo'), findsNothing);
+        await escolher('Cooperativa');
+        expect(rotulosDaBarra(tester), ['Início', 'Mais']);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('mudança de papéis remove destino e histórico anteriores', (
+      tester,
+    ) async {
+      final controller = await autenticarComPapel(UserRole.transportadora);
+      addTearDown(controller.dispose);
+      final theme = ThemeController();
+      addTearDown(theme.dispose);
+      Widget build(List<UserRole> roles) => MaterialApp(
+        home: NavigationShell(
+          user: controller.state.user!,
+          roles: roles,
+          themeController: theme,
+          authController: controller,
+        ),
+      );
+      await tester.pumpWidget(build([UserRole.transportadora]));
+      await tester.tap(find.text('Minhas Rotas'));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(build([UserRole.cooperativa]));
+      await tester.pumpAndSettle();
+      expect(rotulosDaBarra(tester), ['Início', 'Mais']);
+      expect(find.text('Minhas Rotas'), findsNothing);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('gerador vê só os destinos do papel gerador', (tester) async {
       final controller = await autenticarComPapel(UserRole.gerador);
       addTearDown(controller.dispose);
@@ -111,23 +222,22 @@ void main() {
       ]);
     });
 
-    testWidgets(
-      'transportadora vê só os destinos do papel transportadora',
-      (tester) async {
-        final controller = await autenticarComPapel(UserRole.transportadora);
-        addTearDown(controller.dispose);
-        await tester.pumpWidget(shellPara(controller));
-        await tester.pumpAndSettle();
+    testWidgets('transportadora vê só os destinos do papel transportadora', (
+      tester,
+    ) async {
+      final controller = await autenticarComPapel(UserRole.transportadora);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(shellPara(controller));
+      await tester.pumpAndSettle();
 
-        expect(rotulosDaBarra(tester), [
-          'Início',
-          'Fretes Disponíveis',
-          'Minhas Propostas',
-          'Minhas Rotas',
-          'Mais',
-        ]);
-      },
-    );
+      expect(rotulosDaBarra(tester), [
+        'Início',
+        'Fretes Disponíveis',
+        'Minhas Propostas',
+        'Minhas Rotas',
+        'Mais',
+      ]);
+    });
   });
 
   testWidgets('IndexedStack preserva o estado da aba ao trocar de aba', (
@@ -188,9 +298,7 @@ void main() {
     expect(controller.pollingPaused, isFalse);
   });
 
-  testWidgets('Drawer contém os itens comuns aos três papéis', (
-    tester,
-  ) async {
+  testWidgets('Drawer contém os itens comuns aos três papéis', (tester) async {
     final controller = await autenticarComPapel(UserRole.comprador);
     addTearDown(controller.dispose);
     await tester.pumpWidget(shellPara(controller));

@@ -25,6 +25,14 @@ class NavigationController extends ChangeNotifier with WidgetsBindingObserver {
   /// `true` quando há para onde voltar antes de fechar o aplicativo.
   bool get canGoBack => _history.length > 1;
 
+  void reset() {
+    _currentIndex = 0;
+    _history
+      ..clear()
+      ..add(0);
+    notifyListeners();
+  }
+
   /// Troca a aba ativa e empilha o índice anterior no histórico.
   void selectTab(int index) {
     if (index == _currentIndex) return;

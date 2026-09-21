@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/models/user.dart';
@@ -40,6 +41,18 @@ class _NavigationShellState extends State<NavigationShell> {
   late final NavigationController _navController;
   List<NavDestination> _bottomDestinations = const [];
   String? _erroDePapel;
+  UserRole? _papelAtivo;
+
+  @override
+  void didUpdateWidget(covariant NavigationShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user.id != widget.user.id ||
+        !listEquals(oldWidget.roles, widget.roles)) {
+      if (oldWidget.user.id != widget.user.id) _papelAtivo = null;
+      _resolverDestinos();
+      _navController.reset();
+    }
+  }
 
   @override
   void initState() {
@@ -52,14 +65,25 @@ class _NavigationShellState extends State<NavigationShell> {
   /// desconhecido vira uma tela de erro explícita, não uma exceção não
   /// tratada em `initState`.
   void _resolverDestinos() {
+    _erroDePapel = null;
     try {
       if (widget.roles.isEmpty) throw UnknownRoleException('ausente');
-      _bottomDestinations = NavCatalog.bottomDestinationsFor(
-        widget.roles.first,
-      );
+      if (!widget.roles.contains(_papelAtivo)) {
+        _papelAtivo = widget.roles.first;
+      }
+      _bottomDestinations = NavCatalog.bottomDestinationsFor(_papelAtivo!);
     } on UnknownRoleException catch (erro) {
       _erroDePapel = erro.message;
     }
+  }
+
+  void _trocarPapel(UserRole? papel) {
+    if (papel == null || !widget.roles.contains(papel)) return;
+    setState(() {
+      _papelAtivo = papel;
+      _resolverDestinos();
+      _navController.reset();
+    });
   }
 
   @override
@@ -92,6 +116,35 @@ class _NavigationShellState extends State<NavigationShell> {
           child: Scaffold(
             appBar: AppBar(
               title: Text(ativo.label),
+              bottom: widget.roles.toSet().length > 1
+                  ? PreferredSize(
+                      preferredSize: const Size.fromHeight(56),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        child: Row(
+                          children: [
+                            const Text('Atuando como: '),
+                            Expanded(
+                              child: DropdownButton<UserRole>(
+                                value: _papelAtivo,
+                                isExpanded: true,
+                                onChanged: _trocarPapel,
+                                items: [
+                                  for (final papel in widget.roles.toSet())
+                                    DropdownMenuItem(
+                                      value: papel,
+                                      child: Text(papel.label),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : null,
               actions: [
                 const EnvironmentBadge(),
                 const SizedBox(width: AppSpacing.sm),
@@ -105,10 +158,14 @@ class _NavigationShellState extends State<NavigationShell> {
               authController: widget.authController,
             ),
             body: IndexedStack(
+              key: ValueKey((widget.user.id, _papelAtivo)),
               index: indice,
               children: [
                 for (final destino in _bottomDestinations)
-                  PlaceholderContent(titulo: destino.label, icone: destino.icon),
+                  PlaceholderContent(
+                    titulo: destino.label,
+                    icone: destino.icon,
+                  ),
               ],
             ),
             bottomNavigationBar: NavigationBar(

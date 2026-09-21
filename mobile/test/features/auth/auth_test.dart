@@ -36,7 +36,11 @@ void main() {
   void configure(FutureOr<http.Response> Function(http.Request) handler) {
     client = ApiClient(
       baseUrl: 'https://example.test/api',
-      client: MockClient((request) async => handler(request)),
+      client: MockClient(
+        (request) async => request.url.path.endsWith('/documentos/provedor')
+            ? http.Response('{}', 200)
+            : handler(request),
+      ),
     );
     repository = AuthRepository(
       api: AuthApi(client),
@@ -73,6 +77,38 @@ void main() {
     expect(client.token, 'token');
     expect((await storage.getUser())!.email, 'ana@example.test');
   });
+
+  test(
+    'cooperativa entra e restaura os três papéis sem apagar a sessão',
+    () async {
+      final cooperative = {
+        ...profile,
+        'roles': ['cooperativa', 'comprador', 'transportadora'],
+      };
+      configure(
+        (request) => http.Response(
+          jsonEncode(
+            request.url.path.endsWith('/users/me')
+                ? cooperative
+                : {'access_token': 'token', 'user': cooperative},
+          ),
+          200,
+        ),
+      );
+      await controller.login(email: 'ana@example.test', password: 'Senha123!');
+      expect(controller.state.status, AuthStatus.authenticated);
+      await controller.restoreSession();
+      expect(controller.state.status, AuthStatus.authenticated);
+      expect(controller.state.roles, [
+        UserRole.cooperativa,
+        UserRole.comprador,
+        UserRole.transportadora,
+      ]);
+      expect(await storage.getToken(), 'token');
+      expect((await storage.getUser())!.roles, controller.state.roles);
+      expect(client.token, 'token');
+    },
+  );
 
   test('restaura sessão validando perfil no servidor', () async {
     configure(success);
@@ -114,6 +150,18 @@ void main() {
     expect(controller.state.status, AuthStatus.unauthenticated);
     expect(await storage.getToken(), isNull);
   });
+
+  test(
+    'falha de rede ao restaurar é visível e preserva token para nova tentativa',
+    () async {
+      configure((_) => throw http.ClientException('offline'));
+      await storage.saveToken('token');
+      await controller.restoreSession();
+      expect(controller.state.status, AuthStatus.error);
+      expect(controller.state.message, contains('conexão'));
+      expect(await storage.getToken(), 'token');
+    },
+  );
 
   for (final roles in [
     null,

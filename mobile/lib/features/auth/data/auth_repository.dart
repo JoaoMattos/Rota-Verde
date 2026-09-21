@@ -13,7 +13,7 @@ class AuthRepository {
   final AuthApi api;
   final SecureStorageService storage;
   final ApiClient client;
-  UnknownRoleException? restorationError;
+  ApiException? restorationError;
 
   // Serializa escritas e limpeza para um logout não deixar uma sessão tardia.
   Future<void> _pending = Future<void>.value();
@@ -50,6 +50,7 @@ class AuthRepository {
           UserRole.gerador => 'geradora',
           UserRole.comprador => 'compradora',
           UserRole.transportadora => 'transportadora',
+          UserRole.cooperativa => 'cooperativa',
         },
       ],
     }),
@@ -127,6 +128,12 @@ class AuthRepository {
       return user;
     } catch (error) {
       if (generation == _generation) {
+        if (error is NetworkException) {
+          // Uma falha transitória não invalida o token salvo e precisa
+          // aparecer na tela em vez de virar um logout sem explicação.
+          restorationError = error;
+          return null;
+        }
         if (error is UnknownRoleException) restorationError = error;
         await clearSession();
       }
