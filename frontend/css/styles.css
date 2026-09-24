@@ -115,6 +115,32 @@ html.dark .nav-link.active {
    fica acinzentado. É aceitável para um mapa de apoio; não seria para
    um mapa em que a cor carrega informação. */
 
+/* Contador de ofertas sobre o marcador da empresa (#35). E um tooltip
+   permanente do Leaflet; o estilo padrao dele e uma caixa branca com seta,
+   grande demais para um numero. Fica fora do painel de tiles, entao nao e
+   invertido pelo filtro do tema escuro e precisa das proprias cores. */
+.leaflet-tooltip.rv-contador-ofertas {
+    background: #16a34a;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 9999px;
+    padding: 0 6px;
+    min-width: 22px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.leaflet-tooltip.rv-contador-ofertas::before {
+    display: none;
+}
+
+html.dark .leaflet-tooltip.rv-contador-ofertas {
+    border-color: #1f2937;
+}
+
 html.dark .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
 }

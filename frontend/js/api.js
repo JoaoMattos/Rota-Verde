@@ -128,6 +128,11 @@ const fakeApi = {
             cliente: c.gerador?.nomeCompleto || 'Desconhecido',
             empresa: c.gerador?.nomeCompleto || 'Desconhecido',
             company_name: c.gerador?.nomeCompleto || 'Desconhecido',
+            // Para o painel da empresa no mapa (#35). O `GET /coletas` ja
+            // seleciona estes tres campos do gerador; so nao eram lidos.
+            vendedor_avatar: c.gerador?.avatarUrl || null,
+            vendedor_cidade: c.gerador?.cidade || null,
+            vendedor_estado: c.gerador?.estado || null,
             materiais: (c.materiais || []).map(m => m.descricao),
             quantidade: c.quantidadeEstimada || '',
             observacoes: c.observacoes,
@@ -143,6 +148,16 @@ const fakeApi = {
             modalidades_entrega: c.modalidadesEntrega || [],
             expira_em: c.expiraEm || null
         }));
+    },
+
+    // Perfil publico de quem vende: nome, foto, sobre, cidade, empresa e
+    // avaliacoes. Rota ja existente no backend, que ate aqui so o
+    // UserProfileModal chamava por conta propria.
+    getPerfilPublico: async (userId) => {
+        const response = await fetch(`${API_BASE_URL}/users/${userId}/profile`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
     },
 
     createCollection: async (collectionData) => {
