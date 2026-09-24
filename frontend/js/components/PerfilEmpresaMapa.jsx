@@ -184,9 +184,14 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
         >
             <div className="absolute inset-0 bg-black bg-opacity-30 pointer-events-none"></div>
 
+            {/* A altura máxima é a da ÁREA DO MAPA (max-h-full), não a da
+                janela. Com um limite tirado da janela (100vh - 110px), o painel
+                ficava mais alto que o mapa assim que as ofertas enchiam a lista;
+                centralizado, vazava para baixo do cabeçalho e para fora da
+                borda de baixo. Com 2 ou 3 ofertas o limite nunca era atingido,
+                por isso o defeito só aparecia em quem publica muito. */}
             <div
-                className="relative w-full max-w-4xl bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row"
-                style={{ maxHeight: 'calc(100vh - 110px)' }}
+                className="relative w-full max-w-4xl max-h-full bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row"
                 role="dialog"
                 aria-label={`Ofertas de ${nome}`}
             >
