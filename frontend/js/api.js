@@ -20,6 +20,30 @@ const handleResponse = async (response) => {
     return data;
 };
 
+// A primeira foto utilizavel entre os materiais de um residuo.
+//
+// `Material.fotos` e JSON no banco e nada o grava ainda: o formato nao esta
+// fixado. Aceita lista ou texto JSON, e cada item como texto ou como objeto
+// com `url`/`src`. So devolve endereco http(s) ou imagem embutida
+// (`data:image/`) — qualquer outra coisa vira nulo, e a tela mostra o icone
+// do material no lugar.
+function fotoDoResiduo(materiais) {
+    for (const material of (materiais || [])) {
+        let fotos = material && material.fotos;
+        if (typeof fotos === 'string') {
+            try { fotos = JSON.parse(fotos); } catch (e) { fotos = []; }
+        }
+        if (!Array.isArray(fotos)) continue;
+        for (const item of fotos) {
+            const endereco = typeof item === 'string' ? item : (item && (item.url || item.src));
+            if (typeof endereco === 'string' && /^(https?:\/\/|data:image\/)/i.test(endereco)) {
+                return endereco;
+            }
+        }
+    }
+    return null;
+}
+
 const fakeApi = {
     // ==================== AUTH ====================
     login: async (email, password) => {
@@ -133,6 +157,12 @@ const fakeApi = {
             vendedor_avatar: c.gerador?.avatarUrl || null,
             vendedor_cidade: c.gerador?.cidade || null,
             vendedor_estado: c.gerador?.estado || null,
+            // Miniatura do painel da empresa: a primeira foto de algum dos
+            // materiais do residuo. Nao usa `c.fotos`: aquele campo e a
+            // EVIDENCIA DE ENTREGA que o comprador tira ao receber, e
+            // mostra-la como foto do anuncio seria exibir a entrega de
+            // alguem como vitrine.
+            foto_residuo: fotoDoResiduo(c.materiais),
             materiais: (c.materiais || []).map(m => m.descricao),
             quantidade: c.quantidadeEstimada || '',
             observacoes: c.observacoes,
