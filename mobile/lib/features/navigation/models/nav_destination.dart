@@ -59,6 +59,7 @@ class NavCatalog {
     UserRole.gerador,
     UserRole.comprador,
     UserRole.transportadora,
+    UserRole.cooperativa,
   };
 
   // --- Comuns aos três papéis -----------------------------------------
@@ -187,6 +188,9 @@ class NavCatalog {
   );
 
   static const Map<UserRole, List<NavDestination>> _barraPorPapel = {
+    // Cooperativa não implica gerador. Comprar e transportar são papéis
+    // adicionais concedidos pelo servidor e selecionados explicitamente.
+    UserRole.cooperativa: [dashboard, mais],
     UserRole.gerador: [
       dashboard,
       cadastrarResiduo,

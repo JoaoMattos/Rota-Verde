@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/env.dart';
@@ -15,7 +15,15 @@ class ApiClient {
     this.token,
     this.onUnauthorized,
     this.timeout = const Duration(seconds: 30),
+    // 2 × 22,707114 s observado, arredondado para cima em dezenas.
+    // Medições e limitações em mobile/docs/revisao-83-84-85.md.
+    this.wakeupTimeout = const Duration(seconds: 50),
+    // A Render suspende a instancia gratuita apos 15 minutos sem trafego.
+    // Um minuto de folga evita chegar exatamente na fronteira.
+    this.idleBeforeSleep = const Duration(minutes: 14),
+    DateTime Function()? now,
   }) : _client = client ?? http.Client(),
+       _now = now ?? DateTime.now,
        _baseUrl = (baseUrl ?? AppConfig.apiBaseUrl).replaceFirst(
          RegExp(r'/+$'),
          '',
@@ -24,6 +32,23 @@ class ApiClient {
   final http.Client _client;
   final String _baseUrl;
   final Duration timeout;
+  final Duration wakeupTimeout;
+  final Duration idleBeforeSleep;
+  final DateTime Function() _now;
+  final ValueNotifier<bool> _wakingUp = ValueNotifier(false);
+  ValueListenable<bool> get wakingUp => _wakingUp;
+  Future<void>? _wakeupInFlight;
+
+  /// Ultima vez que o servidor respondeu qualquer coisa.
+  ///
+  /// SUBSTITUI um booleano que marcava 'ja acordei' uma unica vez por
+  /// processo. No celular o processo vive horas em segundo plano, e a
+  /// Render dorme 15 minutos depois da ultima requisicao: quem voltava ao
+  /// app depois de 20 minutos encontrava o servidor dormindo, sem aviso e
+  /// com o limite curto. O que decide se e preciso acordar nao e 'ja
+  /// tentei', e 'ha quanto tempo o servidor nao ve trafego'.
+  DateTime? _lastContact;
+  bool _closed = false;
   String? token;
   FutureOr<void> Function()? onUnauthorized;
   Future<void>? _unauthorizedInFlight;
@@ -74,6 +99,7 @@ class ApiClient {
         'Use um caminho relativo da API.',
       );
     }
+    await _ensureAwake();
     var uri = Uri.parse('$_baseUrl/${path.replaceFirst(RegExp(r'^/+'), '')}');
     if (query != null) {
       uri = uri.replace(
@@ -84,7 +110,12 @@ class ApiClient {
         },
       );
     }
-    final request = http.Request(method, uri)..followRedirects = false;
+    final abort = Completer<void>();
+    final request = http.AbortableRequest(
+      method,
+      uri,
+      abortTrigger: abort.future,
+    )..followRedirects = false;
     request.headers['Accept'] = 'application/json';
     final currentToken = token;
     if (currentToken != null && currentToken.isNotEmpty) {
@@ -101,14 +132,17 @@ class ApiClient {
           .then(http.Response.fromStream)
           .timeout(timeout);
     } on TimeoutException {
-      throw const NetworkException(
-        'A API não respondeu em 30 segundos. Ela pode estar em hibernação no Render. Aguarde um momento e tente novamente.',
+      abort.complete();
+      throw NetworkException(
+        'A API não respondeu em ${timeout.inSeconds} segundos. Verifique sua conexão e tente novamente.',
       );
     } on http.ClientException {
       throw const NetworkException(
         'Não foi possível conectar à API. Verifique sua conexão e tente novamente.',
       );
     }
+    // Qualquer resposta, inclusive 4xx, prova que o servidor esta de pe.
+    _lastContact = _now();
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response;
     }
@@ -145,5 +179,83 @@ class ApiClient {
     );
   }
 
-  void close() => _client.close();
+  Future<void> _ensureAwake() {
+    if (_wakeupInFlight case final pending?) return pending;
+    final last = _lastContact;
+    if (last != null && _now().difference(last) < idleBeforeSleep) {
+      return Future<void>.value();
+    }
+    return _wakeupInFlight = _wakeUp().whenComplete(() {
+      _wakeupInFlight = null;
+    });
+  }
+
+  Future<void> _wakeUp() async {
+    _wakingUp.value = true;
+    try {
+      // Só este GET público pode ser repetido. Login, cadastro e operações
+      // de negócio não são enviados antes de a API responder.
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final abort = Completer<void>();
+        final request = http.AbortableRequest(
+          'GET',
+          Uri.parse('$_baseUrl/documentos/provedor'),
+          abortTrigger: abort.future,
+        )..followRedirects = false;
+        request.headers['Accept'] = 'application/json';
+        try {
+          final response = await _client
+              .send(request)
+              .then(http.Response.fromStream)
+              .timeout(wakeupTimeout);
+          if (response.statusCode >= 500) {
+            throw const NetworkException(
+              'O servidor está temporariamente indisponível. Tente novamente.',
+            );
+          }
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            throw ApiException(
+              'Não foi possível preparar a conexão (HTTP ${response.statusCode}).',
+              statusCode: response.statusCode,
+            );
+          }
+          try {
+            if (jsonDecode(utf8.decode(response.bodyBytes)) is! Map) {
+              throw const FormatException();
+            }
+          } on FormatException {
+            // Uma página HTML do proxy não significa que a API acordou.
+            throw const NetworkException(
+              'O servidor ainda não respondeu corretamente. Aguarde um momento e tente novamente.',
+            );
+          }
+          _lastContact = _now();
+          return;
+        } on TimeoutException {
+          abort.complete();
+          if (attempt == 1) {
+            throw NetworkException(
+              'O servidor no Render não respondeu após duas tentativas de ${wakeupTimeout.inSeconds} segundos. Aguarde um momento e tente novamente.',
+            );
+          }
+        } on http.ClientException {
+          if (attempt == 1) {
+            throw const NetworkException(
+              'Não foi possível conectar à API. Verifique sua conexão e tente novamente.',
+            );
+          }
+        } on NetworkException {
+          if (attempt == 1) rethrow;
+        }
+      }
+    } finally {
+      if (!_closed) _wakingUp.value = false;
+    }
+  }
+
+  void close() {
+    _closed = true;
+    _client.close();
+    _wakingUp.dispose();
+  }
 }

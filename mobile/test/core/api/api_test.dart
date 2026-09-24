@@ -20,7 +20,11 @@ void main() {
     Duration timeout = const Duration(seconds: 30),
   }) {
     final client = ApiClient(
-      client: MockClient((request) async => await handler(request)),
+      client: MockClient(
+        (request) async => request.url.path.endsWith('/documentos/provedor')
+            ? http.Response('{}', 200)
+            : await handler(request),
+      ),
       baseUrl: 'https://example.test/api/',
       token: token,
       onUnauthorized: onUnauthorized,
@@ -93,7 +97,7 @@ void main() {
     );
   });
 
-  test('timeout informa hibernação no Render e não repete escrita', () async {
+  test('timeout da operação informa conexão e não repete escrita', () async {
     var requests = 0;
     final client = clientWith((_) {
       requests++;
@@ -105,7 +109,7 @@ void main() {
         isA<NetworkException>().having(
           (e) => e.message,
           'message',
-          contains('Render'),
+          contains('conexão'),
         ),
       ),
     );

@@ -33,6 +33,18 @@ class MoneyCodec {
     'valorSugerido',
   };
 
+  // Separado para o teste de contrato verificar os serializers de memoria
+  // sem aceitar estes nomes genéricos fora desse contexto.
+  static const memoryFields = {
+    'valor',
+    'bruto',
+    'piso',
+    'multiplo',
+    'tarifaBase',
+    'custoPorKm',
+    'custoPorKg',
+  };
+
   static Object? decode(Object? value, {bool freightMemory = false}) =>
       _walk(value, encode: false, freightMemory: freightMemory);
 
@@ -54,17 +66,7 @@ class MoneyCodec {
       return value.map((key, item) {
         final memory = freightMemory || key == 'memoria';
         final monetary =
-            fields.contains(key) ||
-            (memory &&
-                {
-                  'valor',
-                  'bruto',
-                  'piso',
-                  'multiplo',
-                  'tarifaBase',
-                  'custoPorKm',
-                  'custoPorKg',
-                }.contains(key));
+            fields.contains(key) || (memory && memoryFields.contains(key));
         return MapEntry(
           key,
           item == null
