@@ -1,11 +1,22 @@
 // ===================================================================
 // GESTÃO DE ROTAS (Mapa)
-// Clique no marcador → abre CardFlutuanteCompra centralizado
-// Dentro do card: botões de ação → expande para o lado com animação
+//
+// Três camadas, de baixo para cima:
+//
+//   1. o mapa, com um marcador por empresa (MapComponent)
+//   2. clique no marcador → PerfilEmpresaMapa: quem vende e tudo o que ela
+//      tem à venda, em lista
+//   3. clique num item da lista → CardFlutuanteCompra, POR CIMA da lista,
+//      com o fluxo de compra de sempre
+//
+// Fechar o card volta para a lista; fechar a lista volta para o mapa. Antes
+// o marcador abria o card direto, e várias ofertas da mesma empresa ficavam
+// empilhadas no mesmo ponto sem como alcançar as de baixo (issue #35).
 // ===================================================================
 const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }) => {
     const user = JSON.parse(localStorage.getItem('authUser') || '{}');
     const [selectedColeta, setSelectedColeta] = useState(null);
+    const [grupoAberto, setGrupoAberto] = useState(null);
     const [fluxoEtapa, setFluxoEtapa] = useState(null);
     const [isExpanded, setIsExpanded] = useState(false);
 
@@ -35,7 +46,27 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }
         return visible;
     });
 
-    // Clique no marcador abre o card
+    // A lista do painel e recalculada a cada render a partir do que esta no
+    // mapa, e nao congelada no clique: se uma oferta for vendida, expirar ou
+    // sair do filtro com o painel aberto, ela some da lista em vez de ficar
+    // oferecendo algo que ja nao esta a venda.
+    const ofertasDoGrupo = grupoAberto
+        ? (agruparColetasPorVendedor(coletasParaMapa).get(grupoAberto) || [])
+        : [];
+
+    // Clique no marcador abre o painel da empresa, e nao mais o card direto.
+    const handleGrupoClick = React.useCallback((chave) => {
+        setGrupoAberto(chave);
+        setSelectedColeta(null);
+        setFluxoEtapa(null);
+        setIsExpanded(false);
+    }, []);
+
+    const fecharGrupo = React.useCallback(() => {
+        setGrupoAberto(null);
+    }, []);
+
+    // Clique num item da lista abre o card de compra por cima dela.
     const handleCardClick = (collectionId) => {
         const coleta = coletas.find(c => c.collection_id === collectionId);
         if (coleta) {
@@ -75,10 +106,26 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }
                 .catch(() => { /* falhando, a expiracao do servidor resolve */ });
         }
 
+        // Fecha so o card: o painel da empresa continua aberto por baixo, e
+        // a pessoa volta para a lista de onde saiu.
         setSelectedColeta(null);
         setFluxoEtapa(null);
         setIsExpanded(false);
     };
+
+    // Esc fecha a camada de cima: o card, se estiver aberto; senao, o painel.
+    // A referencia a handleFechar e a mais recente a cada render, por isso o
+    // efeito se reinscreve quando o card muda.
+    useEffect(() => {
+        if (!grupoAberto && !selectedColeta) return undefined;
+        const aoTeclar = (e) => {
+            if (e.key !== 'Escape') return;
+            if (selectedColeta) handleFechar();
+            else fecharGrupo();
+        };
+        window.addEventListener('keydown', aoTeclar);
+        return () => window.removeEventListener('keydown', aoTeclar);
+    });
 
     // Após ação de compra, atualizar coletas
     // Recarrega a lista sem fechar o card.
@@ -106,7 +153,16 @@ const GestaoDeRotas = ({ coletas, onViewProfile, filters, onColetasAtualizadas }
 
     return (
         <div className="h-full -m-4 md:-m-8 relative">
-            <MapComponent coletas={coletasParaMapa} onViewProfile={onViewProfile} onCardClick={handleCardClick} />
+            <MapComponent coletas={coletasParaMapa} onGrupoClick={handleGrupoClick} />
+
+            {/* Painel da empresa: perfil e lista de ofertas. O card abre por cima. */}
+            {grupoAberto && ofertasDoGrupo.length > 0 && (
+                <PerfilEmpresaMapa
+                    coletas={ofertasDoGrupo}
+                    onSelecionarColeta={handleCardClick}
+                    onFechar={fecharGrupo}
+                />
+            )}
 
             {/* Card flutuante — aparece centralizado, expande para o lado */}
             {selectedColeta && (

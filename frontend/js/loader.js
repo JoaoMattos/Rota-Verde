@@ -21,6 +21,9 @@
         'js/components/MapComponent.jsx',
         'js/components/MapFilterBar.jsx',
         'js/components/PainelCompra.jsx',
+        // Antes da GestaoDeRotas, que o usa. Depois do MapComponent, de onde
+        // vem agruparColetasPorVendedor.
+        'js/components/PerfilEmpresaMapa.jsx',
         'js/components/GestaoDeRotas.jsx',
         'js/components/AppLayout.jsx',
         'js/components/UserAppLayout.jsx',
