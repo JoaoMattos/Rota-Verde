@@ -246,8 +246,13 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
                 {/* ---------------- DIREITA: o que está à venda ---------------- */}
                 {/* Cabeçalho em ordem trocada no celular: título e X na primeira
                     linha, filtros embaixo. Sem isso, com os filtros ocupando a
-                    largura, o X caía sozinho numa segunda linha. */}
-                <section className="flex-1 flex flex-col min-h-0">
+                    largura, o X caía sozinho numa segunda linha.
+
+                    O min-w-0 segura a coluna na largura do painel. Sem ele, a
+                    largura mínima dela vira a do endereço mais longo numa linha
+                    só (o truncate não reduz isso), a coluna passa da borda e o
+                    painel corta o preço e o fim dos cartões. */}
+                <section className="flex-1 flex flex-col min-h-0 min-w-0">
                     <header className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-gray-200 dark:border-gray-700">
                         <h4 className="order-1 font-semibold text-gray-900 dark:text-gray-100 mr-auto">
                             {/* Com filtro, diz quantas estão na tela e de quantas:
