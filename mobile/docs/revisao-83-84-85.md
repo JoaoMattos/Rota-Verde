@@ -9,13 +9,30 @@ cinco posições e explicita a atuação atual. Cooperativa possui Início e Mai
 comprador e transportadora são papéis separados, fornecidos pela API. Nenhuma
 permissão de gerador foi acrescentada implicitamente.
 
-O seletor usa todos os papéis concedidos. Trocar de papel limpa o histórico
+O seletor oferece os papéis concedidos **exceto `cooperativa`** quando a
+conta tem outro papel: sozinha, ela só tem Início e Mais. Revisão de
+24/09/2026: como o servidor devolve `['cooperativa', 'comprador',
+'transportadora']`, abrir em `roles.first` colocava a cooperativa numa barra
+sem telas de trabalho. Agora ela abre no primeiro papel operacional, e a
+escolha feita no seletor é lembrada entre aberturas, por usuário. Um papel
+salvo que a conta não tem mais é ignorado.
+
+Trocar de papel limpa o histórico
 e o estado do conjunto anterior, impedindo reuso de uma tela de outro papel.
 Dentro do mesmo papel, IndexedStack continua preservando as abas. Mudanças
 de usuário ou da lista de papéis atualizam a navegação. Papéis desconhecidos
 continuam lançando UnknownRoleException.
 
 ## #84 — despertar e timeout
+
+> **Revisão de 24/09/2026.** O despertar era feito uma vez por processo. No
+> celular o processo vive horas em segundo plano e a Render dorme após 15
+> minutos sem tráfego: quem voltava ao app depois disso encontrava o servidor
+> dormindo, sem o aviso e com o limite curto. Agora o cliente guarda o
+> horário da última resposta do servidor e volta a acordá-lo quando passam
+> **14 minutos** sem contato. Qualquer resposta, inclusive 4xx, conta como
+> contato. Testes em `test/core/api/wakeup_idle_test.dart`, com relógio
+> injetado.
 
 Medições em 20/09/2026, horário de São Paulo. Rota: GET público
 `https://rota-verde-api.onrender.com/api/documentos/provedor`, sem credenciais.

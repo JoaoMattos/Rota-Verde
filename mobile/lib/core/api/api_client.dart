@@ -18,7 +18,12 @@ class ApiClient {
     // 2 × 22,707114 s observado, arredondado para cima em dezenas.
     // Medições e limitações em mobile/docs/revisao-83-84-85.md.
     this.wakeupTimeout = const Duration(seconds: 50),
+    // A Render suspende a instancia gratuita apos 15 minutos sem trafego.
+    // Um minuto de folga evita chegar exatamente na fronteira.
+    this.idleBeforeSleep = const Duration(minutes: 14),
+    DateTime Function()? now,
   }) : _client = client ?? http.Client(),
+       _now = now ?? DateTime.now,
        _baseUrl = (baseUrl ?? AppConfig.apiBaseUrl).replaceFirst(
          RegExp(r'/+$'),
          '',
@@ -28,10 +33,21 @@ class ApiClient {
   final String _baseUrl;
   final Duration timeout;
   final Duration wakeupTimeout;
+  final Duration idleBeforeSleep;
+  final DateTime Function() _now;
   final ValueNotifier<bool> _wakingUp = ValueNotifier(false);
   ValueListenable<bool> get wakingUp => _wakingUp;
   Future<void>? _wakeupInFlight;
-  bool _wakeupAttempted = false;
+
+  /// Ultima vez que o servidor respondeu qualquer coisa.
+  ///
+  /// SUBSTITUI um booleano que marcava 'ja acordei' uma unica vez por
+  /// processo. No celular o processo vive horas em segundo plano, e a
+  /// Render dorme 15 minutos depois da ultima requisicao: quem voltava ao
+  /// app depois de 20 minutos encontrava o servidor dormindo, sem aviso e
+  /// com o limite curto. O que decide se e preciso acordar nao e 'ja
+  /// tentei', e 'ha quanto tempo o servidor nao ve trafego'.
+  DateTime? _lastContact;
   bool _closed = false;
   String? token;
   FutureOr<void> Function()? onUnauthorized;
@@ -125,6 +141,8 @@ class ApiClient {
         'Não foi possível conectar à API. Verifique sua conexão e tente novamente.',
       );
     }
+    // Qualquer resposta, inclusive 4xx, prova que o servidor esta de pe.
+    _lastContact = _now();
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response;
     }
@@ -163,8 +181,10 @@ class ApiClient {
 
   Future<void> _ensureAwake() {
     if (_wakeupInFlight case final pending?) return pending;
-    if (_wakeupAttempted) return Future<void>.value();
-    _wakeupAttempted = true;
+    final last = _lastContact;
+    if (last != null && _now().difference(last) < idleBeforeSleep) {
+      return Future<void>.value();
+    }
     return _wakeupInFlight = _wakeUp().whenComplete(() {
       _wakeupInFlight = null;
     });
@@ -209,6 +229,7 @@ class ApiClient {
               'O servidor ainda não respondeu corretamente. Aguarde um momento e tente novamente.',
             );
           }
+          _lastContact = _now();
           return;
         } on TimeoutException {
           abort.complete();

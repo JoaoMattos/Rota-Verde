@@ -148,12 +148,16 @@ projeto já cometeu. `unawaited_futures` e
 ## Papéis e primeira conexão
 
 Contas com vários papéis usam o seletor **Atuando como**. A barra inferior
-mostra somente os destinos do papel selecionado, com até cinco posições.
+mostra somente os destinos do papel selecionado, com até cinco posições. A
+cooperativa abre no primeiro papel com telas de trabalho, `cooperativa` não
+aparece no seletor quando há outro papel, e a escolha é lembrada entre
+aberturas.
 Cooperativa não implica gerador: as ações de compra e transporte dependem
 dos papéis adicionais concedidos pela API. Trocar de papel reinicia a aba e
 o histórico; alternar abas dentro do mesmo papel preserva o estado.
 
-Na primeira chamada, o aplicativo informa **Acordando o servidor** e mostra
-progresso enquanto prepara a conexão. Operações de escrita não têm retry
+Na primeira chamada — e de novo sempre que o servidor passou 14 minutos
+sem contato, porque a Render dorme aos 15 — o aplicativo informa **Acordando
+o servidor** e mostra progresso enquanto prepara a conexão. Operações de escrita não têm retry
 automático. Ver decisões, medições e limites em
 [Revisão #83–#85](docs/revisao-83-84-85.md).

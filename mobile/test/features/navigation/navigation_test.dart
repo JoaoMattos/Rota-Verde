@@ -16,9 +16,14 @@ import 'package:rota_verde/features/auth/presentation/controllers/auth_controlle
 import 'package:rota_verde/features/navigation/controllers/navigation_controller.dart';
 import 'package:rota_verde/features/navigation/models/nav_destination.dart';
 import 'package:rota_verde/features/navigation/widgets/navigation_shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // O papel ativo e lembrado entre aberturas em SharedPreferences. Cada teste
+  // comeca sem escolha salva, a menos que diga o contrario.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   /// Cria um `AuthController` já autenticado com [role], usando o mesmo
   /// mecanismo de `AuthState.authenticated` (ver `auth_test.dart`): sem
@@ -114,7 +119,15 @@ void main() {
         addTearDown(controller.dispose);
         await tester.pumpWidget(shellPara(controller));
         await tester.pumpAndSettle();
-        expect(rotulosDaBarra(tester), ['Início', 'Mais']);
+        // Antes abria em `cooperativa`, com a barra so de Inicio e Mais, e a
+        // pessoa tinha de descobrir o seletor para trabalhar.
+        expect(rotulosDaBarra(tester), [
+          'Início',
+          'Mapa de Resíduos',
+          'Minhas Compras',
+          'Propostas Enviadas',
+          'Mais',
+        ]);
         expect(find.text('Atuando como: '), findsOneWidget);
 
         Future<void> escolher(String label) async {
@@ -155,11 +168,76 @@ void main() {
           isTrue,
         );
         expect(find.text('Cadastrar Resíduo'), findsNothing);
-        await escolher('Cooperativa');
-        expect(rotulosDaBarra(tester), ['Início', 'Mais']);
+
+        // `cooperativa` nao e oferecida no seletor: levaria de volta a uma
+        // barra sem telas de trabalho.
+        await tester.tap(find.byType(DropdownButton<UserRole>));
+        await tester.pumpAndSettle();
+        expect(find.text('Cooperativa'), findsNothing);
+        await tester.tap(find.text('Transportadora').last);
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets('a escolha de papel e lembrada na proxima abertura', (
+      tester,
+    ) async {
+      final controller = await autenticarComPapel(
+        UserRole.cooperativa,
+        roles: [
+          UserRole.cooperativa,
+          UserRole.comprador,
+          UserRole.transportadora,
+        ],
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(shellPara(controller));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButton<UserRole>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Transportadora').last);
+      await tester.pumpAndSettle();
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('navegacao.papel_ativo.1'), 'transportadora');
+
+      // Reabre o app do zero: a casca nova le a escolha salva.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(shellPara(controller));
+      await tester.pumpAndSettle();
+      expect(rotulosDaBarra(tester), [
+        'Início',
+        'Fretes Disponíveis',
+        'Minhas Propostas',
+        'Minhas Rotas',
+        'Mais',
+      ]);
+    });
+
+    testWidgets('papel salvo que a conta nao tem mais e ignorado', (
+      tester,
+    ) async {
+      // O servidor manda nos papeis. Uma preferencia antiga nao pode
+      // ressuscitar um papel retirado.
+      SharedPreferences.setMockInitialValues({
+        'navegacao.papel_ativo.1': 'gerador',
+      });
+      final controller = await autenticarComPapel(
+        UserRole.cooperativa,
+        roles: [
+          UserRole.cooperativa,
+          UserRole.comprador,
+          UserRole.transportadora,
+        ],
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(shellPara(controller));
+      await tester.pumpAndSettle();
+      expect(find.text('Cadastrar Resíduo'), findsNothing);
+      expect(rotulosDaBarra(tester).contains('Minhas Compras'), isTrue);
+    });
 
     testWidgets('mudança de papéis remove destino e histórico anteriores', (
       tester,
