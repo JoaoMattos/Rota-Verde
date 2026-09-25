@@ -47,6 +47,7 @@ npx serve frontend
 ### Deploy (HostGator / hospedagem)
 Suba as pastas `frontend/` e `backend/` para a `public_html/` do servidor. O `frontend/index.html` é o ponto de entrada.
 
+
 ## Documentação
 
 1. [Apresentação](docs/1-Apresentação.md)
