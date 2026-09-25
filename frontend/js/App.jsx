@@ -1,6 +1,9 @@
 // ===================================================================
 // COMPONENTE PRINCIPAL (APP)
+
+
 // ===================================================================
+
 const App = () => {
     const [auth, setAuth] = useState({ token: null, user: null });
     const [coletas, setColetas] = useState([]);
