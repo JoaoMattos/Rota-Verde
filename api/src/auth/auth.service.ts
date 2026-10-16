@@ -10,6 +10,11 @@ import * as bcrypt from 'bcrypt';
 import { Prisma, EmpresaTipo } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
+import {
+  AuditoriaService,
+  OrigemRequisicao,
+  mascararEmail,
+} from '../auditoria/auditoria.service';
 import { LoginDto } from './dto/login.dto';
 import { AlterarSenhaDto } from './dto/alterar-senha.dto';
 import {
@@ -28,21 +33,64 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly geocoding: GeocodingService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
-  async login(dto: LoginDto) {
+  /**
+   * `origem` (IP e navegador) é opcional só para os testes e scripts que
+   * chamam o serviço direto; o controller sempre a informa.
+   *
+   * Todo login — certo ou errado — vai para a trilha de auditoria. A falha é
+   * o que mais importa registrar: é por ela que o painel de administração
+   * mostra "5 tentativas na mesma conta". Tem de guardar o MOTIVO (`senha`,
+   * `conta_inativa`, `email_desconhecido`) para a trilha ser útil, mas a
+   * resposta ao cliente continua sendo a mesma mensagem genérica nos três
+   * casos — dizer qual deles foi permitiria descobrir quais e-mails existem.
+   */
+  async login(dto: LoginDto, origem?: OrigemRequisicao) {
     const user = await this.prisma.usuario.findUnique({
       where: { email: dto.email },
     });
 
     if (!user || !user.ativo) {
+      await this.auditoria.registrar({
+        acao: 'login',
+        entidade: 'usuario',
+        entidadeId: user?.id ?? null,
+        dadosDepois: {
+          resultado: 'falha',
+          motivo: user ? 'conta_inativa' : 'email_desconhecido',
+          email: mascararEmail(dto.email),
+        },
+        ...origem,
+      });
       throw new UnauthorizedException('Credenciais inválidas');
     }
 
     const passwordValid = await bcrypt.compare(dto.password, user.senhaHash);
     if (!passwordValid) {
+      await this.auditoria.registrar({
+        acao: 'login',
+        entidade: 'usuario',
+        entidadeId: user.id,
+        dadosDepois: {
+          resultado: 'falha',
+          motivo: 'senha',
+          email: mascararEmail(dto.email),
+        },
+        ...origem,
+      });
       throw new UnauthorizedException('Credenciais inválidas');
     }
+
+    await this.auditoria.registrar({
+      usuarioId: user.id,
+      acao: 'login',
+      entidade: 'usuario',
+      entidadeId: user.id,
+      dadosDepois: { resultado: 'sucesso' },
+      ...origem,
+    });
 
     const payload = { sub: user.id, email: user.email };
     const token = this.jwtService.sign(payload);

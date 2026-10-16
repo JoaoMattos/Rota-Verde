@@ -10,6 +10,13 @@ import { TransporteService } from './transporte/transporte.service';
 import { MensagensSistemaService } from './mensagens/mensagens-sistema.service';
 import { NotificacoesService } from './notificacoes/notificacoes.service';
 import { PreferenciasService } from './preferencias/preferencias.service';
+import { AuthService } from './auth/auth.service';
+import { AuditoriaService } from './auditoria/auditoria.service';
+import { MetricasService } from './metricas/metricas.service';
+import { AdminTorreService } from './admin/admin-torre.service';
+import { AdminSaudeService } from './admin/admin-saude.service';
+import { AdminAuditoriaService } from './admin/admin-auditoria.service';
+import { AdminFinanceiroService } from './admin/admin-financeiro.service';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -61,6 +68,34 @@ describe('AppModule — o grafo de injeção sobe', () => {
     // rotas de /preferencias da API — e a tela de Configurações não teria de
     // onde ler nem onde gravar — sem quebrar compilação nenhuma.
     expect(mod.get(PreferenciasService)).toBeDefined();
+
+    await mod.close();
+  });
+
+  it('o painel de administração está no grafo e usa as mesmas instâncias globais', async () => {
+    // Mesmo risco dos documentos e das preferências: AdminModule não é
+    // importado por ninguém além daqui, e esquecê-lo tira as rotas de /admin
+    // da API sem quebrar compilação nenhuma.
+    //
+    // A verificação é de IDENTIDADE (`toBe`) porque a trilha e as medidas só
+    // funcionam se quem ESCREVE (login, JwtStrategy, middleware) e quem LÊ
+    // (painel) falam com a mesma instância. Dois módulos globais mal
+    // registrados dariam duas instâncias e um painel sempre vazio — sem erro.
+    const mod = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    const torre: any = mod.get(AdminTorreService);
+    const saude: any = mod.get(AdminSaudeService);
+    const metricas = mod.get(MetricasService);
+
+    expect(mod.get(AdminAuditoriaService)).toBeDefined();
+    expect(mod.get(AdminFinanceiroService)).toBeDefined();
+    expect(torre.metricas).toBe(metricas);
+    expect(saude.metricas).toBe(metricas);
+
+    const auth: any = mod.get(AuthService);
+    expect(auth.auditoria).toBe(mod.get(AuditoriaService));
 
     await mod.close();
   });
