@@ -4,6 +4,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { AlterarSenhaDto } from './dto/alterar-senha.dto';
+import { origemDaRequisicao } from '../auditoria/auditoria.service';
 import type { Request } from 'express';
 
 @Controller('auth')
@@ -11,8 +12,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('login')
-  async login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.authService.login(dto, origemDaRequisicao(req));
   }
 
   @Post('register')

@@ -1,6 +1,8 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { MetricasService } from './metricas/metricas.service';
+import { criarMiddlewareMetricas } from './metricas/metricas.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -36,6 +38,11 @@ async function bootstrap() {
       transformOptions: { enableImplicitConversion: true },
     }),
   );
+
+  // Mede cada resposta (requisições, 5xx, duração) para o painel de
+  // administração. Por `app.use` e não por módulo: ver o comentário de
+  // `criarMiddlewareMetricas`.
+  app.use(criarMiddlewareMetricas(app.get(MetricasService)));
 
   app.setGlobalPrefix('api');
   const port = process.env.PORT ?? 3000;

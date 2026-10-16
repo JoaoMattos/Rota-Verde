@@ -59,6 +59,18 @@
         // ordem, Configuracoes ainda não existiria como global quando
         // App.jsx tentasse usá-la.
         'js/components/Configuracoes.jsx',
+        // Painel de administração. AdminCommon primeiro: é dele que as quatro
+        // telas e a moldura tiram os helpers (useAdminDados, AdminTopo...), e a
+        // lista do loader é a ordem real de carregamento — fora de ordem, o
+        // Babel compila tudo sem reclamar e o erro só aparece no navegador,
+        // como ReferenceError na hora de renderizar. AdminLayout por último do
+        // grupo, pelo mesmo motivo: é ele quem monta as telas.
+        'js/components/AdminCommon.jsx',
+        'js/components/AdminTorre.jsx',
+        'js/components/AdminAuditoria.jsx',
+        'js/components/AdminSaude.jsx',
+        'js/components/AdminFinanceiro.jsx',
+        'js/components/AdminLayout.jsx',
         // Entram antes de App.jsx porque esta lista é a ordem de definição dos
         // componentes, e App.jsx é a raiz que monta todo o resto.
         'js/App.jsx',

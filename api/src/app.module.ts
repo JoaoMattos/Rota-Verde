@@ -16,11 +16,19 @@ import { PagamentosModule } from './pagamentos/pagamentos.module';
 import { FreteModule } from './frete/frete.module';
 import { DocumentosModule } from './documentos/documentos.module';
 import { PreferenciasModule } from './preferencias/preferencias.module';
+import { AuditoriaModule } from './auditoria/auditoria.module';
+import { MetricasModule } from './metricas/metricas.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    // Trilha de auditoria e medidas da API: ambos @Global, e vêm ANTES de
+    // AuthModule porque o login registra na trilha e a JwtStrategy alimenta
+    // as medidas.
+    AuditoriaModule,
+    MetricasModule,
     GeocodingModule,
     AuthModule,
     UsersModule,
@@ -46,6 +54,9 @@ import { PreferenciasModule } from './preferencias/preferencias.module';
     // e o `nest build` passam sem ele — é exatamente o acidente que este
     // arquivo já teve com o módulo de documentos.
     PreferenciasModule,
+    // Sem este registro as rotas de /admin não existem na API e o painel de
+    // administração não tem de onde ler. O `tsc` passa do mesmo jeito.
+    AdminModule,
   ],
   // O AppController veio do scaffold do Nest e nunca foi registrado, o que
   // deixava a API sem nenhuma rota que revelasse versão ou estado.

@@ -60,6 +60,7 @@ describe('AuthService.alterarSenha', () => {
       prisma,
       { sign: () => 'token' } as unknown as JwtService,
       { geocodificar: jest.fn(async () => null) } as any,
+      { registrar: jest.fn() } as any,
     );
   });
 
