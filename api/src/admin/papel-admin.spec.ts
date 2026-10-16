@@ -1,4 +1,21 @@
 import { aplicarPapelAdmin } from './papel-admin';
+import { PERFIS_OPERACAO, ROLES_POR_PERFIL } from '../auth/dto/register.dto';
+
+describe('o cadastro não tem caminho para o papel admin', () => {
+  // Achado de segurança nº 1: o papel que abre o painel de administração não
+  // pode vir de autoatendimento. Se um dia alguém acrescentar `admin` aos
+  // papéis de um perfil de cadastro, este teste é o que avisa — antes de
+  // qualquer pessoa conseguir se promover pelo formulário.
+  it('nenhum perfil de operação concede admin', () => {
+    for (const perfil of PERFIS_OPERACAO) {
+      expect(ROLES_POR_PERFIL[perfil]).not.toContain('admin');
+    }
+  });
+
+  it('e `admin` não é, ele próprio, um perfil de operação aceito', () => {
+    expect(PERFIS_OPERACAO as readonly string[]).not.toContain('admin');
+  });
+});
 
 describe('aplicarPapelAdmin', () => {
   it('concede preservando os outros papéis e a ordem', () => {
