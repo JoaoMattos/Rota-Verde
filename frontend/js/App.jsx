@@ -419,6 +419,21 @@ const App = () => {
         return <AuthPage onLoginSuccess={handleLoginSuccess} initialViewMode={authInitialView} onBackClick={() => setAppView('landing')} />;
     }
 
+    // Administrador ganha o painel de administração no lugar do app de
+    // usuário. Fica DEPOIS de todos os hooks (as regras dos hooks exigem a mesma
+    // ordem em toda renderização) e antes de qualquer coisa que dependa de
+    // coleta, rota ou proposta, que o painel não usa. Quem decide se a pessoa
+    // PODE ver os dados é o servidor; isto só escolhe a tela.
+    if (ehAdministrador(auth.user)) {
+        return (
+            <AdminApp
+                user={auth.user}
+                onLogout={() => handleLogout(false)}
+                onBackToSite={() => setAppView('landing')}
+            />
+        );
+    }
+
     const minhasColetas = coletas.filter(c => c.user_id === auth.user.id);
 
     // ================== HANDLER DE COMPRA (do mapa) ==================

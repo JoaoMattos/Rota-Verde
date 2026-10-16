@@ -44,6 +44,48 @@ function fotoDoResiduo(materiais) {
     return null;
 }
 
+// Os papéis do usuário como LISTA, venha o campo como vier.
+//
+// A API devolve `roles` de duas formas, dependendo de como a linha foi
+// gravada: um array de verdade, ou um TEXTO com o JSON do array (o cadastro
+// grava `JSON.stringify(roles)` numa coluna Json). O mapeamento antigo só
+// aceitava array e, para o outro formato, caía em 'gerador' em silêncio — o
+// que bastava enquanto só se lia o primeiro papel, e deixou de bastar quando
+// existiu um papel que muda a tela inteira (admin). Espelha `extrairRoles` do
+// backend (api/src/auth/roles.ts).
+function normalizarRoles(roles) {
+    if (Array.isArray(roles)) return roles.filter(r => typeof r === 'string');
+    if (typeof roles === 'string') {
+        try {
+            const lido = JSON.parse(roles);
+            return Array.isArray(lido) ? lido.filter(r => typeof r === 'string') : [];
+        } catch (e) {
+            return roles.trim() ? [roles.trim()] : [];
+        }
+    }
+    return [];
+}
+
+// Só decide qual TELA mostrar. Quem decide se a pessoa PODE ver o painel é o
+// servidor: toda rota de /admin confere o papel de novo a cada requisição, e
+// editar `localStorage` para ganhar a tela vazia não traz um dado sequer.
+function ehAdministrador(user) {
+    return !!user && normalizarRoles(user.roles).indexOf('admin') !== -1;
+}
+
+// ?a=1&b=2 sem os vazios. `false` também sai: os filtros booleanos do painel
+// têm `false` como padrão, e mandar "false" só serve para dar trabalho.
+function montarQueryAdmin(params) {
+    const q = new URLSearchParams();
+    Object.keys(params || {}).forEach(chave => {
+        const valor = params[chave];
+        if (valor === undefined || valor === null || valor === '' || valor === false) return;
+        q.set(chave, String(valor));
+    });
+    const texto = q.toString();
+    return texto ? `?${texto}` : '';
+}
+
 const fakeApi = {
     // ==================== AUTH ====================
     login: async (email, password) => {
@@ -60,6 +102,9 @@ const fakeApi = {
             full_name: data.user.nomeCompleto,
             email: data.user.email,
             role: Array.isArray(data.user.roles) ? data.user.roles[0] : 'gerador',
+            // Lista completa dos papéis. `role` acima fica como estava: é o
+            // que o resto do app lê, e mudá-lo mudaria a tela de todo mundo.
+            roles: normalizarRoles(data.user.roles),
             cpf: data.user.cpf,
             cnpj: data.user.cnpj,
             address: data.user.endereco,
@@ -267,6 +312,7 @@ const fakeApi = {
             full_name: data.nomeCompleto,
             email: data.email,
             role: Array.isArray(data.roles) ? data.roles[0] : 'gerador',
+            roles: normalizarRoles(data.roles),
             cpf: data.cpf,
             cnpj: data.cnpj,
             address: data.endereco,
@@ -858,6 +904,57 @@ const fakeApi = {
             method: 'PATCH',
             headers: getAuthHeaders(),
             body: JSON.stringify({ senhaAtual, novaSenha })
+        });
+        return await handleResponse(response);
+    },
+
+    // ==================== ADMINISTRAÇÃO ====================
+    // Painel de administração. Todas as rotas exigem o papel `admin` NO
+    // SERVIDOR; quem não o tem recebe 403, e a tela mostra isso em vez de
+    // ficar vazia.
+    getAdminTorre: async () => {
+        const response = await fetch(`${API_BASE_URL}/admin/torre`, { headers: getAuthHeaders() });
+        return await handleResponse(response);
+    },
+
+    getAdminAuditoria: async (filtros) => {
+        const response = await fetch(`${API_BASE_URL}/admin/auditoria${montarQueryAdmin(filtros)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getAdminAuditoriaResumo: async () => {
+        const response = await fetch(`${API_BASE_URL}/admin/auditoria/resumo`, { headers: getAuthHeaders() });
+        return await handleResponse(response);
+    },
+
+    // CSV da auditoria com os MESMOS filtros da tela. Devolve o Blob e o nome;
+    // quem chama decide como salvar. O nome vem do Content-Disposition (que o
+    // servidor expõe via CORS em main.ts) e, se sumir, cai num nome com a data.
+    baixarAdminAuditoriaCsv: async (filtros) => {
+        const response = await fetch(`${API_BASE_URL}/admin/auditoria/exportar${montarQueryAdmin(filtros)}`, {
+            headers: getAuthHeaders()
+        });
+        if (!response.ok) {
+            const corpo = await response.json().catch(() => null);
+            const mensagem = corpo && corpo.message ? corpo.message : `Erro ${response.status}`;
+            throw new Error(Array.isArray(mensagem) ? mensagem.join(', ') : mensagem);
+        }
+        const disposicao = response.headers.get('Content-Disposition') || '';
+        const achado = /filename\s*=\s*"?([^";]+)"?/i.exec(disposicao);
+        const nomeArquivo = achado ? achado[1] : `auditoria-${new Date().toISOString().slice(0, 10)}.csv`;
+        return { blob: await response.blob(), nomeArquivo };
+    },
+
+    getAdminSaude: async () => {
+        const response = await fetch(`${API_BASE_URL}/admin/saude`, { headers: getAuthHeaders() });
+        return await handleResponse(response);
+    },
+
+    getAdminFinanceiro: async (periodo) => {
+        const response = await fetch(`${API_BASE_URL}/admin/financeiro${montarQueryAdmin({ periodo })}`, {
+            headers: getAuthHeaders()
         });
         return await handleResponse(response);
     }
