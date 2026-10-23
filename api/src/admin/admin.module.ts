@@ -4,6 +4,11 @@ import { AdminAuditoriaService } from './admin-auditoria.service';
 import { AdminFinanceiroService } from './admin-financeiro.service';
 import { AdminSaudeService } from './admin-saude.service';
 import { AdminTorreService } from './admin-torre.service';
+import { AdminEventosService } from './admin-eventos.service';
+import { AdminPedidosService } from './admin-pedidos.service';
+import { AdminContasService } from './admin-contas.service';
+import { AdminLogsService } from './admin-logs.service';
+import { AdminAjustesService } from './admin-ajustes.service';
 
 /**
  * O painel de administração (as quatro telas: torre, auditoria, saúde e
@@ -26,6 +31,11 @@ import { AdminTorreService } from './admin-torre.service';
     AdminAuditoriaService,
     AdminSaudeService,
     AdminFinanceiroService,
+    AdminEventosService,
+    AdminPedidosService,
+    AdminContasService,
+    AdminLogsService,
+    AdminAjustesService,
   ],
 })
 export class AdminModule {}

@@ -39,7 +39,7 @@ const TEMPO_EXPIRACAO_PROPOSTA_HORAS = 48;
  * operação legítima: quem demora é o outro lado, e o comprador perde a compra
  * sem ter feito nada. 48 h é o mesmo prazo já usado para propostas.
  */
-const PRAZO_ACEITE_VENDEDOR_HORAS = 48;
+export const PRAZO_ACEITE_VENDEDOR_HORAS = 48;
 
 /**
  * Mensagem única para quando a entrega é confirmada antes do pagamento.

@@ -1,5 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import { MetricasService } from './metricas.service';
+import { RegistroRequisicoesService } from './registro-requisicoes.service';
+import { entidadeDaRota, mensagemDeErro } from './rota-entidade';
+import { origemDaRequisicao } from '../auditoria/auditoria.service';
 
 /**
  * Troca o que varia por trecho de caminho estável: `/api/coletas/42/status`
@@ -15,27 +18,80 @@ export function normalizarCaminho(caminho: string): string {
 }
 
 /**
- * Middleware que alimenta as medidas da API.
+ * Middleware que alimenta as medidas da API (memória) e o registro de
+ * chamadas (tabela `log_requisicao`).
  *
  * Fica no `main.ts` (`app.use`) e não num módulo com `forRoutes`: a sintaxe de
  * "todas as rotas" mudou entre as versões do Nest/Express, e um middleware que
  * deixa de casar não dá erro nenhum — só deixa de medir.
  *
- * As próprias rotas `/api/admin` ficam de fora: o painel consulta a API de
+ * As rotas `/api/admin` ficam fora das MEDIDAS: o painel consulta a API de
  * 10 em 10 segundos e, contado, passaria a ser a maior parte do que ele mede.
+ * No REGISTRO, a decisão é do `RegistroRequisicoesService.deveGravar`: ações
+ * do administrador que mudam algo são gravadas; as consultas do painel, não.
+ *
+ * Quem fez: `req.user` é preenchido pela JwtStrategy dentro do guard, que roda
+ * DEPOIS deste middleware — mas no mesmo objeto de requisição, então no
+ * evento `finish` ele já está lá.
+ *
+ * Mensagem de erro: o corpo da resposta não fica acessível no `finish`, por
+ * isso `res.send` é embrulhado para guardar o corpo quando a situação é de
+ * erro. O corpo de sucesso nunca é guardado.
  */
-export function criarMiddlewareMetricas(metricas: MetricasService) {
+export function criarMiddlewareMetricas(
+  metricas: MetricasService,
+  registro?: RegistroRequisicoesService,
+) {
   return (req: Request, res: Response, next: NextFunction) => {
     const inicio = process.hrtime.bigint();
+    let corpoDeErro: unknown;
+
+    if (registro && typeof res.send === 'function') {
+      const enviar = res.send.bind(res);
+      res.send = ((corpo?: unknown) => {
+        if (res.statusCode >= 400 && corpoDeErro === undefined) {
+          corpoDeErro = corpo;
+        }
+        return enviar(corpo);
+      }) as typeof res.send;
+    }
 
     res.on('finish', () => {
-      const caminho = req.originalUrl || req.url || '';
-      if (caminho.startsWith('/api/admin')) return;
+      const caminho = (req.originalUrl || req.url || '').split('?')[0];
       if (req.method === 'OPTIONS') return;
 
       const duracaoMs = Number(process.hrtime.bigint() - inicio) / 1_000_000;
-      const rota = `${req.method} ${normalizarCaminho(caminho)}`;
-      metricas.registrarRequisicao(rota, res.statusCode, duracaoMs);
+      const rotaNormalizada = normalizarCaminho(caminho);
+
+      if (!caminho.startsWith('/api/admin')) {
+        metricas.registrarRequisicao(
+          `${req.method} ${rotaNormalizada}`,
+          res.statusCode,
+          duracaoMs,
+        );
+      }
+
+      if (
+        registro &&
+        registro.deveGravar(req.method, rotaNormalizada, res.statusCode, duracaoMs)
+      ) {
+        const usuario = (req as Request & { user?: { id?: number } }).user;
+        const { entidade, entidadeId } = entidadeDaRota(caminho);
+        const origem = origemDaRequisicao(req);
+        void registro.registrar({
+          metodo: req.method,
+          rota: rotaNormalizada,
+          caminho,
+          status: res.statusCode,
+          duracaoMs,
+          usuarioId: typeof usuario?.id === 'number' ? usuario.id : null,
+          entidade,
+          entidadeId,
+          erro: res.statusCode >= 400 ? mensagemDeErro(corpoDeErro) : null,
+          ip: origem.ip,
+          userAgent: origem.userAgent,
+        });
+      }
     });
 
     next();
