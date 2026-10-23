@@ -43,6 +43,29 @@ const AvisoErroTransporte = ({ mensagem, onTentarDeNovo }) => (
     </Card>
 );
 
+// Quem chega aqui sem o papel de transportadora (o item do menu já some para
+// essa pessoa, mas o papel pode ter sido retirado com a tela aberta) recebe a
+// explicação no lugar da consulta: a API responderia 403, e um "não foi
+// possível carregar" faz parecer defeito o que é só falta de perfil.
+const AvisoSemPerfilTransportadora = () => (
+    <div>
+        <h2 className="text-3xl font-bold mb-2">Transportes</h2>
+        <Card className="border border-amber-200 dark:border-amber-800 mt-4">
+            <div className="flex items-start gap-3">
+                <i className="fas fa-truck text-amber-500 text-xl mt-0.5"></i>
+                <div className="flex-1">
+                    <p className="font-semibold text-gray-800 dark:text-gray-100">Esta área é das transportadoras</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                        Aqui aparecem os fretes que esperam quem leve a carga. Para aceitar fretes, sua conta precisa
+                        do perfil Transportadora: peça a um administrador do Rota Verde para habilitá-lo e depois
+                        saia e entre de novo.
+                    </p>
+                </div>
+            </div>
+        </Card>
+    </div>
+);
+
 const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
     const [disponiveis, setDisponiveis] = useState([]);
     const [carregandoDisponiveis, setCarregandoDisponiveis] = useState(true);

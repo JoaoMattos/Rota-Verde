@@ -469,7 +469,9 @@ const App = () => {
             // iniciar a entrega aparecer assim que o comprador paga, sem que
             // ele precise recarregar a página.
             case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} coletas={coletas} onNavigateChat={abrirChat} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />;
-            case 'transportes': return <TransportesDisponiveis user={auth.user} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />;
+            case 'transportes': return temPapel(auth.user, 'transportadora')
+                ? <TransportesDisponiveis user={auth.user} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />
+                : <AvisoSemPerfilTransportadora />;
             case 'relatorios': return <Relatorios coletas={coletas} />;
             case 'configuracoes': return <Configuracoes user={auth.user} onOpenEditProfile={handleOpenEditModal} />;
             case 'chat': return (
