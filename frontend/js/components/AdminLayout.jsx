@@ -13,9 +13,13 @@
 
 const ADM_TELAS = [
     { id: 'torre', rotulo: 'Torre', icone: 'fa-map-location-dot' },
+    { id: 'pedidos', rotulo: 'Pedidos', icone: 'fa-clipboard-list' },
+    { id: 'contas', rotulo: 'Contas', icone: 'fa-users' },
+    { id: 'dinheiro', rotulo: 'Dinheiro', icone: 'fa-coins' },
+    { id: 'logs', rotulo: 'Logs', icone: 'fa-list-ul' },
     { id: 'auditoria', rotulo: 'Auditoria', icone: 'fa-shield-halved' },
     { id: 'saude', rotulo: 'Saúde', icone: 'fa-heart-pulse' },
-    { id: 'dinheiro', rotulo: 'Dinheiro', icone: 'fa-coins' }
+    { id: 'ajustes', rotulo: 'Ajustes', icone: 'fa-sliders' }
 ];
 
 const AdminApp = ({ user, onLogout, onBackToSite }) => {
@@ -30,13 +34,27 @@ const AdminApp = ({ user, onLogout, onBackToSite }) => {
         }
     });
 
-    const abrir = (id) => {
+    // `alvo` é o que outra tela pediu para abrir ao navegar: um pedido, uma
+    // conta ou um filtro de logs. Vale só para a tela de destino.
+    const [alvo, setAlvo] = useState(null);
+
+    const abrir = (id, oQueAbrir) => {
         setTela(id);
+        setAlvo(oQueAbrir === undefined ? null : { tela: id, valor: oQueAbrir });
         try { sessionStorage.setItem('rvAdminTela', id); } catch (e) { /* modo privado: segue sem lembrar */ }
     };
 
+    const alvoDe = (id) => (alvo && alvo.tela === id ? alvo.valor : null);
+    const aoAbrirPedido = (pedidoId) => abrir('pedidos', pedidoId);
+    const aoAbrirConta = (contaId) => abrir('contas', contaId);
+    const aoVerChamadas = (contaId) => abrir('logs', { aba: 'api', filtros: { usuarioId: String(contaId), periodo: '30d' } });
+
     const renderTela = () => {
         switch (tela) {
+            case 'pedidos': return <AdminPedidos user={user} alvo={alvoDe('pedidos')} aoAbrirConta={aoAbrirConta} />;
+            case 'contas': return <AdminContas user={user} alvo={alvoDe('contas')} aoAbrirPedido={aoAbrirPedido} aoVerChamadas={aoVerChamadas} />;
+            case 'logs': return <AdminLogs user={user} alvo={alvoDe('logs')} aoAbrirPedido={aoAbrirPedido} aoAbrirConta={aoAbrirConta} />;
+            case 'ajustes': return <AdminAjustes user={user} aoAbrirConta={aoAbrirConta} />;
             case 'auditoria': return <AdminAuditoria user={user} />;
             case 'saude': return <AdminSaude user={user} />;
             case 'dinheiro': return <AdminFinanceiro user={user} />;

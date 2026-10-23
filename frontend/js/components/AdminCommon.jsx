@@ -209,3 +209,93 @@ const admDescarregarArquivo = (blob, nomeArquivo) => {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 };
+
+// ---------------------------------------------------------------------
+// Peças das telas Pedidos, Contas e Logs (22/10/2026)
+// ---------------------------------------------------------------------
+
+const ADM_STATUS_PEDIDO = {
+    disponivel:  { rotulo: 'Disponível',  cor: 'g' },
+    negociando:  { rotulo: 'Negociando',  cor: 'a' },
+    agendada:    { rotulo: 'Agendada',    cor: 'b' },
+    em_transito: { rotulo: 'Em trânsito', cor: 'c' },
+    finalizada:  { rotulo: 'Finalizada',  cor: 'v' },
+    cancelada:   { rotulo: 'Cancelada',   cor: 'r' }
+};
+
+const ADM_LOGISTICA = {
+    retirada: 'Retirada pelo comprador',
+    entrega_gerador: 'Vendedor entrega',
+    terceirizada: 'Transportadora'
+};
+
+const AdminStatusPedido = ({ status }) => {
+    const info = ADM_STATUS_PEDIDO[status] || { rotulo: status, cor: 'x' };
+    return <span className={`adm-tag ${info.cor}`}>{info.rotulo}</span>;
+};
+
+// Tom da situação HTTP: verde 2xx, âmbar 4xx, vermelho 5xx. O texto mostra o
+// código, então a cor nunca é a única pista.
+const admTomDoStatus = (status) => (status >= 500 ? 'r' : status >= 400 ? 'a' : status >= 300 ? 'b' : 'g');
+
+// Painel lateral de detalhe. Fecha com Esc, com o X e clicando fora. O foco
+// vai para o X ao abrir, para quem navega por teclado não ficar perdido atrás
+// do véu.
+const AdminGaveta = ({ titulo, subtitulo, aoFechar, children }) => {
+    const fecharRef = useRef(null);
+    useEffect(() => {
+        if (fecharRef.current) fecharRef.current.focus();
+        const aoTeclar = (e) => { if (e.key === 'Escape') aoFechar(); };
+        document.addEventListener('keydown', aoTeclar);
+        return () => document.removeEventListener('keydown', aoTeclar);
+    }, []);
+    return (
+        <React.Fragment>
+            <div className="adm-veu" onClick={aoFechar}></div>
+            <aside className="adm-gaveta" role="dialog" aria-modal="true" aria-label={titulo}>
+                <div className="adm-gaveta-topo">
+                    <div>
+                        <h2>{titulo}</h2>
+                        {subtitulo ? <small>{subtitulo}</small> : null}
+                    </div>
+                    <button ref={fecharRef} className="adm-fechar" onClick={aoFechar} aria-label="Fechar">&times;</button>
+                </div>
+                <div className="adm-gaveta-corpo">{children}</div>
+            </aside>
+        </React.Fragment>
+    );
+};
+
+// Uma pessoa citada numa tela, clicável quando há para onde ir.
+const AdminPessoa = ({ pessoa, aoAbrir, vazio }) => {
+    if (!pessoa) return <span className="t-m">{vazio || '—'}</span>;
+    if (!aoAbrir) return <span>{pessoa.nome}</span>;
+    return <button className="adm-link" onClick={() => aoAbrir(pessoa.id)}>{pessoa.nome}</button>;
+};
+
+const AdminPaginacao = ({ pagina, total, tamanho, aoMudar }) => {
+    const paginas = Math.max(1, Math.ceil((total || 0) / tamanho));
+    return (
+        <div className="adm-pg">
+            <span>{admNumero(total || 0)} no total · página {pagina} de {paginas}</span>
+            <span className="adm-spacer"></span>
+            <button className="adm-btn sm" disabled={pagina <= 1} onClick={() => aoMudar(pagina - 1)}>Anterior</button>
+            <button className="adm-btn sm" disabled={pagina >= paginas} onClick={() => aoMudar(pagina + 1)}>Próxima</button>
+        </div>
+    );
+};
+
+const admHorasAtras = (horas) => new Date(Date.now() - horas * 3600 * 1000).toISOString();
+
+const ADM_PERIODOS_FILTRO = [
+    { id: '24h', rotulo: 'Últimas 24 horas', horas: 24 },
+    { id: '7d', rotulo: 'Últimos 7 dias', horas: 24 * 7 },
+    { id: '30d', rotulo: 'Últimos 30 dias', horas: 24 * 30 },
+    { id: '90d', rotulo: 'Últimos 90 dias', horas: 24 * 90 },
+    { id: 'tudo', rotulo: 'Desde o início', horas: null }
+];
+
+const admDesdeDoPeriodo = (id) => {
+    const p = ADM_PERIODOS_FILTRO.find(x => x.id === id);
+    return p && p.horas ? admHorasAtras(p.horas) : undefined;
+};

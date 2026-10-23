@@ -303,3 +303,97 @@ table.adm-t { width: 100%; border-collapse: collapse; font-size: 12.5px; min-wid
     .adm-ev em { grid-column: 2; }
     .adm-ev div { grid-column: 2; }
 }
+
+/* ===================================================================
+   PEDIDOS, CONTAS, LOGS E AJUSTES (22/10/2026)
+   =================================================================== */
+
+/* ---- abas ---- */
+.adm-abas { display: flex; gap: 4px; border-bottom: 1px solid #223229; flex-wrap: wrap; }
+.adm-abas button {
+    background: none; border: 0; border-bottom: 3px solid transparent; color: #8fa59a;
+    font-size: 14px; font-weight: 600; padding: 10px 14px; cursor: pointer; margin-bottom: -1px; min-height: 42px;
+}
+.adm-abas button.on { color: #34d399; border-bottom-color: #34d399; }
+.adm-abas button:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+
+/* ---- filtros em linha ---- */
+.adm-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adm-filtros .adm-in { width: auto; min-width: 150px; }
+.adm-filtros .adm-in.grow { flex: 1 1 240px; }
+
+/* ---- contadores de situação clicáveis ---- */
+.adm-fichas { display: flex; flex-wrap: wrap; gap: 8px; }
+.adm-ficha {
+    background: #111a16; border: 1px solid #223229; border-radius: 10px; padding: 8px 12px;
+    color: #c5d6cc; font-size: 12px; cursor: pointer; text-align: left; min-height: 44px;
+}
+.adm-ficha b { display: block; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 18px; color: #e6efe9; }
+.adm-ficha.on { border-color: #34d399; box-shadow: inset 0 0 0 1px #34d399; }
+.adm-t .adm-tag, .adm-ph .adm-tag { white-space: nowrap; }
+
+/* ---- painel lateral de detalhe ---- */
+.adm-veu { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 900; }
+.adm-gaveta {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(860px, 100%); z-index: 901;
+    background: #0d1411; border-left: 1px solid #223229; overflow-y: auto;
+    display: flex; flex-direction: column;
+}
+.adm-gaveta-topo {
+    position: sticky; top: 0; z-index: 2; background: #0d1411; border-bottom: 1px solid #223229;
+    padding: 14px 18px; display: flex; gap: 12px; align-items: flex-start;
+}
+.adm-gaveta-topo h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.adm-gaveta-topo small { display: block; color: #8fa59a; font-size: 12px; margin-top: 2px; }
+.adm-gaveta-corpo { padding: 16px 18px 28px; display: flex; flex-direction: column; gap: 14px; }
+.adm-fechar {
+    margin-left: auto; background: #16221c; border: 1px solid #2c4136; color: #e6efe9;
+    border-radius: 8px; width: 38px; height: 38px; cursor: pointer; font-size: 18px; flex: none;
+}
+
+/* ---- grade chave/valor ---- */
+.adm-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 16px; padding: 14px 16px; }
+.adm-kv div span { display: block; color: #8fa59a; font-size: 11.5px; }
+.adm-kv div b { display: block; font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; margin-top: 2px; }
+
+/* ---- linha do tempo ---- */
+.adm-tl { list-style: none; margin: 0; padding: 12px 16px 12px 30px; position: relative; }
+.adm-tl::before { content: ""; position: absolute; left: 20px; top: 14px; bottom: 14px; width: 2px; background: #223229; }
+.adm-tl li { position: relative; padding: 0 0 12px 14px; font-size: 13px; }
+.adm-tl li::before {
+    content: ""; position: absolute; left: -15px; top: 4px; width: 10px; height: 10px; border-radius: 50%;
+    background: #34d399; box-shadow: 0 0 0 3px #0d1411;
+}
+.adm-tl li.r::before { background: #f87171; }
+.adm-tl li.api::before { background: #60a5fa; }
+.adm-tl li b { font-weight: 600; color: #e6efe9; }
+.adm-tl li small { display: block; color: #8fa59a; font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.adm-tl li time { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; color: #8fa59a; margin-right: 8px; }
+
+/* ---- links que parecem texto ---- */
+.adm-link { background: none; border: 0; padding: 0; color: #6ee7b7; cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; text-align: left; }
+.adm-link:hover { color: #a7f3d0; }
+.adm-link:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+
+/* ---- formulários das ações ---- */
+.adm-acao { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.adm-acao textarea { min-height: 70px; resize: vertical; font-family: inherit; }
+.adm-papeis { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.adm-btn.perigo { background: #2a1010; border-color: #7a2a2a; color: #fecaca; }
+.adm-btn.perigo:hover { background: #3a1414; }
+/* Desabilitado por regra (falta motivo, nada mudou), não por carregamento. */
+.adm-acao .adm-btn:disabled, .adm-pg .adm-btn:disabled { cursor: not-allowed; }
+.adm-ok { color: #34d399; font-size: 13px; }
+
+/* ---- ajustes ---- */
+.adm-regra { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #1a2822; font-size: 13px; color: #c5d6cc; }
+.adm-regra:last-child { border-bottom: 0; }
+.adm-regra b { font-family: 'IBM Plex Mono', ui-monospace, monospace; color: #e6efe9; white-space: nowrap; }
+.adm-regra b.texto { font-family: inherit; font-weight: 500; white-space: normal; text-align: right; }
+.adm-mais { display: flex; justify-content: center; padding: 12px; }
+
+@media (max-width: 700px) {
+    .adm-gaveta-corpo { padding: 12px 12px 24px; }
+    .adm-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
+    .adm-filtros .adm-in { min-width: 0; flex: 1 1 140px; }
+}

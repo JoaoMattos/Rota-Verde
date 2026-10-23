@@ -957,8 +957,103 @@ const fakeApi = {
             headers: getAuthHeaders()
         });
         return await handleResponse(response);
+    },
+
+    // ----- Pedidos (rastreabilidade) -----
+    getAdminPedidos: async (filtros) => {
+        const response = await fetch(`${API_BASE_URL}/admin/pedidos${montarQueryAdmin(filtros)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getAdminPedido: async (id) => {
+        const response = await fetch(`${API_BASE_URL}/admin/pedidos/${encodeURIComponent(id)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    baixarAdminPedidosCsv: async (filtros) => baixarCsvAdmin(`/admin/pedidos/exportar${montarQueryAdmin(filtros)}`, 'pedidos'),
+
+    // ----- Contas -----
+    getAdminContas: async (filtros) => {
+        const response = await fetch(`${API_BASE_URL}/admin/contas${montarQueryAdmin(filtros)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getAdminConta: async (id) => {
+        const response = await fetch(`${API_BASE_URL}/admin/contas/${encodeURIComponent(id)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    alterarSituacaoConta: async (id, ativo, motivo) => {
+        const response = await fetch(`${API_BASE_URL}/admin/contas/${encodeURIComponent(id)}/situacao`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ ativo: ativo, motivo: motivo || undefined })
+        });
+        return await handleResponse(response);
+    },
+
+    alterarPapeisConta: async (id, papeis) => {
+        const response = await fetch(`${API_BASE_URL}/admin/contas/${encodeURIComponent(id)}/papeis`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ papeis: papeis })
+        });
+        return await handleResponse(response);
+    },
+
+    // ----- Logs: chamadas à API e processos -----
+    getAdminLogsApi: async (filtros) => {
+        const response = await fetch(`${API_BASE_URL}/admin/logs/api${montarQueryAdmin(filtros)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getAdminLogsApiResumo: async () => {
+        const response = await fetch(`${API_BASE_URL}/admin/logs/api/resumo`, { headers: getAuthHeaders() });
+        return await handleResponse(response);
+    },
+
+    baixarAdminLogsApiCsv: async (filtros) => baixarCsvAdmin(`/admin/logs/api/exportar${montarQueryAdmin(filtros)}`, 'logs-api'),
+
+    getAdminProcessos: async (filtros) => {
+        const response = await fetch(`${API_BASE_URL}/admin/logs/processos${montarQueryAdmin(filtros)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // ----- Ajustes -----
+    getAdminAjustes: async () => {
+        const response = await fetch(`${API_BASE_URL}/admin/ajustes`, { headers: getAuthHeaders() });
+        return await handleResponse(response);
     }
 };
+
+// Baixa um CSV do painel e devolve { blob, nomeArquivo }. O nome vem do
+// Content-Disposition (exposto via CORS em main.ts); sem ele, cai num nome
+// com a data. Mesmo comportamento de baixarAdminAuditoriaCsv, para as três
+// exportações do painel saírem iguais.
+async function baixarCsvAdmin(caminho, prefixo) {
+    const response = await fetch(`${API_BASE_URL}${caminho}`, { headers: getAuthHeaders() });
+    if (!response.ok) {
+        const corpo = await response.json().catch(() => null);
+        const mensagem = corpo && corpo.message ? corpo.message : `Erro ${response.status}`;
+        throw new Error(Array.isArray(mensagem) ? mensagem.join(', ') : mensagem);
+    }
+    const disposicao = response.headers.get('Content-Disposition') || '';
+    const achado = /filename\s*=\s*"?([^";]+)"?/i.exec(disposicao);
+    const nomeArquivo = achado ? achado[1] : `${prefixo}-${new Date().toISOString().slice(0, 10)}.csv`;
+    return { blob: await response.blob(), nomeArquivo };
+}
 
 // ==================== HELPERS ====================
 function mapStatus(backendStatus) {
