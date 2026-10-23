@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MetricasService } from '../metricas/metricas.service';
+import { RegistroRequisicoesService } from '../metricas/registro-requisicoes.service';
 
 export type EstadoServico = 'ok' | 'atencao' | 'erro' | 'simulado';
 
@@ -38,6 +39,9 @@ export class AdminSaudeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly metricas: MetricasService,
+    // Opcional só para os testes antigos, que montam o serviço sem ele; no
+    // grafo do Nest ele sempre chega (MetricasModule é global).
+    @Optional() private readonly registro?: RegistroRequisicoesService,
   ) {}
 
   async verificar(agora: Date = new Date()) {
@@ -74,6 +78,7 @@ export class AdminSaudeService {
       documentos24h: atividade.documentos,
       pagamentos24h: atividade.pagamentos,
       rotasMaisLentas: this.metricas.rotasMaisLentas(8),
+      registroRequisicoes: this.registro?.estado() ?? null,
       armazenamento: this.armazenamento(banco),
       // O front lê o endereço da API de uma constante (frontend/js/api.js) e é
       // ele quem sabe se os três ambientes apontam para o mesmo lugar. A API

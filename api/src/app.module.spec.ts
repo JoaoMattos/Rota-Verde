@@ -17,6 +17,12 @@ import { AdminTorreService } from './admin/admin-torre.service';
 import { AdminSaudeService } from './admin/admin-saude.service';
 import { AdminAuditoriaService } from './admin/admin-auditoria.service';
 import { AdminFinanceiroService } from './admin/admin-financeiro.service';
+import { AdminLogsService } from './admin/admin-logs.service';
+import { AdminAjustesService } from './admin/admin-ajustes.service';
+import { AdminContasService } from './admin/admin-contas.service';
+import { AdminPedidosService } from './admin/admin-pedidos.service';
+import { AdminEventosService } from './admin/admin-eventos.service';
+import { RegistroRequisicoesService } from './metricas/registro-requisicoes.service';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -96,6 +102,20 @@ describe('AppModule — o grafo de injeção sobe', () => {
 
     const auth: any = mod.get(AuthService);
     expect(auth.auditoria).toBe(mod.get(AuditoriaService));
+
+    // Pedidos, contas, logs e ajustes (22/10/2026). O registro de chamadas
+    // é escrito pelo middleware do main.ts e lido pelas telas: a instância
+    // tem de ser a mesma, pelo mesmo motivo das medidas acima.
+    const registro = mod.get(RegistroRequisicoesService);
+    const logs: any = mod.get(AdminLogsService);
+    const ajustes: any = mod.get(AdminAjustesService);
+    const contas: any = mod.get(AdminContasService);
+    const pedidos: any = mod.get(AdminPedidosService);
+    expect(logs.registro).toBe(registro);
+    expect(ajustes.registro).toBe(registro);
+    expect((saude as any).registro).toBe(registro);
+    expect(contas.auditoria).toBe(mod.get(AuditoriaService));
+    expect(pedidos.eventos).toBe(mod.get(AdminEventosService));
 
     await mod.close();
   });

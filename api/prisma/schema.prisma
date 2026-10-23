@@ -856,6 +856,46 @@ model LogAuditoria {
 }
 
 // =============================================================
+// 2.15b LOG_REQUISICAO — registro das chamadas à API
+//
+// Criada por backend/db/migration-log-requisicao.sql (22/10/2026).
+// Alimenta a tela "Logs" e a rastreabilidade de pedidos do painel de
+// administração. Grava toda chamada que MUDA algo (POST/PUT/PATCH/
+// DELETE), toda resposta de erro (4xx/5xx) e toda chamada lenta; GET
+// bem-sucedido fica de fora por padrão (o polling de notificações
+// sozinho daria 8 mil linhas por usuário por dia).
+//
+// SEM relação com `usuario`, de propósito: o registro precisa
+// sobreviver à exclusão da conta, e uma FK com ON DELETE SET NULL
+// apagaria justamente o "quem fez".
+// =============================================================
+
+model LogRequisicao {
+  id         Int      @id @default(autoincrement())
+  metodo     String   @db.VarChar(10)
+  /// Caminho normalizado, com ids trocados por :id — `/api/coletas/:id/status`
+  rota       String   @db.VarChar(200)
+  /// Caminho real, sem query string — `/api/coletas/42/status`
+  caminho    String   @db.VarChar(500)
+  status     Int      @db.SmallInt
+  duracaoMs  Int      @map("duracao_ms")
+  usuarioId  Int?     @map("usuario_id")
+  entidade   String?  @db.VarChar(50)
+  entidadeId Int?     @map("entidade_id")
+  /// Mensagem de erro devolvida ao cliente, quando houve erro
+  erro       String?  @db.VarChar(500)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  userAgent  String?  @map("user_agent") @db.VarChar(500)
+  criadoEm   DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  @@index([criadoEm], map: "idx_logreq_criado_em")
+  @@index([usuarioId, criadoEm], map: "idx_logreq_usuario")
+  @@index([entidade, entidadeId], map: "idx_logreq_entidade")
+  @@index([status, criadoEm], map: "idx_logreq_status")
+  @@map("log_requisicao")
+}
+
+// =============================================================
 // 2.16 SESSAO
 // =============================================================
 

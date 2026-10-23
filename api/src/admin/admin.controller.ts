@@ -1,4 +1,15 @@
-import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/roles';
@@ -10,11 +21,27 @@ import { AdminAuditoriaService } from './admin-auditoria.service';
 import { AdminFinanceiroService } from './admin-financeiro.service';
 import { AdminSaudeService } from './admin-saude.service';
 import { AdminTorreService } from './admin-torre.service';
+import { AdminPedidosService } from './admin-pedidos.service';
+import { AdminContasService } from './admin-contas.service';
+import { AdminLogsService } from './admin-logs.service';
+import { AdminEventosService, PROCESSOS, Processo } from './admin-eventos.service';
+import { AdminAjustesService } from './admin-ajustes.service';
 import {
   ConsultarAuditoriaDto,
   ConsultarPeriodoDto,
 } from './dto/consultar-admin.dto';
+import {
+  AlterarPapeisContaDto,
+  AlterarSituacaoContaDto,
+  ConsultarContasDto,
+  ConsultarEventosDto,
+  ConsultarLogsApiDto,
+  ConsultarPedidosDto,
+} from './dto/gestao-admin.dto';
 import { PERIODO_PADRAO } from './periodo';
+
+type UsuarioDaRequisicao = { id: number; nomeCompleto: string };
+const quem = (req: Request) => req.user as UsuarioDaRequisicao;
 
 /**
  * O painel de administração.
@@ -28,8 +55,13 @@ import { PERIODO_PADRAO } from './periodo';
  * O papel `admin` NÃO se obtém pelo cadastro nem pelo `PATCH /users/me`
  * (`roles` é removido de lá). Concede-se por `npm run admin:criar`.
  *
- * Tudo aqui é leitura. A única escrita é a trilha: exportar a auditoria é uma
- * ação sobre dado de terceiros e fica registrada com o nome de quem exportou.
+ * ESCRITAS: só duas, ambas em Contas (suspender/reativar e editar papéis de
+ * operação), e cada uma deixa antes/depois na trilha com o nome de quem fez.
+ * Exportar também fica registrado: é dado de terceiros saindo do sistema.
+ *
+ * ORDEM DAS ROTAS: `pedidos/exportar` vem antes de `pedidos/:id` (e o mesmo
+ * nas outras), senão o Nest casaria "exportar" com `:id` e o ParseIntPipe
+ * responderia 400.
  */
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -40,13 +72,18 @@ export class AdminController {
     private readonly auditoriaConsulta: AdminAuditoriaService,
     private readonly saude: AdminSaudeService,
     private readonly financeiro: AdminFinanceiroService,
+    private readonly pedidos: AdminPedidosService,
+    private readonly contas: AdminContasService,
+    private readonly logs: AdminLogsService,
+    private readonly eventos: AdminEventosService,
+    private readonly ajustes: AdminAjustesService,
     private readonly trilha: AuditoriaService,
   ) {}
 
   /** Confirma ao front que o token ainda vale como administrador. */
   @Get('acesso')
   acesso(@Req() req: Request) {
-    const user = req.user as any;
+    const user = quem(req);
     return { admin: true, usuario: { id: user.id, nome: user.nomeCompleto } };
   }
 
@@ -54,6 +91,119 @@ export class AdminController {
   verTorre() {
     return this.torre.visao();
   }
+
+  // ------------------------------------------------------------------
+  // Pedidos
+  // ------------------------------------------------------------------
+
+  @Get('pedidos/exportar')
+  async exportarPedidos(
+    @Query() filtros: ConsultarPedidosDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { csv, linhas, truncado } = await this.pedidos.exportar(filtros);
+    await this.registrarExportacao(req, 'coleta', { filtros, linhas, truncado });
+    return this.enviarCsv(res, 'pedidos', csv);
+  }
+
+  @Get('pedidos/:id')
+  detalharPedido(@Param('id', ParseIntPipe) id: number) {
+    return this.pedidos.detalhar(id);
+  }
+
+  @Get('pedidos')
+  listarPedidos(@Query() filtros: ConsultarPedidosDto) {
+    return this.pedidos.listar(filtros);
+  }
+
+  // ------------------------------------------------------------------
+  // Contas
+  // ------------------------------------------------------------------
+
+  @Get('contas/:id')
+  detalharConta(@Param('id', ParseIntPipe) id: number) {
+    return this.contas.detalhar(id);
+  }
+
+  @Get('contas')
+  listarContas(@Query() filtros: ConsultarContasDto) {
+    return this.contas.listar(filtros);
+  }
+
+  @Patch('contas/:id/situacao')
+  alterarSituacao(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AlterarSituacaoContaDto,
+    @Req() req: Request,
+  ) {
+    return this.contas.alterarSituacao(
+      quem(req).id,
+      id,
+      dto.ativo,
+      dto.motivo ?? '',
+      origemDaRequisicao(req),
+    );
+  }
+
+  @Patch('contas/:id/papeis')
+  alterarPapeis(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AlterarPapeisContaDto,
+    @Req() req: Request,
+  ) {
+    return this.contas.alterarPapeis(
+      quem(req).id,
+      id,
+      dto.papeis,
+      origemDaRequisicao(req),
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Logs: chamadas à API e processos
+  // ------------------------------------------------------------------
+
+  @Get('logs/api/resumo')
+  resumoLogsApi() {
+    return this.logs.resumo();
+  }
+
+  @Get('logs/api/exportar')
+  async exportarLogsApi(
+    @Query() filtros: ConsultarLogsApiDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { csv, linhas, truncado } = await this.logs.exportar(filtros);
+    await this.registrarExportacao(req, 'log_requisicao', { filtros, linhas, truncado });
+    return this.enviarCsv(res, 'logs-api', csv);
+  }
+
+  @Get('logs/api')
+  listarLogsApi(@Query() filtros: ConsultarLogsApiDto) {
+    return this.logs.listar(filtros);
+  }
+
+  @Get('logs/processos')
+  listarProcessos(@Query() f: ConsultarEventosDto) {
+    const processos = (f.processos ?? '')
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p): p is Processo => (PROCESSOS as readonly string[]).includes(p));
+    return this.eventos.listar({
+      processos,
+      coletaId: f.coletaId,
+      usuarioId: f.usuarioId,
+      desde: f.desde ? new Date(f.desde) : undefined,
+      ate: f.ate ? new Date(f.ate) : undefined,
+      limite: f.limite,
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Auditoria, saúde, dinheiro, ajustes
+  // ------------------------------------------------------------------
 
   @Get('auditoria/resumo')
   resumoAuditoria() {
@@ -66,26 +216,10 @@ export class AdminController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const user = req.user as any;
     const { csv, linhas, truncado } =
       await this.auditoriaConsulta.exportar(filtros);
-
-    // Registrar DEPOIS de gerar: só vira "exportou" o que de fato saiu.
-    await this.trilha.registrar({
-      usuarioId: user.id,
-      acao: 'exportar',
-      entidade: 'log_auditoria',
-      dadosDepois: { filtros, linhas, truncado },
-      ...origemDaRequisicao(req),
-    });
-
-    const dia = new Date().toISOString().slice(0, 10);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="auditoria-${dia}.csv"`,
-    );
-    return csv;
+    await this.registrarExportacao(req, 'log_auditoria', { filtros, linhas, truncado });
+    return this.enviarCsv(res, 'auditoria', csv);
   }
 
   @Get('auditoria')
@@ -101,5 +235,30 @@ export class AdminController {
   @Get('financeiro')
   verFinanceiro(@Query() consulta: ConsultarPeriodoDto) {
     return this.financeiro.resumo(consulta.periodo ?? PERIODO_PADRAO);
+  }
+
+  @Get('ajustes')
+  verAjustes() {
+    return this.ajustes.ler();
+  }
+
+  // ------------------------------------------------------------------
+
+  /** Registrar DEPOIS de gerar: só vira "exportou" o que de fato saiu. */
+  private registrarExportacao(req: Request, entidade: string, dados: object) {
+    return this.trilha.registrar({
+      usuarioId: quem(req).id,
+      acao: 'exportar',
+      entidade,
+      dadosDepois: dados,
+      ...origemDaRequisicao(req),
+    });
+  }
+
+  private enviarCsv(res: Response, nome: string, csv: string) {
+    const dia = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${nome}-${dia}.csv"`);
+    return csv;
   }
 }
