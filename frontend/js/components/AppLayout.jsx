@@ -14,11 +14,13 @@ const AppLayout = ({ user, onLogout, children, currentView, onNavigate, onOpenEd
         { id: 'minhas-compras', icon: 'fa-shopping-bag', label: 'Minhas Compras' },
         // Porta de entrada da perna terceirizada. Sem ela o comprador pagava o
         // frete e a solicitação de transporte ficava no ar sem nenhuma tela por
-        // onde uma transportadora pudesse aceitá-la.
-        { id: 'transportes', icon: 'fa-truck', label: 'Transportes' },
+        // onde uma transportadora pudesse aceitá-la. Só para quem TEM o papel:
+        // o servidor recusa as rotas de /transporte aos demais, e mostrar o
+        // item a todos deixava cada clique num erro de perfil.
+        { id: 'transportes', icon: 'fa-truck', label: 'Transportes', papel: 'transportadora' },
         { id: 'relatorios', icon: 'fa-chart-pie', label: 'Relatórios' },
         { id: 'chat', icon: 'fa-comments', label: 'Chat' },
-    ];
+    ].filter(item => !item.papel || temPapel(user, item.papel));
     const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
     const [isNotifyMenuOpen, setIsNotifyMenuOpen] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);

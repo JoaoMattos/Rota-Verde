@@ -73,6 +73,16 @@ function ehAdministrador(user) {
     return !!user && normalizarRoles(user.roles).indexOf('admin') !== -1;
 }
 
+// Mesma ideia para os papéis de operação: decide o que o MENU mostra. As rotas
+// de /transporte exigem `transportadora` no servidor, e oferecer a tela a quem
+// não tem o papel só produzia um 403 em tela cheia para todo mundo (o cadastro
+// não dá esse papel a ninguém). `role` entra como reserva para a sessão salva
+// antes de existir `roles` no usuário guardado no navegador.
+function temPapel(user, papel) {
+    if (!user) return false;
+    return normalizarRoles(user.roles).indexOf(papel) !== -1 || user.role === papel;
+}
+
 // ?a=1&b=2 sem os vazios. `false` também sai: os filtros booleanos do painel
 // têm `false` como padrão, e mandar "false" só serve para dar trabalho.
 function montarQueryAdmin(params) {
