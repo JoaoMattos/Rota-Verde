@@ -54,6 +54,17 @@ export class ConsultarLogsApiDto {
   @IsOptional() @IsInt() @Min(1) @Max(200) tamanho?: number;
 }
 
+export class ConsultarLogsNavegadorDto {
+  @IsOptional() @IsString() @MaxLength(30) tipo?: string;
+  @IsOptional() @IsString() @MaxLength(200) texto?: string;
+  @IsOptional() @IsString() @MaxLength(100) tela?: string;
+  @IsOptional() @IsInt() @Min(1) usuarioId?: number;
+  @IsOptional() @IsDateString() desde?: string;
+  @IsOptional() @IsDateString() ate?: string;
+  @IsOptional() @IsInt() @Min(1) pagina?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(200) tamanho?: number;
+}
+
 export class ConsultarEventosDto {
   /** Lista separada por vírgula: `pagamento,transporte`. */
   @IsOptional() @IsString() @MaxLength(300) processos?: string;

@@ -20,6 +20,7 @@ import { AuditoriaModule } from './auditoria/auditoria.module';
 import { MetricasModule } from './metricas/metricas.module';
 import { AdminModule } from './admin/admin.module';
 import { PedidosModule } from './pedidos/pedidos.module';
+import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
 
 @Module({
   imports: [
@@ -60,6 +61,9 @@ import { PedidosModule } from './pedidos/pedidos.module';
     // Sem este registro as rotas de /admin não existem na API e o painel de
     // administração não tem de onde ler. O `tsc` passa do mesmo jeito.
     AdminModule,
+    // POST /logs/navegador: o front relata os erros que acontecem no
+    // navegador. Mesmo risco: só este arquivo o importa.
+    LogsNavegadorModule,
   ],
   // O AppController veio do scaffold do Nest e nunca foi registrado, o que
   // deixava a API sem nenhuma rota que revelasse versão ou estado.

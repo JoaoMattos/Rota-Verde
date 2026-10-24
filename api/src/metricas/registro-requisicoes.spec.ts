@@ -97,8 +97,39 @@ describe('RegistroRequisicoesService', () => {
       }
     });
 
-    it('não grava GET bem-sucedido rápido (o polling encheria a tabela)', () => {
-      expect(r.deveGravar('GET', '/api/notificacoes', 200, 40)).toBe(false);
+    it('grava GET bem-sucedido rápido, mas a mesma consulta só uma vez a cada 5 min', () => {
+      const s = montar(jest.fn());
+      const t0 = Date.parse('2026-10-24T20:00:00Z');
+      const ana = '3|/api/notificacoes';
+      expect(s.deveGravar('GET', '/api/notificacoes', 200, 40, ana, t0)).toBe(true);
+      // O polling de 10 em 10 s não entra de novo…
+      expect(s.deveGravar('GET', '/api/notificacoes', 200, 40, ana, t0 + 10_000)).toBe(false);
+      expect(s.deveGravar('GET', '/api/notificacoes', 200, 40, ana, t0 + 290_000)).toBe(false);
+      // …outra pessoa, ou outro endereço, é outra consulta…
+      expect(s.deveGravar('GET', '/api/notificacoes', 200, 40, '4|/api/notificacoes', t0 + 10_000)).toBe(true);
+      expect(s.deveGravar('GET', '/api/coletas', 200, 40, '3|/api/coletas', t0 + 10_000)).toBe(true);
+      // …e passados 5 minutos a mesma entra de novo.
+      expect(s.deveGravar('GET', '/api/notificacoes', 200, 40, ana, t0 + 300_000)).toBe(true);
+      // Erro na mesma consulta entra sempre.
+      expect(s.deveGravar('GET', '/api/notificacoes', 500, 40, ana, t0 + 301_000)).toBe(true);
+    });
+
+    it('LOG_REQUISICOES_TODAS=false volta à política enxuta', () => {
+      const antes = process.env.LOG_REQUISICOES_TODAS;
+      process.env.LOG_REQUISICOES_TODAS = 'false';
+      try {
+        const s = montar(jest.fn());
+        expect(s.deveGravar('GET', '/api/notificacoes', 200, 40, '3|x')).toBe(false);
+        expect(s.deveGravar('POST', '/api/coletas', 201, 40)).toBe(true);
+        expect(s.estado().politica).toContain('LOG_REQUISICOES_TODAS=false');
+      } finally {
+        if (antes === undefined) delete process.env.LOG_REQUISICOES_TODAS;
+        else process.env.LOG_REQUISICOES_TODAS = antes;
+      }
+    });
+
+    it('não grava a rota que recebe os erros do navegador (tem tabela própria)', () => {
+      expect(r.deveGravar('POST', '/api/logs/navegador', 204, 5)).toBe(false);
     });
 
     it('grava GET com erro e GET lento', () => {

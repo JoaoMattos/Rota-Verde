@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 
 /** Chamada mais lenta que isto é gravada mesmo sendo um GET bem-sucedido. */
 export const LIMITE_LENTA_MS = 2000;
+/** Consulta idêntica (mesma pessoa, mesmo endereço) entra uma vez por janela. */
+export const JANELA_REPETICAO_MS = 5 * 60_000;
 const HORA_MS = 3_600_000;
 
 export interface EntradaRequisicao {
@@ -77,8 +79,14 @@ export class RegistroRequisicoesService {
     1,
     3650,
   );
-  readonly gravarTodas = process.env.LOG_REQUISICOES_TODAS === 'true';
+  /**
+   * Desde 24/10/2026 grava tudo. `LOG_REQUISICOES_TODAS=false` volta à
+   * política enxuta de antes (só escrita, erro e lentidão).
+   */
+  readonly gravarTodas = process.env.LOG_REQUISICOES_TODAS !== 'false';
 
+  /** Pessoa + endereço → quando a última consulta igual foi gravada. */
+  private readonly ultimasConsultas = new Map<string, number>();
   private desligadoAte = 0;
   private ultimaLimpeza = 0;
   private gravadas = 0;
@@ -89,20 +97,52 @@ export class RegistroRequisicoesService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Toda chamada que muda algo, todo erro e toda chamada lenta. GET
-   * bem-sucedido só com `LOG_REQUISICOES_TODAS=true`. O próprio painel
-   * consultando a si mesmo (GET /admin) nunca: ele se repete a cada 10 s.
+   * Toda chamada, menos três que não dizem nada sobre quem usa o sistema:
+   *   - o preflight do navegador (OPTIONS/HEAD);
+   *   - o próprio painel consultando a si mesmo (GET /admin bem-sucedido),
+   *     que se repete a cada 10 s e viraria a maior parte do registro;
+   *   - a rota que recebe os erros do navegador, que já grava em
+   *     `log_navegador` (contar duas vezes só esconderia o erro).
+   *
+   * E uma amostragem: GET bem-sucedido e rápido IDÊNTICO a um gravado há
+   * menos de 5 minutos (mesma pessoa, mesmo endereço) não entra de novo. É o
+   * polling das telas — notificações, conversas, coletas —, que sozinho daria
+   * 8 mil linhas por usuário por dia. A primeira consulta entra sempre; erro,
+   * lentidão e escrita entram todas as vezes.
+   *
+   * `repeticao` identifica "a mesma consulta"; sem ela, não há amostragem.
    */
-  deveGravar(metodo: string, rota: string, status: number, duracaoMs: number) {
+  deveGravar(
+    metodo: string,
+    rota: string,
+    status: number,
+    duracaoMs: number,
+    repeticao?: string,
+    agora: number = Date.now(),
+  ) {
     const m = metodo.toUpperCase();
     if (m === 'OPTIONS' || m === 'HEAD') return false;
+    if (rota.startsWith('/api/logs/navegador')) return false;
     if (m === 'GET' && status < 400 && rota.startsWith('/api/admin')) {
       return false;
     }
     if (m !== 'GET') return true;
     if (status >= 400) return true;
     if (duracaoMs >= LIMITE_LENTA_MS) return true;
-    return this.gravarTodas;
+    if (!this.gravarTodas) return false;
+    return repeticao ? this.primeiraNaJanela(repeticao, agora) : true;
+  }
+
+  private primeiraNaJanela(chave: string, agora: number): boolean {
+    const ultima = this.ultimasConsultas.get(chave);
+    if (ultima !== undefined && agora - ultima < JANELA_REPETICAO_MS) return false;
+    this.ultimasConsultas.set(chave, agora);
+    if (this.ultimasConsultas.size > 20_000) {
+      for (const [k, t] of this.ultimasConsultas) {
+        if (agora - t >= JANELA_REPETICAO_MS) this.ultimasConsultas.delete(k);
+      }
+    }
+    return true;
   }
 
   async registrar(entrada: EntradaRequisicao): Promise<void> {
@@ -146,8 +186,8 @@ export class RegistroRequisicoesService {
     return {
       ativo: Date.now() >= this.desligadoAte,
       politica: this.gravarTodas
-        ? 'Todas as chamadas (LOG_REQUISICOES_TODAS=true), menos o próprio painel.'
-        : `Chamadas que mudam algo (POST, PUT, PATCH, DELETE), erros (4xx e 5xx) e chamadas com ${LIMITE_LENTA_MS / 1000} s ou mais.`,
+        ? `Todas as chamadas. A mesma consulta repetida (mesma pessoa, mesmo endereço, sem erro) entra uma vez a cada ${JANELA_REPETICAO_MS / 60_000} minutos; as consultas do próprio painel não entram.`
+        : `Chamadas que mudam algo (POST, PUT, PATCH, DELETE), erros (4xx e 5xx) e chamadas com ${LIMITE_LENTA_MS / 1000} s ou mais (LOG_REQUISICOES_TODAS=false).`,
       gravarTodas: this.gravarTodas,
       retencaoDias: this.retencaoDias,
       gravadasDesdeInicio: this.gravadas,

@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { MetricasService } from './metricas.service';
 import { RegistroRequisicoesService } from './registro-requisicoes.service';
+import { RegistroNavegadorService } from './registro-navegador.service';
 
 /**
  * As medidas da API, em memória (veja `MetricasService`).
@@ -15,8 +16,10 @@ import { RegistroRequisicoesService } from './registro-requisicoes.service';
 @Global()
 @Module({
   // RegistroRequisicoesService grava em `log_requisicao`; vive aqui porque
-  // quem o alimenta é o mesmo middleware das medidas.
-  providers: [MetricasService, RegistroRequisicoesService],
-  exports: [MetricasService, RegistroRequisicoesService],
+  // quem o alimenta é o mesmo middleware das medidas. RegistroNavegadorService
+  // grava em `log_navegador`: quem escreve é a rota pública de
+  // LogsNavegadorModule e quem lê é o painel, então também é global.
+  providers: [MetricasService, RegistroRequisicoesService, RegistroNavegadorService],
+  exports: [MetricasService, RegistroRequisicoesService, RegistroNavegadorService],
 })
 export class MetricasModule {}
