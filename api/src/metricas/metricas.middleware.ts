@@ -30,7 +30,8 @@ export function normalizarCaminho(caminho: string): string {
  * As rotas `/api/admin` ficam fora das MEDIDAS: o painel consulta a API de
  * 10 em 10 segundos e, contado, passaria a ser a maior parte do que ele mede.
  * No REGISTRO, a decisão é do `RegistroRequisicoesService.deveGravar`: ações
- * do administrador que mudam algo são gravadas; as consultas do painel, não.
+ * do administrador que mudam algo são gravadas; as consultas do painel, não;
+ * e a consulta repetida idêntica entra uma vez a cada 5 minutos.
  *
  * Quem fez: `req.user` é preenchido pela JwtStrategy dentro do guard, que roda
  * DEPOIS deste middleware — mas no mesmo objeto de requisição, então no
@@ -74,13 +75,18 @@ export function criarMiddlewareMetricas(
         );
       }
 
+      const usuario = (req as Request & { user?: { id?: number } }).user;
+      const origem = origemDaRequisicao(req);
+      // "A mesma consulta" para a amostragem do polling: a mesma pessoa (ou,
+      // sem login, o mesmo IP) pedindo o mesmo endereço, query incluída —
+      // filtro diferente é consulta diferente.
+      const repeticao = `${typeof usuario?.id === 'number' ? usuario.id : origem.ip ?? '?'}|${req.originalUrl || req.url || ''}`;
+
       if (
         registro &&
-        registro.deveGravar(req.method, rotaNormalizada, res.statusCode, duracaoMs)
+        registro.deveGravar(req.method, rotaNormalizada, res.statusCode, duracaoMs, repeticao)
       ) {
-        const usuario = (req as Request & { user?: { id?: number } }).user;
         const { entidade, entidadeId } = entidadeDaRota(caminho);
-        const origem = origemDaRequisicao(req);
         void registro.registrar({
           metodo: req.method,
           rota: rotaNormalizada,

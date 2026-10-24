@@ -1085,6 +1085,17 @@ const fakeApi = {
 
     baixarAdminLogsApiCsv: async (filtros) => baixarCsvAdmin(`/admin/logs/api/exportar${montarQueryAdmin(filtros)}`, 'logs-api'),
 
+    // Erros que aconteceram no navegador (log_navegador), relatados por
+    // js/registro-navegador.js.
+    getAdminLogsNavegador: async (filtros) => {
+        const response = await fetch(`${API_BASE_URL}/admin/logs/navegador${montarQueryAdmin(filtros)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    baixarAdminLogsNavegadorCsv: async (filtros) => baixarCsvAdmin(`/admin/logs/navegador/exportar${montarQueryAdmin(filtros)}`, 'logs-navegador'),
+
     getAdminProcessos: async (filtros) => {
         const response = await fetch(`${API_BASE_URL}/admin/logs/processos${montarQueryAdmin(filtros)}`, {
             headers: getAuthHeaders()

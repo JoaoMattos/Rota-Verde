@@ -25,6 +25,8 @@ import { AdminPedidosService } from './admin/admin-pedidos.service';
 import { PedidosService } from './pedidos/pedidos.service';
 import { AdminEventosService } from './admin/admin-eventos.service';
 import { RegistroRequisicoesService } from './metricas/registro-requisicoes.service';
+import { RegistroNavegadorService } from './metricas/registro-navegador.service';
+import { LogsNavegadorController } from './logs-navegador/logs-navegador.controller';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -124,6 +126,14 @@ describe('AppModule — o grafo de injeção sobe', () => {
     const pedidosVenda: any = mod.get(AdminPedidosService);
     expect(pedidosVenda.pedidos).toBe(mod.get(PedidosService));
     expect(pedidosVenda.anuncios).toBe(pedidos);
+
+    // Erros do navegador (24/10/2026): a rota pública grava e a tela Logs
+    // lê. Mesma instância, e a rota precisa existir — LogsNavegadorModule só
+    // é importado pelo app.module.ts.
+    const controlador: any = mod.get(LogsNavegadorController);
+    expect(controlador.registro).toBe(mod.get(RegistroNavegadorService));
+    expect(logs.registroNavegador).toBe(mod.get(RegistroNavegadorService));
+    expect(controlador.jwt).toBeDefined();
 
     await mod.close();
   });

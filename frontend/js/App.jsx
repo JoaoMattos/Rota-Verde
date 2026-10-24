@@ -292,6 +292,14 @@ const App = () => {
         };
     }, [auth.token, auth.user, currentView]);
 
+    // Diz ao registro de erros (js/registro-navegador.js) em que tela a
+    // pessoa está, para o erro chegar aos Logs com contexto. O painel de
+    // administração informa a própria tela (AdminLayout.jsx).
+    useEffect(() => {
+        if (appView === 'workspace' && ehAdministrador(auth.user)) return;
+        window.rotaVerdeTela = appView === 'workspace' ? currentView : appView;
+    }, [appView, currentView, auth.user]);
+
     // Compras minhas, com transporte terceirizado, que ainda não têm
     // transportadora definida: são as candidatas ao aviso de espera.
     const candidatasEspera = coletas.filter(c =>
@@ -499,7 +507,11 @@ const App = () => {
                 onBackToSite={() => setAppView('landing')}
                 headerExtra={currentView === 'gestao' ? <MapFilterBar coletas={coletas} onFilterChange={setMapFilters} /> : null}
             >
-                {renderView()}
+                {/* Uma tela que quebra vira um aviso com o menu ainda ao lado,
+                    em vez de levar o app inteiro junto. */}
+                <LimiteDeErro key={currentView} tela={currentView}>
+                    {renderView()}
+                </LimiteDeErro>
             </AppLayout>
 
             <EditProfileModal

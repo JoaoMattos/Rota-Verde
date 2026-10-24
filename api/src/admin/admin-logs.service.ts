@@ -2,8 +2,24 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegistroRequisicoesService } from '../metricas/registro-requisicoes.service';
+import {
+  RegistroNavegadorService,
+  TIPOS_NAVEGADOR,
+} from '../metricas/registro-navegador.service';
 import { montarCsv } from './csv';
 import { contarPorFaixa, ultimasHoras } from './periodo';
+
+export interface FiltroLogsNavegador {
+  tipo?: string;
+  /** Trecho da mensagem ou do endereço. */
+  texto?: string;
+  tela?: string;
+  usuarioId?: number;
+  desde?: string;
+  ate?: string;
+  pagina?: number;
+  tamanho?: number;
+}
 
 export interface FiltroLogsApi {
   metodo?: string;
@@ -47,6 +63,7 @@ export class AdminLogsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registro: RegistroRequisicoesService,
+    private readonly registroNavegador: RegistroNavegadorService,
   ) {}
 
   montarFiltro(f: FiltroLogsApi, agora: Date = new Date()): Prisma.LogRequisicaoWhereInput {
@@ -190,6 +207,133 @@ export class AdminLogsService {
         l.erro ?? '',
         l.ipAddress ?? '',
         l.userAgent ?? '',
+      ]),
+    );
+    return { csv, linhas: linhas.length, truncado: linhas.length >= LIMITE_EXPORTACAO_LOGS };
+  }
+
+  // ------------------------------------------------------------------
+  // Erros do navegador (log_navegador)
+  //
+  // O período vale pela hora em que o SERVIDOR recebeu (criado_em, que tem
+  // índice); a hora mostrada é a do aparelho, que o serviço já corrigiu se
+  // vinha absurda.
+  // ------------------------------------------------------------------
+
+  montarFiltroNavegador(
+    f: FiltroLogsNavegador,
+    agora: Date = new Date(),
+    comTipo = true,
+  ): Prisma.LogNavegadorWhereInput {
+    const desde = f.desde ? new Date(f.desde) : new Date(agora.getTime() - 24 * 3_600_000);
+    const ate = f.ate ? new Date(f.ate) : agora;
+    const where: Prisma.LogNavegadorWhereInput = { criadoEm: { gte: desde, lte: ate } };
+    if (comTipo && f.tipo && Object.prototype.hasOwnProperty.call(TIPOS_NAVEGADOR, f.tipo)) {
+      where.tipo = f.tipo;
+    }
+    if (f.texto) where.OR = [{ mensagem: { contains: f.texto } }, { url: { contains: f.texto } }];
+    if (f.tela) where.tela = { contains: f.tela };
+    if (f.usuarioId) where.usuarioId = f.usuarioId;
+    return where;
+  }
+
+  async listarNavegador(f: FiltroLogsNavegador, agora: Date = new Date()) {
+    const pagina = f.pagina ?? 1;
+    const tamanho = f.tamanho ?? 50;
+    const where = this.montarFiltroNavegador(f, agora);
+
+    try {
+      // A contagem por tipo ignora o filtro de tipo: é ela que mostra, nas
+      // fichas, quanto há de cada um para clicar.
+      const [total, linhas, porTipo] = await Promise.all([
+        this.prisma.logNavegador.count({ where }),
+        this.prisma.logNavegador.findMany({
+          where,
+          orderBy: { criadoEm: 'desc' },
+          skip: (pagina - 1) * tamanho,
+          take: tamanho,
+        }),
+        this.prisma.logNavegador.groupBy({
+          by: ['tipo'],
+          where: this.montarFiltroNavegador(f, agora, false),
+          _count: { _all: true },
+          _sum: { ocorrencias: true },
+        }),
+      ]);
+      const nomes = await this.nomes(linhas.map((l) => l.usuarioId));
+      return {
+        disponivel: true,
+        motivo: null,
+        registro: this.registroNavegador.estado(),
+        tipos: TIPOS_NAVEGADOR,
+        porTipo: Object.fromEntries(
+          porTipo.map((t) => [t.tipo, { registros: t._count._all, ocorrencias: t._sum.ocorrencias ?? 0 }]),
+        ),
+        pagina,
+        tamanho,
+        total,
+        itens: linhas.map((l) => ({
+          id: l.id,
+          em: l.ocorridoEm.toISOString(),
+          recebidoEm: l.criadoEm.toISOString(),
+          tipo: l.tipo,
+          mensagem: l.mensagem,
+          detalhe: l.detalhe,
+          url: l.url,
+          metodo: l.metodo,
+          status: l.status,
+          tela: l.tela,
+          pagina: l.pagina,
+          versao: l.versao,
+          ocorrencias: l.ocorrencias,
+          ip: l.ipAddress,
+          navegador: l.userAgent,
+          usuario: l.usuarioId
+            ? { id: l.usuarioId, nome: nomes.get(l.usuarioId) ?? `conta #${l.usuarioId} (removida)` }
+            : null,
+        })),
+      };
+    } catch {
+      return {
+        disponivel: false,
+        motivo:
+          'A tabela log_navegador ainda não existe no banco. Rode backend/db/migration-log-navegador.sql no phpMyAdmin.',
+        registro: this.registroNavegador.estado(),
+        tipos: TIPOS_NAVEGADOR,
+        porTipo: {},
+        pagina,
+        tamanho,
+        total: 0,
+        itens: [],
+      };
+    }
+  }
+
+  async exportarNavegador(f: FiltroLogsNavegador, agora: Date = new Date()) {
+    const linhas = await this.prisma.logNavegador.findMany({
+      where: this.montarFiltroNavegador(f, agora),
+      orderBy: { criadoEm: 'desc' },
+      take: LIMITE_EXPORTACAO_LOGS,
+    });
+    const csv = montarCsv(
+      ['id', 'quando', 'recebido', 'tipo', 'mensagem', 'endereco', 'metodo', 'status', 'tela', 'pagina', 'versao', 'ocorrencias', 'usuario_id', 'ip', 'navegador', 'detalhe'],
+      linhas.map((l) => [
+        l.id,
+        l.ocorridoEm,
+        l.criadoEm,
+        l.tipo,
+        l.mensagem,
+        l.url ?? '',
+        l.metodo ?? '',
+        l.status,
+        l.tela ?? '',
+        l.pagina ?? '',
+        l.versao ?? '',
+        l.ocorrencias,
+        l.usuarioId,
+        l.ipAddress ?? '',
+        l.userAgent ?? '',
+        l.detalhe ?? '',
       ]),
     );
     return { csv, linhas: linhas.length, truncado: linhas.length >= LIMITE_EXPORTACAO_LOGS };

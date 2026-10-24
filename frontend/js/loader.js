@@ -111,9 +111,21 @@
                 document.body.appendChild(script);
             } else {
                 console.error('Erro ao carregar ' + endereco + ': HTTP ' + xhr.status);
+                relatar('Componente não carregou: ' + jsxFiles[i] + ' (HTTP ' + xhr.status + ')', endereco, null);
             }
         } catch (error) {
             console.error('Erro ao carregar componente ' + jsxFiles[i] + ':', error);
+            relatar('Componente não carregou ou não compilou: ' + jsxFiles[i] + ' — ' + (error && error.message), endereco, error && error.stack);
         }
+    }
+
+    // Vai para Logs > Erros no navegador, no painel (js/registro-navegador.js).
+    // Um .jsx que falha aqui só aparecia no console de quem estava usando.
+    function relatar(mensagem, url, detalhe) {
+        try {
+            if (typeof window.registrarErroNavegador === 'function') {
+                window.registrarErroNavegador({ tipo: 'carregamento', mensagem: mensagem, url: url, detalhe: detalhe || undefined });
+            }
+        } catch (e) { /* o console acima continua valendo */ }
     }
 })();

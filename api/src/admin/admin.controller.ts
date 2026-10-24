@@ -38,6 +38,7 @@ import {
   ConsultarContasDto,
   ConsultarEventosDto,
   ConsultarLogsApiDto,
+  ConsultarLogsNavegadorDto,
   ConsultarAnunciosDto,
   ConsultarPedidosDto,
 } from './dto/gestao-admin.dto';
@@ -257,6 +258,22 @@ export class AdminController {
   @Get('logs/api')
   listarLogsApi(@Query() filtros: ConsultarLogsApiDto) {
     return this.logs.listar(filtros);
+  }
+
+  @Get('logs/navegador/exportar')
+  async exportarLogsNavegador(
+    @Query() filtros: ConsultarLogsNavegadorDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { csv, linhas, truncado } = await this.logs.exportarNavegador(filtros);
+    await this.registrarExportacao(req, 'log_navegador', { filtros, linhas, truncado });
+    return this.enviarCsv(res, 'logs-navegador', csv);
+  }
+
+  @Get('logs/navegador')
+  listarLogsNavegador(@Query() filtros: ConsultarLogsNavegadorDto) {
+    return this.logs.listarNavegador(filtros);
   }
 
   @Get('logs/processos')

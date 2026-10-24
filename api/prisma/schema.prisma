@@ -863,10 +863,11 @@ model LogAuditoria {
 //
 // Criada por backend/db/migration-log-requisicao.sql (22/10/2026).
 // Alimenta a tela "Logs" e a rastreabilidade de pedidos do painel de
-// administração. Grava toda chamada que MUDA algo (POST/PUT/PATCH/
-// DELETE), toda resposta de erro (4xx/5xx) e toda chamada lenta; GET
-// bem-sucedido fica de fora por padrão (o polling de notificações
-// sozinho daria 8 mil linhas por usuário por dia).
+// administração. Desde 24/10/2026 grava TODA chamada; a única
+// exceção é a consulta repetida idêntica (mesma pessoa, mesmo
+// endereço, GET bem-sucedido), que entra uma vez a cada 5 minutos —
+// sem isso o polling de notificações sozinho daria 8 mil linhas por
+// usuário por dia. Ver RegistroRequisicoesService.deveGravar.
 //
 // SEM relação com `usuario`, de propósito: o registro precisa
 // sobreviver à exclusão da conta, e uma FK com ON DELETE SET NULL
@@ -896,6 +897,49 @@ model LogRequisicao {
   @@index([entidade, entidadeId], map: "idx_logreq_entidade")
   @@index([status, criadoEm], map: "idx_logreq_status")
   @@map("log_requisicao")
+}
+
+// =============================================================
+// 2.15c LOG_NAVEGADOR — o que dá errado dentro do navegador
+//
+// Criada por backend/db/migration-log-navegador.sql (24/10/2026).
+// Tela que quebra, erro de JavaScript, chamada que não chega à API,
+// serviço externo (CEP, mapa) que responde erro, arquivo que não
+// carrega. Nada disso passa pelo servidor sozinho: o front relata por
+// POST /api/logs/navegador (rota pública, com cota por IP).
+//
+// SEM relação com `usuario`, pelo mesmo motivo de log_requisicao.
+// =============================================================
+
+model LogNavegador {
+  id          Int      @id @default(autoincrement())
+  /// tela, erro_js, promessa, rede, servico_externo, recurso ou carregamento
+  tipo        String   @db.VarChar(30)
+  mensagem    String   @db.VarChar(500)
+  /// Pilha do erro e, numa tela quebrada, a pilha de componentes
+  detalhe     String?  @db.Text
+  /// Endereço da chamada ou do arquivo, sem query string
+  url         String?  @db.VarChar(500)
+  metodo      String?  @db.VarChar(10)
+  status      Int?     @db.SmallInt
+  /// Tela do app aberta no momento (cadastrar, minhas-compras, admin/logs…)
+  tela        String?  @db.VarChar(100)
+  pagina      String?  @db.VarChar(300)
+  /// Versão do front (o ?v= do index.html)
+  versao      String?  @db.VarChar(30)
+  /// O mesmo erro repetido no mesmo envio vira um registro só
+  ocorrencias Int      @default(1)
+  usuarioId   Int?     @map("usuario_id")
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  userAgent   String?  @map("user_agent") @db.VarChar(500)
+  /// Hora no relógio do aparelho (corrigida pelo servidor se absurda)
+  ocorridoEm  DateTime @map("ocorrido_em") @db.DateTime(0)
+  criadoEm    DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  @@index([criadoEm], map: "idx_lognav_criado_em")
+  @@index([tipo, criadoEm], map: "idx_lognav_tipo")
+  @@index([usuarioId, criadoEm], map: "idx_lognav_usuario")
+  @@map("log_navegador")
 }
 
 // =============================================================

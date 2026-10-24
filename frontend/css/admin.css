@@ -448,3 +448,11 @@ b.m, .adm-kv b.m { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-w
     .adm-fluxo .bola { grid-row: 1 / span 2; }
     .adm-fluxo b { margin-top: 0; }
 }
+
+/* ---- erros do navegador (Logs) ---- */
+.adm-pre {
+    margin: 0 0 12px; padding: 10px 12px; background: #0a0f0d; border: 1px solid #223229; border-radius: 6px;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; line-height: 1.5; color: #c5d6cc;
+    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto;
+}
+.adm-regra .adm-chip { text-align: left; }
