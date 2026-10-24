@@ -71,10 +71,13 @@ const SeletorDeLocal = ({ cep, onConfirmar, valorInicial }) => {
             .then(r => (r.ok ? r.json() : null))
             .then(d => {
                 if (cancelado) return;
-                // lat e lng chegam como texto.
-                const lat = d && parseFloat(d.lat);
-                const lng = d && parseFloat(d.lng);
-                if (isFinite(lat) && isFinite(lng)) {
+                // lat e lng chegam como texto. CEP que a AwesomeAPI não conhece
+                // volta 404 e chega aqui como null; o isFinite global converte
+                // null em 0 e aprovava {lat: null}, que derrubava a tela inteira
+                // no toFixed abaixo. Number.isFinite não converte nada.
+                const lat = d ? parseFloat(d.lat) : NaN;
+                const lng = d ? parseFloat(d.lng) : NaN;
+                if (Number.isFinite(lat) && Number.isFinite(lng)) {
                     setPosicao({ lat, lng });
                     setAviso('Confira se o pino está no lugar certo e arraste se precisar.');
                 } else {
