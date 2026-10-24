@@ -44,6 +44,9 @@ const AdminApp = ({ user, onLogout, onBackToSite }) => {
         try { sessionStorage.setItem('rvAdminTela', id); } catch (e) { /* modo privado: segue sem lembrar */ }
     };
 
+    // Contexto para o registro de erros do navegador (js/registro-navegador.js).
+    useEffect(() => { window.rotaVerdeTela = 'admin/' + tela; }, [tela]);
+
     const alvoDe = (id) => (alvo && alvo.tela === id ? alvo.valor : null);
     // Contas e Logs falam de COLETA (o anúncio); o pedido numerado se abre
     // de dentro da tela Pedidos.
@@ -83,7 +86,9 @@ const AdminApp = ({ user, onLogout, onBackToSite }) => {
                     </button>
                 </div>
             </nav>
-            {renderTela()}
+            <LimiteDeErro key={tela} tela={'admin/' + tela} variante="admin">
+                {renderTela()}
+            </LimiteDeErro>
         </div>
     );
 };

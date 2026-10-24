@@ -15,7 +15,14 @@
         quem escolheu escuro veria um lampejo branco de tela cheia a cada
         visita. O custo é bloquear o parse por um arquivo local pequeno.
     -->
-    <script src="js/tema.js?v=20261024b"></script>
+    <script src="js/tema.js?v=20261024c"></script>
+
+    <!--
+        Registro de erros do navegador (vai para Logs > Erros no navegador,
+        no painel). Logo no começo de propósito: assim pega até o React ou
+        o Babel que não carregaram da CDN. Ver o cabeçalho do arquivo.
+    -->
+    <script src="js/registro-navegador.js?v=20261024c"></script>
 
     <!-- React (Produção) -->
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
@@ -78,7 +85,7 @@
         Licao que vale alem deste arquivo: conferir que o arquivo subiu NAO
         e o mesmo que conferir que o navegador vai busca-lo.
     -->
-    <link rel="stylesheet" href="css/styles.css?v=20261024b" />
+    <link rel="stylesheet" href="css/styles.css?v=20261024c" />
 
     <!--
         Painel de administração (tema escuro fixo, classes `adm-`). Folha
@@ -93,7 +100,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
-    <link rel="stylesheet" href="css/admin.css?v=20261024b" />
+    <link rel="stylesheet" href="css/admin.css?v=20261024c" />
 
     <!--
         Fundo da página — precisa vir DEPOIS de css/styles.css.
@@ -154,9 +161,9 @@
     <div id="root"></div>
 
     <!-- API Real (conexão com backend NestJS) -->
-    <script src="js/api.js?v=20261024b"></script>
+    <script src="js/api.js?v=20261024c"></script>
     <!-- Loader: carrega e compila todos os componentes JSX -->
-    <script src="js/loader.js?v=20261024b"></script>
+    <script src="js/loader.js?v=20261024c"></script>
 </body>
 
 </html>
