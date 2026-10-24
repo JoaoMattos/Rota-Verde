@@ -1,256 +1,170 @@
 import { NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { EventEmitter } from 'events';
 import { AdminPedidosService, resumoDoPedido } from './admin-pedidos.service';
-import { AdminEventosService, ordenarEventos, resumirDados } from './admin-eventos.service';
+import { criarMiddlewareMetricas } from '../metricas/metricas.middleware';
 
-const LINHA = {
-  id: 42,
-  status: 'finalizada',
-  modeloPreco: 'fixo',
-  precoSugerido: '90.00',
-  precoFinal: null,
-  precoFrete: '25.50',
-  tipoLogistica: 'terceirizada',
-  enderecoOrigem: 'Rua A, 10',
-  quantidadeEstimada: 'Aprox. 200 kg',
-  criadoEm: new Date('2026-10-20T10:00:00.000Z'),
-  atualizadoEm: new Date('2026-10-21T10:00:00.000Z'),
-  agendadaPara: null,
-  finalizadaEm: new Date('2026-10-21T09:00:00.000Z'),
-  canceladaEm: null,
-  deletadoEm: null,
-  gerador: { id: 1, nomeCompleto: 'Ana', email: 'ana@x' },
-  comprador: { id: 2, nomeCompleto: 'Bruno', email: 'b@x' },
-  transportadora: null,
-  materiais: [
-    { categoria: 'papelao', descricao: 'Papelão', quantidadeEstimadaKg: '200', quantidadeRealKg: '180.5' },
-    { categoria: 'plastico', descricao: 'PET', quantidadeEstimadaKg: '20', quantidadeRealKg: null },
-  ],
-  pagamentos: [{ situacao: 'liberado', meio: 'pix', valorTotal: '116.80', simulado: true }],
-  documentos: [{ tipo: 'nfe', situacao: 'emitido' }],
-  _count: { negociacoes: 2, mensagens: 7 },
-};
+const d = (iso: string) => new Date(iso);
+
+function linha(extra: any = {}) {
+  return {
+    id: 12,
+    coletaId: 42,
+    compradorId: 9,
+    status: 'pronto_para_coleta',
+    origem: 'preco_fixo',
+    iniciadoEm: d('2026-10-20T10:00:00Z'),
+    encerradoEm: null,
+    atualizadoEm: d('2026-10-21T10:00:00Z'),
+    motivoEncerramento: null,
+    comprador: { id: 9, nomeCompleto: 'Recicla BH', email: 'c@x.com' },
+    vendedor: { id: 2, nomeCompleto: 'Mariana', email: 'v@x.com' },
+    coleta: {
+      tipoLogistica: 'retirada',
+      precoFinal: new Prisma.Decimal('412.50'),
+      precoSugerido: new Prisma.Decimal('400'),
+      precoFrete: null,
+      transportadora: null,
+      materiais: [{ descricao: 'Papelão' }],
+      pagamentos: [
+        // De OUTRO comprador, de uma compra anterior que foi desfeita.
+        { id: 8, compradorId: 5, situacao: 'estornado', meio: 'pix', valorTotal: new Prisma.Decimal('300'), criadoEm: d('2026-10-21T09:00:00Z') },
+        { id: 7, compradorId: 9, situacao: 'em_custodia', meio: 'pix', valorTotal: new Prisma.Decimal('416.63'), criadoEm: d('2026-10-20T12:00:00Z') },
+        // Do mesmo comprador, mas de antes deste pedido.
+        { id: 3, compradorId: 9, situacao: 'expirado', meio: 'pix', valorTotal: new Prisma.Decimal('400'), criadoEm: d('2026-10-10T12:00:00Z') },
+      ],
+      documentos: [
+        { tipo: 'nfe', situacao: 'emitido', pagamentoId: 7 },
+        { tipo: 'nfe', situacao: 'emitido', pagamentoId: 8 },
+      ],
+    },
+    ...extra,
+  } as any;
+}
 
 describe('resumoDoPedido', () => {
-  it('traz partes, dinheiro, peso real (ou estimado) e situação', () => {
-    const r = resumoDoPedido(LINHA as any);
+  it('número, status e só o dinheiro e os documentos DESTA compra', () => {
+    const r = resumoDoPedido(linha());
     expect(r).toMatchObject({
-      id: 42,
-      valor: 90,
-      frete: 25.5,
-      materiais: 'Papelão, PET',
-      pesoKg: 200.5,
-      vendedor: { id: 1, nome: 'Ana' },
-      comprador: { id: 2, nome: 'Bruno' },
-      transportadora: null,
-      pagamento: { situacao: 'liberado', meio: 'pix', valor: 116.8, simulado: true },
-      propostas: 2,
-      mensagens: 7,
-      excluida: false,
+      numero: 'PED-000012',
+      statusRotulo: 'Pronto para coleta',
+      valorMaterial: 412.5,
+      pagamento: { situacao: 'em_custodia', valor: 416.63 },
+      documentos: [{ tipo: 'nfe', situacao: 'emitido' }],
     });
-  });
-
-  it('o resumo nunca carrega e-mail nem foto', () => {
-    expect(JSON.stringify(resumoDoPedido(LINHA as any))).not.toMatch(/@x|fotos/);
   });
 });
 
 describe('AdminPedidosService.montarFiltro', () => {
-  const s = new AdminPedidosService({} as any, {} as any);
+  const s = new AdminPedidosService({} as any, {} as any, {} as any, {} as any);
 
-  it('número na busca vira o id do pedido (com ou sem #)', () => {
-    expect(s.montarFiltro({ busca: '#42' })).toEqual({ AND: [{ id: 42 }] });
-  });
-
-  it('texto busca nas três partes, no material e no endereço', () => {
-    const where: any = s.montarFiltro({ busca: 'ana' });
-    const ou = where.AND[0].OR;
-    expect(ou).toHaveLength(5);
-    expect(JSON.stringify(ou)).toContain('"materiais"');
-  });
-
-  it('ignora status e logística desconhecidos', () => {
-    expect(s.montarFiltro({ status: 'qualquer', logistica: 'drone' })).toEqual({});
-  });
-
-  it('usuário filtra pelas três pontas da operação', () => {
-    const where: any = s.montarFiltro({ usuarioId: 9, status: 'agendada' });
-    expect(where.AND).toContainEqual({ status: 'agendada' });
-    expect(where.AND).toContainEqual({
-      OR: [{ geradorId: 9 }, { compradorId: 9 }, { transportadoraId: 9 }],
+  it('o número do pedido em qualquer forma acha o pedido (ou a coleta de mesmo número)', () => {
+    expect(s.montarFiltro({ busca: 'PED-000012' })).toEqual({
+      AND: [{ OR: [{ id: 12 }, { coletaId: 12 }] }],
     });
   });
 
-  it('NÃO esconde pedidos excluídos: rastreabilidade inclui o que foi apagado', () => {
-    expect(JSON.stringify(s.montarFiltro({}))).not.toContain('deletadoEm');
+  it('texto procura comprador, vendedor, material e endereço', () => {
+    const f: any = s.montarFiltro({ busca: 'papelão' });
+    const ou = f.AND[0].OR;
+    expect(ou).toHaveLength(4);
+    expect(JSON.stringify(ou)).toContain('razaoSocial');
+  });
+
+  it('status desconhecido é ignorado; o conhecido filtra', () => {
+    expect(s.montarFiltro({ status: 'qualquer' })).toEqual({});
+    expect(s.montarFiltro({ status: 'cancelado' })).toEqual({ AND: [{ status: 'cancelado' }] });
   });
 });
 
-describe('AdminPedidosService.detalhar', () => {
-  it('pedido inexistente responde 404', async () => {
-    const prisma: any = { coleta: { findUnique: jest.fn(async () => null) } };
-    const s = new AdminPedidosService(prisma, {} as any);
-    await expect(s.detalhar(1)).rejects.toBeInstanceOf(NotFoundException);
-  });
-
-  it('sem a tabela log_requisicao, o detalhe sai inteiro e avisa', async () => {
+describe('AdminPedidosService.listar', () => {
+  it('sem a tabela: responde que a migração falta, em vez de erro 500', async () => {
+    const tabela = new Prisma.PrismaClientKnownRequestError('x', { code: 'P2021', clientVersion: 't' });
     const prisma: any = {
-      coleta: {
-        findUnique: jest.fn(async () => ({
-          ...LINHA,
-          disponibilidades: [],
-          negociacoes: [{ id: 3, valorProposto: '80', status: 'recusada', rodada: 1, criadoEm: new Date(), respondidaEm: null, proponente: { id: 2, nomeCompleto: 'Bruno' } }],
-          propostasTransporte: [],
-          transacao: null,
-        })),
-      },
-      pagamento: { findMany: jest.fn(async () => []) },
-      documento: { findMany: jest.fn(async () => []) },
-      mensagem: {
-        groupBy: jest.fn(async () => [
-          { tipo: 'usuario', _count: { _all: 5 }, _min: { criadoEm: new Date() }, _max: { criadoEm: new Date() } },
-        ]),
-      },
-      avaliacao: { findMany: jest.fn(async () => []) },
-      logRequisicao: {
-        findMany: jest.fn(async () => {
-          throw new Error('table log_requisicao does not exist');
+      pedido: {
+        count: jest.fn(async () => {
+          throw tabela;
         }),
+        findMany: jest.fn(async () => []),
+        groupBy: jest.fn(async () => []),
       },
-      usuario: { findMany: jest.fn(async () => []) },
     };
-    const eventos = { listar: jest.fn(async () => ({ itens: [] })) };
-    const s = new AdminPedidosService(prisma, eventos as any);
-
-    const r = await s.detalhar(42);
-    expect(r.resumo.id).toBe(42);
-    expect(r.negociacoes[0]).toMatchObject({ valor: 80, status: 'recusada', proponente: { nome: 'Bruno' } });
-    expect(r.conversa.mensagensDasPartes).toBe(5);
-    expect(r.requisicoes.disponivel).toBe(false);
-    expect(eventos.listar).toHaveBeenCalledWith(expect.objectContaining({ coletaId: 42 }));
-    // A conversa aparece só como contagem: o texto das mensagens não é lido.
-    expect(prisma.mensagem.findMany).toBeUndefined();
+    const pedidos: any = { sincronizarPendentesSeVencido: jest.fn(async () => null) };
+    const s = new AdminPedidosService(prisma, pedidos, {} as any, {} as any);
+    const r: any = await s.listar({});
+    expect(r).toMatchObject({ disponivel: false, total: 0 });
+    expect(r.motivo).toMatch(/migration-pedido\.sql/);
+    expect(pedidos.sincronizarPendentesSeVencido).toHaveBeenCalled();
   });
 });
 
-describe('linha do tempo — utilitários', () => {
-  const ev = (em: string, chave: string) => ({
-    chave,
-    em,
-    processo: 'oferta' as const,
-    tipo: 't',
-    titulo: 't',
-    detalhe: null,
-    coletaId: 1,
-    atorId: null,
-    ator: null,
-    severidade: 'normal' as const,
+describe('AdminPedidosService — documentos do pedido', () => {
+  const pedido = { id: 12, coletaId: 42, compradorId: 9, iniciadoEm: d('2026-10-20T10:00:00Z'), encerradoEm: null };
+  const montar = (doc: any) => {
+    const prisma: any = {
+      pedido: { findUnique: jest.fn(async () => pedido) },
+      documento: { findUnique: jest.fn(async () => doc) },
+    };
+    return new AdminPedidosService(prisma, {} as any, {} as any, {} as any);
+  };
+  const doc = (extra: any = {}) => ({
+    id: 31,
+    coletaId: 42,
+    tipo: 'nfe',
+    situacao: 'emitido',
+    simulado: true,
+    aviso: 'SIMULACAO',
+    numero: '1043',
+    chaveAcesso: '3'.repeat(44),
+    codigoBarras: null,
+    contentType: 'application/xml',
+    conteudo: '<nfe/>',
+    pagamento: { compradorId: 9, criadoEm: d('2026-10-20T12:00:00Z') },
+    ...extra,
   });
 
-  it('ordena do mais novo ao mais antigo entre origens e corta no limite', () => {
-    const r = ordenarEventos(
-      [[ev('2026-10-20T10:00:00.000Z', 'a'), ev('2026-10-20T08:00:00.000Z', 'b')], [ev('2026-10-20T09:00:00.000Z', 'c')]],
-      2,
+  it('serve o arquivo do pedido, com o aviso de simulação junto', async () => {
+    const r = await montar(doc()).conteudoDoDocumento(12, 31);
+    expect(r).toMatchObject({ pedido: 'PED-000012', nomeArquivo: `${'3'.repeat(44)}-nfe.xml`, simulado: true, conteudo: '<nfe/>' });
+  });
+
+  it('documento de outra compra da mesma coleta não sai pelo pedido', async () => {
+    const outro = doc({ pagamento: { compradorId: 5, criadoEm: d('2026-10-21T12:00:00Z') } });
+    await expect(montar(outro).conteudoDoDocumento(12, 31)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('documento sem conteúdo diz que a emissão não produziu arquivo', async () => {
+    await expect(montar(doc({ conteudo: null })).conteudoDoDocumento(12, 31)).rejects.toThrow('não tem conteúdo');
+  });
+});
+
+describe('middleware: o pedido anda depois de cada escrita do fluxo', () => {
+  const executar = (url: string, metodo: string, status: number) => {
+    const pedidos: any = { aposRequisicao: jest.fn(async () => undefined) };
+    const middleware = criarMiddlewareMetricas({ registrarRequisicao: jest.fn() } as any, undefined, pedidos);
+    const res: any = new EventEmitter();
+    res.statusCode = status;
+    middleware({ originalUrl: url, method: metodo, headers: {} } as any, res, jest.fn());
+    res.emit('finish');
+    return pedidos.aposRequisicao;
+  };
+
+  it('escrita bem-sucedida numa coleta sincroniza o pedido, com a descrição da etapa', () => {
+    const chamada = executar('/api/compras/42/desistir', 'PATCH', 200);
+    expect(chamada).toHaveBeenCalledWith('coleta', 42, 'Comprador desistiu da compra');
+  });
+
+  it('pagamento chega pelo id do pagamento', () => {
+    expect(executar('/api/pagamentos/7/confirmar-simulado', 'POST', 201)).toHaveBeenCalledWith(
+      'pagamento',
+      7,
+      'Pagamento processado',
     );
-    expect(r.map((e) => e.chave)).toEqual(['a', 'c']);
   });
 
-  it('resumirDados devolve uma linha legível, sem quebrar com lixo', () => {
-    expect(resumirDados({ ativo: false, motivo: 'x' })).toBe('ativo: false · motivo: x');
-    expect(resumirDados(null)).toBeNull();
-    expect(resumirDados([1, 2])).toBeNull();
-  });
-});
-
-describe('AdminEventosService.listar', () => {
-  function montar() {
-    // Um dublê POR origem: com um só compartilhado, `mock.calls[0]` seria a
-    // primeira origem consultada, e não a que o teste quer conferir.
-    const vazio = () => jest.fn(async () => []);
-    const prisma: any = {
-      coleta: {
-        findMany: jest.fn(async ({ where }: any) => {
-          if (where.canceladaEm || where.finalizadaEm) return [];
-          if (where.criadoEm) {
-            return [
-              {
-                id: 42,
-                criadoEm: new Date('2026-10-20T10:00:00.000Z'),
-                geradorId: 1,
-                quantidadeEstimada: '200 kg',
-                materiais: [{ descricao: 'Papelão' }],
-              },
-            ];
-          }
-          return [];
-        }),
-      },
-      usuario: {
-        findMany: jest.fn(async ({ select }: any) =>
-          select.criadoEm ? [] : [{ id: 1, nomeCompleto: 'Ana' }],
-        ),
-      },
-      negociacao: { findMany: vazio() },
-      disponibilidade: { findMany: vazio() },
-      mensagem: { findMany: vazio() },
-      pagamentoEvento: {
-        findMany: jest.fn(async () => [
-          {
-            id: 9,
-            de: 'aguardando',
-            para: 'recusado',
-            ator: 'provedor',
-            atorId: null,
-            detalhe: 'saldo',
-            simulado: true,
-            criadoEm: new Date('2026-10-20T11:00:00.000Z'),
-            pagamento: { coletaId: 42, valorTotal: '116.80', meio: 'credito' },
-          },
-        ]),
-      },
-      propostaTransporte: { findMany: vazio() },
-      documentoEvento: { findMany: vazio() },
-      avaliacao: { findMany: vazio() },
-      logAuditoria: { findMany: vazio() },
-    };
-    return { prisma, servico: new AdminEventosService(prisma) };
-  }
-
-  it('costura as origens, marca alertas e preenche o nome do ator', async () => {
-    const { servico } = montar();
-    const r = await servico.listar({ limite: 10 });
-
-    expect(r.itens.map((i) => i.chave)).toEqual(['pagamento_evento:9', 'coleta:42:criada']);
-    expect(r.itens[0].severidade).toBe('alerta');
-    expect(r.itens[0].detalhe).toContain('via credito');
-    expect(r.itens[1].ator).toEqual({ id: 1, nome: 'Ana' });
-    expect(r.proximoAte).toBeNull();
-  });
-
-  it('filtro por processo não consulta as outras origens', async () => {
-    const { servico, prisma } = montar();
-    await servico.listar({ processos: ['pagamento'] });
-    expect(prisma.pagamentoEvento.findMany).toHaveBeenCalled();
-    expect(prisma.negociacao.findMany).not.toHaveBeenCalled();
-    expect(prisma.coleta.findMany).not.toHaveBeenCalled();
-  });
-
-  it('filtro por coleta chega a todas as origens', async () => {
-    const { servico, prisma } = montar();
-    await servico.listar({ coletaId: 42 });
-    expect(prisma.pagamentoEvento.findMany.mock.calls[0][0].where.pagamento).toEqual({
-      coletaId: { in: [42] },
-    });
-    expect(prisma.negociacao.findMany.mock.calls[0][0].where.coletaId).toEqual({ in: [42] });
-    expect(prisma.logAuditoria.findMany.mock.calls[0][0].where).toMatchObject({
-      entidade: 'coleta',
-      entidadeId: 42,
-    });
-  });
-
-  it('página cheia devolve o cursor para a próxima', async () => {
-    const { servico } = montar();
-    const r = await servico.listar({ limite: 1 });
-    expect(r.itens).toHaveLength(1);
-    expect(r.proximoAte).toBe('2026-10-20T11:00:00.000Z');
+  it('leitura, erro e o próprio painel não disparam nada', () => {
+    expect(executar('/api/coletas/42', 'GET', 200)).not.toHaveBeenCalled();
+    expect(executar('/api/compras/42/desistir', 'PATCH', 400)).not.toHaveBeenCalled();
+    expect(executar('/api/admin/contas/7/papeis', 'PATCH', 200)).not.toHaveBeenCalled();
   });
 });

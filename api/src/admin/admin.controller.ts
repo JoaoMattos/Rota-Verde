@@ -5,6 +5,7 @@ import {
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Query,
   Req,
   Res,
@@ -21,6 +22,7 @@ import { AdminAuditoriaService } from './admin-auditoria.service';
 import { AdminFinanceiroService } from './admin-financeiro.service';
 import { AdminSaudeService } from './admin-saude.service';
 import { AdminTorreService } from './admin-torre.service';
+import { AdminAnunciosService } from './admin-anuncios.service';
 import { AdminPedidosService } from './admin-pedidos.service';
 import { AdminContasService } from './admin-contas.service';
 import { AdminLogsService } from './admin-logs.service';
@@ -36,6 +38,7 @@ import {
   ConsultarContasDto,
   ConsultarEventosDto,
   ConsultarLogsApiDto,
+  ConsultarAnunciosDto,
   ConsultarPedidosDto,
 } from './dto/gestao-admin.dto';
 import { PERIODO_PADRAO } from './periodo';
@@ -55,9 +58,11 @@ const quem = (req: Request) => req.user as UsuarioDaRequisicao;
  * O papel `admin` NÃO se obtém pelo cadastro nem pelo `PATCH /users/me`
  * (`roles` é removido de lá). Concede-se por `npm run admin:criar`.
  *
- * ESCRITAS: só duas, ambas em Contas (suspender/reativar e editar papéis de
- * operação), e cada uma deixa antes/depois na trilha com o nome de quem fez.
- * Exportar também fica registrado: é dado de terceiros saindo do sistema.
+ * ESCRITAS: as de Contas (suspender/reativar e editar papéis, inclusive o
+ * de administrador, com motivo) e o pedido de sincronização dos pedidos.
+ * Cada uma deixa antes/depois na trilha com o nome de quem fez. Exportar e
+ * baixar documento fiscal também ficam registrados: é dado de terceiros
+ * saindo do sistema.
  *
  * ORDEM DAS ROTAS: `pedidos/exportar` vem antes de `pedidos/:id` (e o mesmo
  * nas outras), senão o Nest casaria "exportar" com `:id` e o ParseIntPipe
@@ -72,6 +77,7 @@ export class AdminController {
     private readonly auditoriaConsulta: AdminAuditoriaService,
     private readonly saude: AdminSaudeService,
     private readonly financeiro: AdminFinanceiroService,
+    private readonly anuncios: AdminAnunciosService,
     private readonly pedidos: AdminPedidosService,
     private readonly contas: AdminContasService,
     private readonly logs: AdminLogsService,
@@ -93,7 +99,7 @@ export class AdminController {
   }
 
   // ------------------------------------------------------------------
-  // Pedidos
+  // Pedidos: cada compra, numerada, com status e todos os dados
   // ------------------------------------------------------------------
 
   @Get('pedidos/exportar')
@@ -103,8 +109,50 @@ export class AdminController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const { csv, linhas, truncado } = await this.pedidos.exportar(filtros);
-    await this.registrarExportacao(req, 'coleta', { filtros, linhas, truncado });
+    await this.registrarExportacao(req, 'pedido', { filtros, linhas, truncado });
     return this.enviarCsv(res, 'pedidos', csv);
+  }
+
+  @Post('pedidos/sincronizar')
+  async sincronizarPedidos(@Req() req: Request) {
+    const resultado = await this.pedidos.sincronizarAgora();
+    await this.trilha.registrar({
+      usuarioId: quem(req).id,
+      acao: 'atualizar',
+      entidade: 'pedido',
+      dadosDepois: { sincronizacao: resultado, origem: 'painel de administração' },
+      ...origemDaRequisicao(req),
+    });
+    return resultado;
+  }
+
+  /** O PDF (DANFE ou MTR impresso) de um documento do pedido. */
+  @Get('pedidos/:id/documentos/:documentoId/pdf')
+  async pdfDoDocumento(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('documentoId', ParseIntPipe) documentoId: number,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const { arquivo, nomeArquivo } = await this.pedidos.pdfDoDocumento(id, documentoId);
+    await this.registrarExportacao(req, 'documento', { pedido: id, documento: documentoId, formato: 'pdf' });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', String(arquivo.length));
+    res.setHeader('Content-Disposition', `attachment; filename="${nomeArquivo}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(arquivo);
+  }
+
+  /** O XML da NF-e ou o JSON do MTR, embrulhado com o aviso de simulação. */
+  @Get('pedidos/:id/documentos/:documentoId')
+  async conteudoDoDocumento(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('documentoId', ParseIntPipe) documentoId: number,
+    @Req() req: Request,
+  ) {
+    const documento = await this.pedidos.conteudoDoDocumento(id, documentoId);
+    await this.registrarExportacao(req, 'documento', { pedido: id, documento: documentoId, formato: 'arquivo' });
+    return documento;
   }
 
   @Get('pedidos/:id')
@@ -115,6 +163,31 @@ export class AdminController {
   @Get('pedidos')
   listarPedidos(@Query() filtros: ConsultarPedidosDto) {
     return this.pedidos.listar(filtros);
+  }
+
+  // ------------------------------------------------------------------
+  // Anúncios (coletas), com ou sem compra
+  // ------------------------------------------------------------------
+
+  @Get('anuncios/exportar')
+  async exportarAnuncios(
+    @Query() filtros: ConsultarAnunciosDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { csv, linhas, truncado } = await this.anuncios.exportar(filtros);
+    await this.registrarExportacao(req, 'coleta', { filtros, linhas, truncado });
+    return this.enviarCsv(res, 'anuncios', csv);
+  }
+
+  @Get('anuncios/:id')
+  detalharAnuncio(@Param('id', ParseIntPipe) id: number) {
+    return this.anuncios.detalhar(id);
+  }
+
+  @Get('anuncios')
+  listarAnuncios(@Query() filtros: ConsultarAnunciosDto) {
+    return this.anuncios.listar(filtros);
   }
 
   // ------------------------------------------------------------------
@@ -156,6 +229,7 @@ export class AdminController {
       quem(req).id,
       id,
       dto.papeis,
+      dto.motivo,
       origemDaRequisicao(req),
     );
   }

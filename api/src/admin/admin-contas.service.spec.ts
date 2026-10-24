@@ -23,18 +23,18 @@ describe('mascararCpf', () => {
 });
 
 describe('papeisAposEdicao', () => {
-  it('troca os papéis de operação e preserva admin', () => {
-    expect(papeisAposEdicao('["gerador","admin"]', ['comprador', 'transportadora'])).toEqual([
+  it('papéis de operação primeiro e admin no fim', () => {
+    expect(papeisAposEdicao(['admin', 'comprador', 'transportadora'])).toEqual([
       'comprador',
       'transportadora',
       'admin',
     ]);
   });
-  it('nunca CONCEDE admin, mesmo se pedido', () => {
-    expect(papeisAposEdicao('["gerador"]', ['admin', 'comprador'])).toEqual(['comprador']);
+  it('sem admin no pedido, a conta fica sem admin', () => {
+    expect(papeisAposEdicao(['gerador'])).toEqual(['gerador']);
   });
   it('remove repetidos e papéis desconhecidos', () => {
-    expect(papeisAposEdicao(['gerador'], ['gerador', 'gerador', 'hacker'])).toEqual(['gerador']);
+    expect(papeisAposEdicao(['gerador', 'gerador', 'hacker'])).toEqual(['gerador']);
   });
 });
 
@@ -114,7 +114,12 @@ describe('AdminContasService — ações', () => {
     });
     const r = await servico.alterarPapeis(1, 7, ['gerador', 'transportadora']);
 
-    expect(r).toEqual({ id: 7, papeis: ['gerador', 'transportadora'], alterado: true });
+    expect(r).toEqual({
+      id: 7,
+      papeis: ['gerador', 'transportadora'],
+      alterado: true,
+      acessoAdministrador: null,
+    });
     expect(prisma.usuario.update).toHaveBeenCalledWith({
       where: { id: 7 },
       data: { roles: JSON.stringify(['gerador', 'transportadora']) },
@@ -125,9 +130,75 @@ describe('AdminContasService — ações', () => {
     });
   });
 
-  it('recusa pedir admin pelo painel, com o caminho certo na mensagem', async () => {
-    const { servico } = montar({ 7: { id: 7, roles: '["gerador"]' } });
-    await expect(servico.alterarPapeis(1, 7, ['admin'])).rejects.toThrow('admin:criar');
+  it('concede admin com motivo e registra na trilha', async () => {
+    const { servico, prisma, auditoria } = montar({
+      1: { id: 1, ativo: true, roles: '["gerador","admin"]' },
+      7: { id: 7, ativo: true, roles: '["gerador"]' },
+    });
+    const r = await servico.alterarPapeis(1, 7, ['gerador', 'admin'], 'novo coordenador do piloto');
+
+    expect(r).toMatchObject({ papeis: ['gerador', 'admin'], alterado: true, acessoAdministrador: 'concedido' });
+    expect(prisma.usuario.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { roles: JSON.stringify(['gerador', 'admin']) },
+    });
+    expect((auditoria.registrar.mock.calls[0] as any)[0].dadosDepois).toMatchObject({
+      acessoAdministrador: 'concedido',
+      motivo: 'novo coordenador do piloto',
+    });
+  });
+
+  it('conceder ou retirar admin sem motivo é recusado', async () => {
+    const { servico, prisma } = montar({ 7: { id: 7, ativo: true, roles: '["gerador"]' } });
+    await expect(servico.alterarPapeis(1, 7, ['gerador', 'admin'])).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(servico.alterarPapeis(1, 7, ['gerador', 'admin'], '  ok ')).rejects.toThrow('motivo');
+    expect(prisma.usuario.update).not.toHaveBeenCalled();
+  });
+
+  it('não deixa retirar o PRÓPRIO acesso de administrador', async () => {
+    const { servico } = montar({
+      1: { id: 1, ativo: true, roles: '["gerador","admin"]' },
+      2: { id: 2, ativo: true, roles: '["admin","comprador"]' },
+    });
+    await expect(servico.alterarPapeis(1, 1, ['gerador'], 'quero sair')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('não deixa retirar o admin do ÚLTIMO administrador ativo', async () => {
+    const { servico, prisma } = montar({
+      1: { id: 1, ativo: true, roles: '["gerador"]' },
+      2: { id: 2, ativo: true, roles: '["comprador","admin"]' },
+    });
+    await expect(servico.alterarPapeis(1, 2, ['comprador'], 'fim do piloto')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.usuario.update).not.toHaveBeenCalled();
+  });
+
+  it('retira admin de outra conta quando sobra outro administrador', async () => {
+    const { servico } = montar({
+      1: { id: 1, ativo: true, roles: '["gerador","admin"]' },
+      2: { id: 2, ativo: true, roles: '["comprador","admin"]' },
+    });
+    const r = await servico.alterarPapeis(1, 2, ['comprador'], 'fim do piloto');
+    expect(r).toMatchObject({ papeis: ['comprador'], acessoAdministrador: 'retirado' });
+  });
+
+  it('conta suspensa não recebe acesso de administrador', async () => {
+    const { servico } = montar({ 7: { id: 7, ativo: false, roles: '["gerador"]' } });
+    await expect(
+      servico.alterarPapeis(1, 7, ['gerador', 'admin'], 'motivo qualquer'),
+    ).rejects.toThrow('Reative');
+  });
+
+  it('papel desconhecido é recusado', async () => {
+    const { servico } = montar({ 7: { id: 7, ativo: true, roles: '["gerador"]' } });
+    await expect(servico.alterarPapeis(1, 7, ['gerador', 'superusuario'])).rejects.toThrow(
+      'desconhecido',
+    );
   });
 
   it('recusa deixar a conta sem papel de operação', async () => {

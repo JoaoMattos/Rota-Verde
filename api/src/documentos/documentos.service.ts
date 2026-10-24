@@ -80,6 +80,29 @@ const SERIE_PADRAO = 1;
 const SITUACOES_REEMITIVEIS: SituacaoDocumento[] = ['falhou', 'rejeitado'];
 
 /** Rótulo curto de cada tipo, para mensagem de tela e trilha. */
+/**
+ * O nome do arquivo de um documento: `<chave>-nfe.xml` ou `MTR-<codigo>.json`.
+ * Exportado para o painel de administração, que serve os mesmos arquivos sem
+ * importar este módulo (ver admin.module.ts).
+ */
+export function nomeDoArquivoDoDocumento(documento: {
+  id: number;
+  tipo: string;
+  numero?: string | null;
+  chaveAcesso?: string | null;
+  codigoBarras?: string | null;
+}): string {
+  if (documento.tipo === 'nfe') {
+    const chave = String(documento.chaveAcesso ?? '').replace(/\D/g, '');
+    if (chave.length === 44) return `${chave}-nfe.xml`;
+    // Sem chave nao ha nome padrao possivel; o numero identifica o registro.
+    return `nfe-${documento.numero ?? documento.id}.xml`;
+  }
+  const codigo = String(documento.codigoBarras ?? '').trim();
+  if (codigo) return `MTR-${codigo.replace(/[^\w.-]/g, '-')}.json`;
+  return `MTR-${documento.numero ?? documento.id}.json`;
+}
+
 const ROTULO: Record<TipoDocumento, string> = {
   nfe: 'NF-e',
   mtr: 'MTR',
@@ -1655,15 +1678,7 @@ export class DocumentosService {
    * dessas outras e.
    */
   private nomeArquivo(documento: any): string {
-    if (documento.tipo === 'nfe') {
-      const chave = String(documento.chaveAcesso ?? '').replace(/\D/g, '');
-      if (chave.length === 44) return `${chave}-nfe.xml`;
-      // Sem chave nao ha nome padrao possivel; o numero identifica o registro.
-      return `nfe-${documento.numero ?? documento.id}.xml`;
-    }
-    const codigo = String(documento.codigoBarras ?? '').trim();
-    if (codigo) return `MTR-${codigo.replace(/[^\w.-]/g, '-')}.json`;
-    return `MTR-${documento.numero ?? documento.id}.json`;
+    return nomeDoArquivoDoDocumento(documento);
   }
 
   /**

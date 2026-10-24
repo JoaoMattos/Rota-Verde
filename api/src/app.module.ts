@@ -19,6 +19,7 @@ import { PreferenciasModule } from './preferencias/preferencias.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { MetricasModule } from './metricas/metricas.module';
 import { AdminModule } from './admin/admin.module';
+import { PedidosModule } from './pedidos/pedidos.module';
 
 @Module({
   imports: [
@@ -29,6 +30,8 @@ import { AdminModule } from './admin/admin.module';
     // as medidas.
     AuditoriaModule,
     MetricasModule,
+    // Global: o middleware de requisições alimenta os pedidos (ver o módulo).
+    PedidosModule,
     GeocodingModule,
     AuthModule,
     UsersModule,

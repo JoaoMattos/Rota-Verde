@@ -22,7 +22,7 @@ import {
  * decorator some em silêncio, e o filtro "não funciona" sem erro nenhum.
  */
 
-export class ConsultarPedidosDto {
+export class ConsultarAnunciosDto {
   @IsOptional() @IsString() @MaxLength(120) busca?: string;
   @IsOptional() @IsString() @MaxLength(20) status?: string;
   @IsOptional() @IsString() @MaxLength(20) logistica?: string;
@@ -85,4 +85,22 @@ export class AlterarPapeisContaDto {
   @ArrayMaxSize(10)
   @IsString({ each: true })
   papeis: string[];
+
+  /** Obrigatório quando a edição concede ou retira o acesso de administrador. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  motivo?: string;
+}
+
+/** Filtros da lista de pedidos (compras numeradas). */
+export class ConsultarPedidosDto {
+  @IsOptional() @IsString() @MaxLength(120) busca?: string;
+  @IsOptional() @IsString() @MaxLength(30) status?: string;
+  @IsOptional() @IsString() @MaxLength(20) logistica?: string;
+  @IsOptional() @IsDateString() desde?: string;
+  @IsOptional() @IsDateString() ate?: string;
+  @IsOptional() @IsInt() @Min(1) pagina?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(200) tamanho?: number;
 }

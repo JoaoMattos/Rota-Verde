@@ -1,30 +1,29 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ColetaStatus, Prisma, TipoLogistica } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { PedidosService } from '../pedidos/pedidos.service';
+import {
+  DESCRICAO_STATUS,
+  ROTULO_STATUS,
+  STATUS_PEDIDO,
+  StatusPedido,
+  idDoNumero,
+  montarFluxo,
+  numeroDoPedido,
+} from '../pedidos/fluxo';
+import { TAXA_COMPRA, TAXA_TRANSPORTE, TAXA_VENDA } from '../comum/calculo-financeiro';
 import { AdminEventosService } from './admin-eventos.service';
+import { AdminAnunciosService } from './admin-anuncios.service';
+import { mascararCpf } from './admin-contas.service';
 import { montarCsv } from './csv';
+import { nomeDoArquivoDoDocumento } from '../documentos/documentos.service';
+import { gerarPdfDanfe, gerarPdfMtr } from '../documentos/pdf/gerar-pdf';
 import { reais } from './periodo';
-
-export const STATUS_PEDIDO: readonly ColetaStatus[] = [
-  'disponivel',
-  'negociando',
-  'agendada',
-  'em_transito',
-  'finalizada',
-  'cancelada',
-];
-
-const LOGISTICAS: readonly TipoLogistica[] = [
-  'retirada',
-  'entrega_gerador',
-  'terceirizada',
-];
 
 export interface FiltroPedidos {
   busca?: string;
   status?: string;
   logistica?: string;
-  usuarioId?: number;
   desde?: string;
   ate?: string;
   pagina?: number;
@@ -33,448 +32,619 @@ export interface FiltroPedidos {
 
 export const LIMITE_EXPORTACAO_PEDIDOS = 10_000;
 
-const pessoa = { select: { id: true, nomeCompleto: true, email: true } } as const;
+export const ROTULO_LOGISTICA: Record<string, string> = {
+  retirada: 'Retirada pelo comprador',
+  entrega_gerador: 'Entrega pelo vendedor',
+  terceirizada: 'Transportadora',
+};
 
-/** Campos de uma linha da lista. `fotos` fica de fora: é base64 de até 2 MB. */
+const ROTULO_ORIGEM: Record<string, string> = {
+  preco_fixo: 'Preço fixo aceito',
+  proposta: 'Proposta de preço aceita',
+  reconstituido: 'Reconstituído do histórico',
+};
+
+/** Folga nas bordas da janela do pedido: os carimbos vêm de tabelas diferentes. */
+const FOLGA_MS = 5 * 60_000;
+
+const pessoaCurta = { select: { id: true, nomeCompleto: true, email: true } } as const;
+
 const SELECAO_LISTA = {
   id: true,
+  coletaId: true,
+  compradorId: true,
   status: true,
-  modeloPreco: true,
-  precoSugerido: true,
-  precoFinal: true,
-  precoFrete: true,
-  tipoLogistica: true,
-  enderecoOrigem: true,
-  quantidadeEstimada: true,
-  criadoEm: true,
+  origem: true,
+  iniciadoEm: true,
+  encerradoEm: true,
   atualizadoEm: true,
-  agendadaPara: true,
-  finalizadaEm: true,
-  canceladaEm: true,
-  deletadoEm: true,
-  gerador: pessoa,
-  comprador: pessoa,
-  transportadora: pessoa,
-  materiais: {
+  motivoEncerramento: true,
+  comprador: pessoaCurta,
+  vendedor: pessoaCurta,
+  coleta: {
     select: {
-      categoria: true,
-      descricao: true,
-      quantidadeEstimadaKg: true,
-      quantidadeRealKg: true,
+      tipoLogistica: true,
+      precoFinal: true,
+      precoSugerido: true,
+      precoFrete: true,
+      transportadora: pessoaCurta,
+      materiais: { select: { descricao: true } },
+      pagamentos: {
+        orderBy: { id: 'desc' },
+        select: {
+          id: true,
+          compradorId: true,
+          situacao: true,
+          meio: true,
+          valorTotal: true,
+          criadoEm: true,
+        },
+      },
+      documentos: { select: { tipo: true, situacao: true, pagamentoId: true } },
     },
   },
-  pagamentos: {
-    orderBy: { id: 'desc' },
-    take: 1,
-    select: { situacao: true, meio: true, valorTotal: true, simulado: true },
-  },
-  documentos: { select: { tipo: true, situacao: true } },
-  _count: { select: { negociacoes: true, mensagens: true } },
-} satisfies Prisma.ColetaSelect;
+} satisfies Prisma.PedidoSelect;
 
-type LinhaPedido = Prisma.ColetaGetPayload<{ select: typeof SELECAO_LISTA }>;
+type LinhaPedido = Prisma.PedidoGetPayload<{ select: typeof SELECAO_LISTA }>;
 
-const nomeDe = (p: { id: number; nomeCompleto: string } | null) =>
+const nomeDe = (p: { id: number; nomeCompleto: string } | null | undefined) =>
   p ? { id: p.id, nome: p.nomeCompleto } : null;
 
-function pesoKg(materiais: LinhaPedido['materiais']): number | null {
-  let total = 0;
-  let algum = false;
-  for (const m of materiais) {
-    const kg = m.quantidadeRealKg ?? m.quantidadeEstimadaKg;
-    if (kg !== null && kg !== undefined) {
-      total += Number(kg);
-      algum = true;
-    }
-  }
-  return algum ? Math.round(total * 100) / 100 : null;
+/** O pedido existe de `iniciadoEm` até `encerradoEm` (ou agora), com folga. */
+function janelaDo(p: { iniciadoEm: Date; encerradoEm: Date | null }) {
+  return {
+    gte: new Date(p.iniciadoEm.getTime() - FOLGA_MS),
+    ...(p.encerradoEm ? { lte: new Date(p.encerradoEm.getTime() + FOLGA_MS) } : {}),
+  };
 }
 
-export function resumoDoPedido(c: LinhaPedido) {
-  const pagamento = c.pagamentos[0] ?? null;
+const ultimoDe = <T>(lista: T[]): T | undefined => lista[lista.length - 1];
+
+const naJanela = (d: Date, j: { gte: Date; lte?: Date }) =>
+  d >= j.gte && (!j.lte || d <= j.lte);
+
+export function resumoDoPedido(p: LinhaPedido) {
+  const janela = janelaDo(p);
+  const pagamentos = p.coleta.pagamentos.filter(
+    (pg) => pg.compradorId === p.compradorId && naJanela(pg.criadoEm, janela),
+  );
+  const ids = new Set(pagamentos.map((pg) => pg.id));
+  const ultimo = pagamentos[0] ?? null;
+  const status = p.status as StatusPedido;
   return {
-    id: c.id,
-    status: c.status,
-    modeloPreco: c.modeloPreco,
-    valor: reais(c.precoFinal ?? c.precoSugerido),
-    frete: c.precoFrete === null ? null : reais(c.precoFrete),
-    logistica: c.tipoLogistica,
-    materiais: c.materiais.map((m) => m.descricao).join(', '),
-    pesoKg: pesoKg(c.materiais),
-    quantidade: c.quantidadeEstimada,
-    endereco: c.enderecoOrigem,
-    vendedor: nomeDe(c.gerador),
-    comprador: nomeDe(c.comprador),
-    transportadora: nomeDe(c.transportadora),
-    pagamento: pagamento
-      ? {
-          situacao: pagamento.situacao,
-          meio: pagamento.meio,
-          valor: reais(pagamento.valorTotal),
-          simulado: pagamento.simulado,
-        }
+    id: p.id,
+    numero: numeroDoPedido(p.id),
+    status,
+    statusRotulo: ROTULO_STATUS[status] ?? p.status,
+    origem: p.origem,
+    coletaId: p.coletaId,
+    comprador: nomeDe(p.comprador),
+    vendedor: nomeDe(p.vendedor),
+    transportadora: nomeDe(p.coleta.transportadora),
+    logistica: p.coleta.tipoLogistica,
+    materiais: p.coleta.materiais.map((m) => m.descricao).join(', '),
+    valorMaterial: reais(p.coleta.precoFinal ?? p.coleta.precoSugerido),
+    frete: p.coleta.precoFrete === null ? null : reais(p.coleta.precoFrete),
+    pagamento: ultimo
+      ? { situacao: ultimo.situacao, meio: ultimo.meio, valor: reais(ultimo.valorTotal) }
       : null,
-    documentos: c.documentos.map((d) => ({ tipo: d.tipo, situacao: d.situacao })),
-    propostas: c._count.negociacoes,
-    mensagens: c._count.mensagens,
-    criadoEm: c.criadoEm.toISOString(),
-    atualizadoEm: c.atualizadoEm.toISOString(),
-    agendadaPara: c.agendadaPara?.toISOString() ?? null,
-    finalizadaEm: c.finalizadaEm?.toISOString() ?? null,
-    canceladaEm: c.canceladaEm?.toISOString() ?? null,
-    excluida: c.deletadoEm !== null,
+    documentos: p.coleta.documentos
+      .filter((d) => d.pagamentoId !== null && ids.has(d.pagamentoId))
+      .map((d) => ({ tipo: d.tipo, situacao: d.situacao })),
+    iniciadoEm: p.iniciadoEm.toISOString(),
+    encerradoEm: p.encerradoEm?.toISOString() ?? null,
+    atualizadoEm: p.atualizadoEm.toISOString(),
+    motivoEncerramento: p.motivoEncerramento,
   };
 }
 
 /**
- * PEDIDOS — rastreabilidade de toda operação de todos os usuários.
+ * PEDIDOS NO PAINEL — cada compra, com número, status e todos os dados dela.
  *
- * "Pedido" aqui é a COLETA: é ela que nasce como oferta, recebe propostas,
- * vira compra, é paga, transportada, entregue e documentada. Todo o resto
- * (negociação, pagamento, frete, documento, mensagem) pendura nela pelo
- * `coleta_id`.
- *
- * A lista mostra TODAS as coletas, inclusive as excluídas (`deletado_em`):
- * rastreabilidade que esconde o que foi apagado não é rastreabilidade.
- *
- * Só leitura. O que o administrador vê da conversa são os CONTADORES e os
- * marcos de sistema — não o texto que as partes trocaram. Ler a conversa
- * privada de alguém é outra decisão (LGPD), que esta tela não toma.
+ * Quem cria e anda com o pedido é `PedidosService`; aqui só se lê. Antes de
+ * listar, porém, o painel pede uma sincronização das compras pendentes (no
+ * máximo uma por minuto): é a rede de segurança para o que muda sem passar
+ * por uma escrita, como a compra que expira por prazo ao ser consultada.
  */
 @Injectable()
 export class AdminPedidosService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly pedidos: PedidosService,
     private readonly eventos: AdminEventosService,
+    private readonly anuncios: AdminAnunciosService,
   ) {}
 
-  montarFiltro(f: FiltroPedidos): Prisma.ColetaWhereInput {
-    const e: Prisma.ColetaWhereInput[] = [];
-
+  montarFiltro(f: FiltroPedidos): Prisma.PedidoWhereInput {
+    const e: Prisma.PedidoWhereInput[] = [];
     if (f.status && (STATUS_PEDIDO as readonly string[]).includes(f.status)) {
-      e.push({ status: f.status as ColetaStatus });
+      e.push({ status: f.status });
     }
-    if (f.logistica && (LOGISTICAS as readonly string[]).includes(f.logistica)) {
-      e.push({ tipoLogistica: f.logistica as TipoLogistica });
-    }
-    if (f.usuarioId) {
-      e.push({
-        OR: [
-          { geradorId: f.usuarioId },
-          { compradorId: f.usuarioId },
-          { transportadoraId: f.usuarioId },
-        ],
-      });
+    if (f.logistica && ROTULO_LOGISTICA[f.logistica]) {
+      e.push({ coleta: { tipoLogistica: f.logistica as any } });
     }
     if (f.desde || f.ate) {
       e.push({
-        criadoEm: {
+        iniciadoEm: {
           ...(f.desde ? { gte: new Date(f.desde) } : {}),
           ...(f.ate ? { lte: new Date(f.ate) } : {}),
         },
       });
     }
-
     const busca = f.busca?.trim();
     if (busca) {
-      const numero = busca.replace(/^#/, '');
-      if (/^\d+$/.test(numero)) {
-        e.push({ id: Number(numero) });
-      } else {
-        const pessoaCom = { OR: [{ nomeCompleto: { contains: busca } }, { email: { contains: busca } }] };
-        e.push({
-          OR: [
-            { gerador: pessoaCom },
-            { comprador: pessoaCom },
-            { transportadora: pessoaCom },
-            { materiais: { some: { descricao: { contains: busca } } } },
-            { enderecoOrigem: { contains: busca } },
-          ],
-        });
-      }
+      const numero = idDoNumero(busca);
+      const pessoa = (texto: string): Prisma.UsuarioWhereInput => ({
+        OR: [
+          { nomeCompleto: { contains: texto } },
+          { email: { contains: texto } },
+          { cnpj: { contains: texto } },
+          { empresa: { razaoSocial: { contains: texto } } },
+        ],
+      });
+      e.push(
+        numero !== null
+          ? { OR: [{ id: numero }, { coletaId: numero }] }
+          : {
+              OR: [
+                { comprador: pessoa(busca) },
+                { vendedor: pessoa(busca) },
+                { coleta: { materiais: { some: { descricao: { contains: busca } } } } },
+                { coleta: { enderecoOrigem: { contains: busca } } },
+              ],
+            },
+      );
     }
-
     return e.length > 0 ? { AND: e } : {};
   }
 
   async listar(f: FiltroPedidos) {
     const pagina = f.pagina ?? 1;
     const tamanho = f.tamanho ?? 25;
-    const where = this.montarFiltro(f);
-
-    const [total, linhas, porStatus] = await Promise.all([
-      this.prisma.coleta.count({ where }),
-      this.prisma.coleta.findMany({
-        where,
-        orderBy: { criadoEm: 'desc' },
-        skip: (pagina - 1) * tamanho,
-        take: tamanho,
-        select: SELECAO_LISTA,
-      }),
-      // As fichas de situação contam SEM o filtro de situação: são elas que
-      // a pessoa clica para trocar de situação, e com o filtro aplicado todas
-      // as outras mostrariam zero.
-      this.prisma.coleta.groupBy({
-        by: ['status'],
-        where: this.montarFiltro({ ...f, status: undefined }),
-        _count: { _all: true },
-      }),
-    ]);
-
-    const contagem: Record<string, number> = {};
-    for (const s of STATUS_PEDIDO) contagem[s] = 0;
-    for (const l of porStatus) contagem[l.status] = l._count._all;
-
-    return {
-      pagina,
-      tamanho,
-      total,
-      porStatus: contagem,
-      itens: linhas.map(resumoDoPedido),
-    };
-  }
-
-  /**
-   * Tudo sobre UM pedido: as partes, o dinheiro, o frete, os documentos, a
-   * linha do tempo dos processos e as chamadas à API que o tocaram.
-   */
-  async detalhar(id: number) {
-    const coleta = await this.prisma.coleta.findUnique({
-      where: { id },
-      select: {
-        ...SELECAO_LISTA,
-        observacoes: true,
-        motivoCancelamento: true,
-        formasPagamento: true,
-        expiraEm: true,
-        enderecoDestino: true,
-        freteSugerido: true,
-        latOrigem: true,
-        lngOrigem: true,
-        disponibilidades: {
-          orderBy: { dia: 'asc' },
-          select: {
-            id: true,
-            dia: true,
-            horaInicio: true,
-            horaFim: true,
-            tiposLogistica: true,
-            reservado: true,
-            reservadoPor: true,
-            reservadoEm: true,
-            confirmado: true,
-          },
-        },
-        negociacoes: {
-          orderBy: { criadoEm: 'asc' },
-          select: {
-            id: true,
-            valorProposto: true,
-            status: true,
-            rodada: true,
-            criadoEm: true,
-            respondidaEm: true,
-            proponente: { select: { id: true, nomeCompleto: true } },
-          },
-        },
-        propostasTransporte: {
-          orderBy: { criadoEm: 'asc' },
-          select: {
-            id: true,
-            status: true,
-            modeloPrecoTransporte: true,
-            valorFrete: true,
-            valorFretePropostos: true,
-            prazoEstimado: true,
-            criadoEm: true,
-            respondidaEm: true,
-            transportadora: { select: { id: true, nomeCompleto: true } },
-          },
-        },
-        transacao: true,
-      },
-    });
-    if (!coleta) throw new NotFoundException(`Pedido #${id} não encontrado`);
-
-    // A seleção acima é grande demais para o tipo inferido valer a leitura;
-    // daqui em diante os campos são acessados pelo nome que a seleção pediu.
-    const c = coleta as any;
-
-    const [pagamentos, documentos, mensagens, avaliacoes, linhaDoTempo] =
-      await Promise.all([
-        this.prisma.pagamento.findMany({
-          where: { coletaId: id },
-          orderBy: { id: 'asc' },
-          select: {
-            id: true,
-            meio: true,
-            situacao: true,
-            simulado: true,
-            provedor: true,
-            valorMaterial: true,
-            valorFrete: true,
-            comissaoComprador: true,
-            valorTotal: true,
-            tentativa: true,
-            motivoRecusa: true,
-            criadoEm: true,
-            pagoEm: true,
-            liberadoEm: true,
-            encerradoEm: true,
-            eventos: {
-              orderBy: { criadoEm: 'asc' },
-              select: { id: true, de: true, para: true, ator: true, atorId: true, detalhe: true, criadoEm: true },
-            },
-          },
+    const sincronizacao = await this.pedidos.sincronizarPendentesSeVencido();
+    try {
+      const where = this.montarFiltro(f);
+      const [total, linhas, porStatus] = await Promise.all([
+        this.prisma.pedido.count({ where }),
+        this.prisma.pedido.findMany({
+          where,
+          orderBy: { id: 'desc' },
+          skip: (pagina - 1) * tamanho,
+          take: tamanho,
+          select: SELECAO_LISTA,
         }),
-        this.prisma.documento.findMany({
-          where: { coletaId: id },
-          orderBy: { id: 'asc' },
-          select: {
-            id: true,
-            tipo: true,
-            situacao: true,
-            ambiente: true,
-            simulado: true,
-            numero: true,
-            serie: true,
-            chaveAcesso: true,
-            motivoRecusa: true,
-            pendencias: true,
-            tentativa: true,
-            emitidoEm: true,
-            criadoEm: true,
-            eventos: {
-              orderBy: { criadoEm: 'asc' },
-              select: { id: true, de: true, para: true, ator: true, detalhe: true, criadoEm: true },
-            },
-          },
-        }),
-        this.prisma.mensagem.groupBy({
-          by: ['tipo'],
-          where: { coletaId: id },
+        // Sem o filtro de status: as fichas servem para trocar de status.
+        this.prisma.pedido.groupBy({
+          by: ['status'],
+          where: this.montarFiltro({ ...f, status: undefined }),
           _count: { _all: true },
-          _min: { criadoEm: true },
-          _max: { criadoEm: true },
-        }),
-        this.prisma.avaliacao.findMany({
-          where: { coletaId: id },
-          select: {
-            nota: true,
-            comentario: true,
-            criadoEm: true,
-            avaliador: { select: { id: true, nomeCompleto: true } },
-            avaliado: { select: { id: true, nomeCompleto: true } },
-          },
-        }),
-        this.eventos.listar({
-          coletaId: id,
-          desde: new Date(0),
-          limite: 500,
         }),
       ]);
+      const contagem = Object.fromEntries(STATUS_PEDIDO.map((s) => [s, 0])) as Record<string, number>;
+      for (const g of porStatus) contagem[g.status] = g._count._all;
+      return {
+        disponivel: true,
+        motivo: null,
+        sincronizacao,
+        pagina,
+        tamanho,
+        total,
+        porStatus: contagem,
+        itens: linhas.map(resumoDoPedido),
+      };
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2021') {
+        return {
+          disponivel: false,
+          motivo:
+            'A tabela pedido ainda não existe no banco. Rode backend/db/migration-pedido.sql no phpMyAdmin.',
+          sincronizacao,
+          pagina,
+          tamanho,
+          total: 0,
+          porStatus: Object.fromEntries(STATUS_PEDIDO.map((s) => [s, 0])),
+          itens: [],
+        };
+      }
+      throw e;
+    }
+  }
 
-    const requisicoes = await this.requisicoesDoPedido(id, {
-      pagamentos: pagamentos.map((p) => p.id),
-      negociacoes: (c.negociacoes ?? []).map((n: { id: number }) => n.id),
-      propostas: (c.propostasTransporte ?? []).map((p: { id: number }) => p.id),
-      documentos: documentos.map((d) => d.id),
+  async sincronizarAgora() {
+    return this.pedidos.sincronizarPendentes('Sincronização pedida no painel');
+  }
+
+  async detalhar(id: number) {
+    const pedido = await this.prisma.pedido.findUnique({
+      where: { id },
+      include: { eventos: { orderBy: { criadoEm: 'asc' } } },
     });
+    if (!pedido) throw new NotFoundException(`Pedido ${numeroDoPedido(id)} não encontrado`);
 
-    const humanas = mensagens.find((m) => m.tipo === 'usuario');
-    const sistema = mensagens.find((m) => m.tipo === 'sistema');
+    const janela = janelaDo(pedido);
+    const coleta = await this.prisma.coleta.findUnique({
+      where: { id: pedido.coletaId },
+      select: {
+        id: true,
+        status: true,
+        modeloPreco: true,
+        precoSugerido: true,
+        precoFinal: true,
+        precoFrete: true,
+        freteSugerido: true,
+        tipoLogistica: true,
+        transportadoraId: true,
+        enderecoOrigem: true,
+        enderecoDestino: true,
+        quantidadeEstimada: true,
+        observacoes: true,
+        agendadaPara: true,
+        finalizadaEm: true,
+        canceladaEm: true,
+        motivoCancelamento: true,
+        criadoEm: true,
+        materiais: {
+          select: {
+            descricao: true,
+            categoria: true,
+            quantidadeEstimadaKg: true,
+            quantidadeRealKg: true,
+          },
+        },
+      },
+    });
+    if (!coleta) throw new NotFoundException(`A coleta do pedido ${numeroDoPedido(id)} não existe mais`);
+
+    const [pagamentos, negociacoes, propostas, reserva, avaliacoes, fotos] = await Promise.all([
+      this.prisma.pagamento.findMany({
+        where: { coletaId: coleta.id, compradorId: pedido.compradorId, criadoEm: janela },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          meio: true,
+          situacao: true,
+          simulado: true,
+          provedor: true,
+          valorMaterial: true,
+          valorFrete: true,
+          comissaoComprador: true,
+          valorTotal: true,
+          tipoLogistica: true,
+          cartaoBandeira: true,
+          cartaoFinal: true,
+          cartaoParcelas: true,
+          tentativa: true,
+          motivoRecusa: true,
+          criadoEm: true,
+          pagoEm: true,
+          liberadoEm: true,
+          encerradoEm: true,
+          eventos: {
+            orderBy: { criadoEm: 'asc' },
+            select: { id: true, de: true, para: true, ator: true, detalhe: true, criadoEm: true },
+          },
+        },
+      }),
+      this.prisma.negociacao.findMany({
+        where: {
+          coletaId: coleta.id,
+          proponenteId: { in: [pedido.compradorId, pedido.vendedorId] },
+          criadoEm: { lte: janela.lte ?? new Date() },
+        },
+        orderBy: { criadoEm: 'asc' },
+        select: {
+          id: true,
+          valorProposto: true,
+          status: true,
+          rodada: true,
+          proponenteId: true,
+          criadoEm: true,
+          respondidaEm: true,
+        },
+      }),
+      this.prisma.propostaTransporte.findMany({
+        where: { coletaId: coleta.id, criadoEm: janela },
+        orderBy: { criadoEm: 'asc' },
+        select: {
+          id: true,
+          status: true,
+          modeloPrecoTransporte: true,
+          valorFrete: true,
+          valorFretePropostos: true,
+          prazoEstimado: true,
+          transportadoraId: true,
+          criadoEm: true,
+          respondidaEm: true,
+        },
+      }),
+      this.prisma.disponibilidade.findFirst({
+        where: { coletaId: coleta.id, reservadoPor: pedido.compradorId },
+        orderBy: { reservadoEm: 'desc' },
+        select: {
+          dia: true,
+          horaInicio: true,
+          horaFim: true,
+          reservadoEm: true,
+          confirmado: true,
+          tiposLogistica: true,
+        },
+      }),
+      this.prisma.avaliacao.findMany({
+        where: { coletaId: coleta.id, criadoEm: janela },
+        select: {
+          nota: true,
+          comentario: true,
+          criadoEm: true,
+          avaliador: { select: { id: true, nomeCompleto: true } },
+          avaliado: { select: { id: true, nomeCompleto: true } },
+        },
+      }),
+      this.fotosDeEntrega(coleta.id),
+    ]);
+
+    const idsPagamento = pagamentos.map((p) => p.id);
+    const [transacao, documentos] = await Promise.all([
+      idsPagamento.length > 0
+        ? this.prisma.transacao.findFirst({ where: { pagamentoId: { in: idsPagamento } } })
+        : Promise.resolve(null),
+      idsPagamento.length > 0
+        ? this.prisma.documento.findMany({
+            where: { pagamentoId: { in: idsPagamento } },
+            orderBy: { id: 'asc' },
+            select: {
+              id: true,
+              tipo: true,
+              situacao: true,
+              ambiente: true,
+              simulado: true,
+              aviso: true,
+              numero: true,
+              serie: true,
+              chaveAcesso: true,
+              motivoRecusa: true,
+              pendencias: true,
+              tentativa: true,
+              emitidoEm: true,
+              criadoEm: true,
+              eventos: {
+                orderBy: { criadoEm: 'asc' },
+                select: { id: true, de: true, para: true, ator: true, detalhe: true, criadoEm: true },
+              },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+    const comConteudo = new Set(
+      documentos.length > 0
+        ? (
+            await this.prisma.documento.findMany({
+              where: { id: { in: documentos.map((d) => d.id) }, conteudo: { not: null } },
+              select: { id: true },
+            })
+          ).map((d) => d.id)
+        : [],
+    );
+
+    const idsPartes = [
+      pedido.compradorId,
+      pedido.vendedorId,
+      coleta.transportadoraId,
+      ...propostas.map((p) => p.transportadoraId),
+    ].filter((x): x is number => !!x);
+    const partes = await this.partes(idsPartes);
+    const nome = (uid: number | null) => (uid ? partes.get(uid)?.nome ?? `conta #${uid}` : null);
+
+    const status = pedido.status as StatusPedido;
+    const valorMaterial = reais(coleta.precoFinal ?? coleta.precoSugerido);
+    const freteEfetivo =
+      transacao?.valorFrete !== undefined && transacao?.valorFrete !== null
+        ? reais(transacao.valorFrete)
+        : ultimoDe(pagamentos)?.valorFrete !== undefined && ultimoDe(pagamentos)?.valorFrete !== null
+          ? reais(ultimoDe(pagamentos)!.valorFrete)
+          : coleta.precoFrete === null
+            ? null
+            : reais(coleta.precoFrete);
+    const entrouEmTransporte = pedido.eventos.find((e) => e.para === 'em_transporte')?.criadoEm ?? null;
+    const negAceita = ultimoDe(negociacoes.filter((n) => n.status === 'aceita')) ?? null;
+
+    const [linhaDoTempo, requisicoes] = await Promise.all([
+      this.eventos.listar({
+        coletaId: coleta.id,
+        desde: janela.gte,
+        ate: janela.lte ?? new Date(),
+        limite: 300,
+      }),
+      this.anuncios.requisicoesDaColeta(
+        coleta.id,
+        {
+          pagamentos: idsPagamento,
+          negociacoes: negociacoes.map((n) => n.id),
+          propostas: propostas.map((p) => p.id),
+          documentos: documentos.map((d) => d.id),
+        },
+        janela.gte,
+      ),
+    ]);
 
     return {
-      resumo: resumoDoPedido(c as LinhaPedido),
-      detalhes: {
-        observacoes: c.observacoes ?? null,
-        motivoCancelamento: c.motivoCancelamento ?? null,
-        formasPagamentoAnunciadas: c.formasPagamento ?? null,
-        expiraEm: c.expiraEm?.toISOString() ?? null,
-        enderecoDestino: c.enderecoDestino ?? null,
-        freteSugerido: c.freteSugerido === null || c.freteSugerido === undefined ? null : reais(c.freteSugerido),
-        coordenadas:
-          typeof c.latOrigem === 'number' ? { lat: c.latOrigem, lng: c.lngOrigem } : null,
+      pedido: {
+        id: pedido.id,
+        numero: numeroDoPedido(pedido.id),
+        status,
+        statusRotulo: ROTULO_STATUS[status] ?? pedido.status,
+        statusDescricao: DESCRICAO_STATUS[status] ?? null,
+        origem: pedido.origem,
+        origemRotulo: ROTULO_ORIGEM[pedido.origem] ?? pedido.origem,
+        coletaId: coleta.id,
+        iniciadoEm: pedido.iniciadoEm.toISOString(),
+        encerradoEm: pedido.encerradoEm?.toISOString() ?? null,
+        atualizadoEm: pedido.atualizadoEm.toISOString(),
+        motivoEncerramento: pedido.motivoEncerramento,
       },
-      horarios: (c.disponibilidades ?? []).map((d: any) => ({
-        id: d.id,
-        dia: d.dia.toISOString().slice(0, 10),
-        inicio: d.horaInicio.toISOString().slice(11, 16),
-        fim: d.horaFim.toISOString().slice(11, 16),
-        modalidades: d.tiposLogistica,
-        reservado: d.reservado,
-        reservadoPor: d.reservadoPor,
-        reservadoEm: d.reservadoEm?.toISOString() ?? null,
-        confirmado: d.confirmado,
+      fluxo: montarFluxo(status, coleta.tipoLogistica, pedido.eventos, pedido.origem === 'reconstituido'),
+      historico: pedido.eventos.map((e) => ({
+        id: e.id,
+        de: e.de,
+        deRotulo: e.de ? ROTULO_STATUS[e.de as StatusPedido] ?? e.de : null,
+        para: e.para,
+        paraRotulo: ROTULO_STATUS[e.para as StatusPedido] ?? e.para,
+        detalhe: e.detalhe,
+        em: e.criadoEm.toISOString(),
       })),
-      negociacoes: (c.negociacoes ?? []).map((n: any) => ({
-        id: n.id,
-        valor: reais(n.valorProposto),
-        status: n.status,
-        rodada: n.rodada,
-        proponente: nomeDe(n.proponente),
-        criadoEm: n.criadoEm.toISOString(),
-        respondidaEm: n.respondidaEm?.toISOString() ?? null,
-      })),
-      fretes: (c.propostasTransporte ?? []).map((p: any) => ({
-        id: p.id,
-        status: p.status,
-        modelo: p.modeloPrecoTransporte,
-        valor: p.valorFrete === null ? null : reais(p.valorFrete),
-        valorProposto: p.valorFretePropostos === null ? null : reais(p.valorFretePropostos),
-        prazo: p.prazoEstimado,
-        transportadora: nomeDe(p.transportadora),
-        criadoEm: p.criadoEm.toISOString(),
-        respondidaEm: p.respondidaEm?.toISOString() ?? null,
-      })),
-      transacao: c.transacao
-        ? {
-            valorCompra: reais(c.transacao.valorCompra),
-            comissaoComprador: reais(c.transacao.comissaoComprador),
-            comissaoVendedor: reais(c.transacao.comissaoVendedor),
-            valorFrete: c.transacao.valorFrete === null ? null : reais(c.transacao.valorFrete),
-            comissaoTransporte:
-              c.transacao.comissaoTransporte === null ? null : reais(c.transacao.comissaoTransporte),
-            totalPlataforma: reais(c.transacao.totalPlataforma),
-            criadoEm: c.transacao.criadoEm.toISOString(),
-          }
-        : null,
-      pagamentos: pagamentos.map((p) => ({
-        id: p.id,
-        meio: p.meio,
-        situacao: p.situacao,
-        simulado: p.simulado,
-        provedor: p.provedor,
-        valorMaterial: reais(p.valorMaterial),
-        valorFrete: p.valorFrete === null ? null : reais(p.valorFrete),
-        comissaoComprador: reais(p.comissaoComprador),
-        valorTotal: reais(p.valorTotal),
-        tentativa: p.tentativa,
-        motivoRecusa: p.motivoRecusa,
-        criadoEm: p.criadoEm.toISOString(),
-        pagoEm: p.pagoEm?.toISOString() ?? null,
-        liberadoEm: p.liberadoEm?.toISOString() ?? null,
-        encerradoEm: p.encerradoEm?.toISOString() ?? null,
-        eventos: p.eventos.map((e) => ({ ...e, criadoEm: e.criadoEm.toISOString() })),
-      })),
+      geral: {
+        coletaStatus: coleta.status,
+        modeloPreco: coleta.modeloPreco,
+        valorMaterial,
+        precoAnunciado: coleta.precoSugerido === null ? null : reais(coleta.precoSugerido),
+        valorNegociado: negAceita ? reais(negAceita.valorProposto) : null,
+        freteAnunciado: coleta.precoFrete === null ? null : reais(coleta.precoFrete),
+        freteSugerido: coleta.freteSugerido === null ? null : reais(coleta.freteSugerido),
+        quantidadeEstimada: coleta.quantidadeEstimada,
+        materiais: coleta.materiais.map((m) => ({
+          descricao: m.descricao,
+          categoria: m.categoria,
+          estimadoKg: m.quantidadeEstimadaKg === null ? null : Number(m.quantidadeEstimadaKg),
+          realKg: m.quantidadeRealKg === null ? null : Number(m.quantidadeRealKg),
+        })),
+        observacoes: coleta.observacoes,
+        anunciadoEm: coleta.criadoEm.toISOString(),
+        negociacoes: negociacoes.map((n) => ({
+          id: n.id,
+          valor: reais(n.valorProposto),
+          status: n.status,
+          rodada: n.rodada,
+          proponente: n.proponenteId === pedido.compradorId ? 'comprador' : 'vendedor',
+          criadoEm: n.criadoEm.toISOString(),
+          respondidaEm: n.respondidaEm?.toISOString() ?? null,
+        })),
+      },
+      vendedor: partes.get(pedido.vendedorId) ?? null,
+      comprador: partes.get(pedido.compradorId) ?? null,
+      transporte: {
+        modalidade: coleta.tipoLogistica,
+        modalidadeRotulo: coleta.tipoLogistica ? ROTULO_LOGISTICA[coleta.tipoLogistica] : 'Ainda não escolhida',
+        responsavel:
+          coleta.tipoLogistica === 'retirada'
+            ? 'Comprador (retira no local)'
+            : coleta.tipoLogistica === 'entrega_gerador'
+              ? 'Vendedor (entrega com meios próprios)'
+              : coleta.tipoLogistica === 'terceirizada'
+                ? coleta.transportadoraId
+                  ? 'Transportadora contratada'
+                  : 'Transportadora (aguardando aceite do frete)'
+                : null,
+        transportadora: coleta.transportadoraId ? partes.get(coleta.transportadoraId) ?? null : null,
+        valorFrete: freteEfetivo,
+        propostas: propostas.map((p) => ({
+          id: p.id,
+          status: p.status,
+          modelo: p.modeloPrecoTransporte === 'negociavel' ? 'Leilão' : 'Preço fixo',
+          valor: p.valorFrete === null ? null : reais(p.valorFrete),
+          valorProposto: p.valorFretePropostos === null ? null : reais(p.valorFretePropostos),
+          prazo: p.prazoEstimado,
+          transportadora: p.transportadoraId ? { id: p.transportadoraId, nome: nome(p.transportadoraId) } : null,
+          criadoEm: p.criadoEm.toISOString(),
+          respondidaEm: p.respondidaEm?.toISOString() ?? null,
+        })),
+      },
+      entrega: {
+        janela: reserva
+          ? {
+              dia: reserva.dia.toISOString().slice(0, 10),
+              inicio: reserva.horaInicio.toISOString().slice(11, 16),
+              fim: reserva.horaFim.toISOString().slice(11, 16),
+              reservadaEm: reserva.reservadoEm?.toISOString() ?? null,
+              confirmada: reserva.confirmado,
+            }
+          : null,
+        agendadaPara: coleta.agendadaPara?.toISOString() ?? null,
+        origem: coleta.enderecoOrigem,
+        destino: coleta.enderecoDestino,
+        emTransporteDesde: entrouEmTransporte?.toISOString() ?? null,
+        finalizadaEm: coleta.status === 'finalizada' ? coleta.finalizadaEm?.toISOString() ?? null : null,
+        confirmadaPor: coleta.status === 'finalizada' ? nome(pedido.compradorId) : null,
+        fotosDeEntrega: coleta.status === 'finalizada' ? fotos : 0,
+        pesoRealKg: coleta.materiais.some((m) => m.quantidadeRealKg !== null)
+          ? coleta.materiais.reduce((s, m) => s + Number(m.quantidadeRealKg ?? 0), 0)
+          : null,
+        avaliacoes: avaliacoes.map((a) => ({
+          nota: a.nota,
+          comentario: a.comentario,
+          criadoEm: a.criadoEm.toISOString(),
+          avaliador: nomeDe(a.avaliador),
+          avaliado: nomeDe(a.avaliado),
+        })),
+      },
+      pagamento: {
+        situacaoAtual: ultimoDe(pagamentos)?.situacao ?? null,
+        cobrancas: pagamentos.map((p) => ({
+          id: p.id,
+          meio: p.meio,
+          situacao: p.situacao,
+          simulado: p.simulado,
+          provedor: p.provedor,
+          valorMaterial: reais(p.valorMaterial),
+          valorFrete: p.valorFrete === null ? null : reais(p.valorFrete),
+          comissaoComprador: reais(p.comissaoComprador),
+          valorTotal: reais(p.valorTotal),
+          cartao: p.cartaoFinal ? `${p.cartaoBandeira ?? 'cartão'} final ${p.cartaoFinal}` : null,
+          parcelas: p.cartaoParcelas,
+          tentativa: p.tentativa,
+          motivoRecusa: p.motivoRecusa,
+          criadoEm: p.criadoEm.toISOString(),
+          pagoEm: p.pagoEm?.toISOString() ?? null,
+          liberadoEm: p.liberadoEm?.toISOString() ?? null,
+          encerradoEm: p.encerradoEm?.toISOString() ?? null,
+          eventos: p.eventos.map((e) => ({ ...e, criadoEm: e.criadoEm.toISOString() })),
+        })),
+      },
+      comissao: {
+        regra: { compra: TAXA_COMPRA, venda: TAXA_VENDA, transporte: TAXA_TRANSPORTE },
+        transacao: transacao
+          ? {
+              valorCompra: reais(transacao.valorCompra),
+              comissaoComprador: reais(transacao.comissaoComprador),
+              comissaoVendedor: reais(transacao.comissaoVendedor),
+              valorFrete: transacao.valorFrete === null ? null : reais(transacao.valorFrete),
+              freteAbsorvidoVendedor:
+                transacao.freteAbsorvidoVendedor === null ? null : reais(transacao.freteAbsorvidoVendedor),
+              comissaoTransporte:
+                transacao.comissaoTransporte === null ? null : reais(transacao.comissaoTransporte),
+              totalPlataforma: reais(transacao.totalPlataforma),
+              liquidoVendedor:
+                Math.round(
+                  (reais(transacao.valorCompra) -
+                    reais(transacao.comissaoVendedor) -
+                    (transacao.freteAbsorvidoVendedor === null ? 0 : reais(transacao.freteAbsorvidoVendedor))) *
+                    100,
+                ) / 100,
+              repasseTransportadora:
+                transacao.valorFrete === null
+                  ? null
+                  : Math.round(
+                      (reais(transacao.valorFrete) - reais(transacao.comissaoTransporte ?? 0)) * 100,
+                    ) / 100,
+              registradaEm: transacao.criadoEm.toISOString(),
+            }
+          : null,
+      },
       documentos: documentos.map((d) => ({
-        ...d,
+        id: d.id,
+        tipo: d.tipo,
+        situacao: d.situacao,
+        ambiente: d.ambiente,
+        simulado: d.simulado,
+        aviso: d.aviso,
+        numero: d.numero,
+        serie: d.serie,
+        chaveAcesso: d.chaveAcesso,
+        motivoRecusa: d.motivoRecusa,
+        pendencias: Array.isArray(d.pendencias) ? d.pendencias.length : 0,
+        tentativa: d.tentativa,
         emitidoEm: d.emitidoEm?.toISOString() ?? null,
         criadoEm: d.criadoEm.toISOString(),
+        temConteudo: comConteudo.has(d.id),
         eventos: d.eventos.map((e) => ({ ...e, criadoEm: e.criadoEm.toISOString() })),
-      })),
-      conversa: {
-        mensagensDasPartes: humanas?._count._all ?? 0,
-        mensagensDoSistema: sistema?._count._all ?? 0,
-        primeira: humanas?._min.criadoEm?.toISOString() ?? null,
-        ultima: humanas?._max.criadoEm?.toISOString() ?? null,
-      },
-      avaliacoes: avaliacoes.map((a) => ({
-        nota: a.nota,
-        comentario: a.comentario,
-        criadoEm: a.criadoEm.toISOString(),
-        avaliador: nomeDe(a.avaliador),
-        avaliado: nomeDe(a.avaliado),
       })),
       linhaDoTempo: linhaDoTempo.itens,
       requisicoes,
@@ -482,119 +652,212 @@ export class AdminPedidosService {
   }
 
   /**
-   * As chamadas à API que tocaram este pedido — diretamente (`/coletas/42`,
-   * `/compras/42/...`) ou por um registro dele (o pagamento 7, a proposta
-   * de frete 3). Sem a tabela `log_requisicao`, devolve o motivo em vez de
-   * derrubar o detalhe inteiro.
+   * O XML da NF-e ou o JSON do MTR, com o aviso de simulação junto — o mesmo
+   * embrulho que o participante recebe em GET /documentos/item/:id.
    */
-  private async requisicoesDoPedido(
-    coletaId: number,
-    ids: { pagamentos: number[]; negociacoes: number[]; propostas: number[]; documentos: number[] },
-  ) {
-    const condicoes: Prisma.LogRequisicaoWhereInput[] = [
-      { entidade: 'coleta', entidadeId: coletaId },
-    ];
-    const ligar = (entidade: string, lista: number[]) => {
-      if (lista.length > 0) condicoes.push({ entidade, entidadeId: { in: lista } });
+  async conteudoDoDocumento(pedidoId: number, documentoId: number) {
+    const d = await this.documentoDoPedido(pedidoId, documentoId);
+    return {
+      id: d.id,
+      pedido: numeroDoPedido(pedidoId),
+      tipo: d.tipo,
+      situacao: d.situacao,
+      contentType: d.contentType ?? 'text/plain; charset=utf-8',
+      nomeArquivo: nomeDoArquivoDoDocumento(d),
+      simulado: d.simulado,
+      aviso: d.aviso,
+      conteudo: d.conteudo as string,
     };
-    ligar('pagamento', ids.pagamentos);
-    ligar('negociacao', ids.negociacoes);
-    ligar('proposta_transporte', ids.propostas);
-    ligar('documento', ids.documentos);
+  }
 
-    try {
-      const linhas = await this.prisma.logRequisicao.findMany({
-        where: { OR: condicoes },
-        orderBy: { criadoEm: 'desc' },
-        take: 500,
-      });
-      const nomes = await this.nomes(linhas.map((l) => l.usuarioId));
-      return {
-        disponivel: true,
-        motivo: null,
-        itens: linhas.map((l) => ({
-          id: l.id,
-          em: l.criadoEm.toISOString(),
-          metodo: l.metodo,
-          caminho: l.caminho,
-          status: l.status,
-          duracaoMs: l.duracaoMs,
-          erro: l.erro,
-          usuario: l.usuarioId
-            ? { id: l.usuarioId, nome: nomes.get(l.usuarioId) ?? `conta #${l.usuarioId} (removida)` }
-            : null,
-        })),
-      };
-    } catch {
-      return {
-        disponivel: false,
-        motivo:
-          'O registro de chamadas ainda não existe no banco (migração log_requisicao não aplicada).',
-        itens: [],
-      };
+  /** O DANFE ou o MTR impresso, gerado na hora como em documentos.service. */
+  async pdfDoDocumento(pedidoId: number, documentoId: number) {
+    const d = await this.documentoDoPedido(pedidoId, documentoId);
+    const arquivo =
+      d.tipo === 'nfe'
+        ? await gerarPdfDanfe(d.conteudo as string)
+        : await gerarPdfMtr(d.conteudo as string, d.codigoBarras ?? null);
+    return {
+      arquivo,
+      nomeArquivo: nomeDoArquivoDoDocumento(d)
+        .replace(/-nfe\.xml$/i, '-danfe.pdf')
+        .replace(/\.(xml|json)$/i, '.pdf'),
+    };
+  }
+
+  /** O documento, só se for deste pedido: o painel não serve o que é de outra compra. */
+  private async documentoDoPedido(pedidoId: number, documentoId: number) {
+    const pedido = await this.prisma.pedido.findUnique({ where: { id: pedidoId } });
+    if (!pedido) throw new NotFoundException(`Pedido ${numeroDoPedido(pedidoId)} não encontrado`);
+    const doc = await this.prisma.documento.findUnique({
+      where: { id: documentoId },
+      select: {
+        id: true,
+        coletaId: true,
+        tipo: true,
+        situacao: true,
+        simulado: true,
+        aviso: true,
+        numero: true,
+        chaveAcesso: true,
+        codigoBarras: true,
+        contentType: true,
+        conteudo: true,
+        pagamento: { select: { compradorId: true, criadoEm: true } },
+      },
+    });
+    const doPedido =
+      !!doc &&
+      doc.coletaId === pedido.coletaId &&
+      !!doc.pagamento &&
+      doc.pagamento.compradorId === pedido.compradorId &&
+      naJanela(doc.pagamento.criadoEm, janelaDo(pedido));
+    if (!doc || !doPedido) {
+      throw new NotFoundException(`Documento #${documentoId} não pertence ao pedido ${numeroDoPedido(pedidoId)}`);
     }
+    if (!doc.conteudo) {
+      throw new NotFoundException('Este documento não tem conteúdo: a emissão não chegou a produzir arquivo.');
+    }
+    return doc;
   }
 
   async exportar(f: FiltroPedidos) {
-    const linhas = await this.prisma.coleta.findMany({
+    const linhas = await this.prisma.pedido.findMany({
       where: this.montarFiltro(f),
-      orderBy: { criadoEm: 'desc' },
+      orderBy: { id: 'asc' },
       take: LIMITE_EXPORTACAO_PEDIDOS,
       select: SELECAO_LISTA,
     });
     const itens = linhas.map(resumoDoPedido);
     const csv = montarCsv(
       [
-        'pedido',
-        'criado_em',
+        'numero',
         'status',
-        'materiais',
-        'peso_kg',
-        'valor',
-        'frete',
-        'logistica',
-        'vendedor',
+        'origem',
+        'iniciado_em',
+        'encerrado_em',
         'comprador',
+        'comprador_email',
+        'vendedor',
+        'vendedor_email',
         'transportadora',
+        'logistica',
+        'materiais',
+        'valor_material',
+        'frete',
         'pagamento',
         'meio',
-        'documentos',
-        'agendada_para',
-        'finalizada_em',
-        'cancelada_em',
-        'excluida',
+        'total_cobrado',
+        'coleta_id',
+        'motivo_encerramento',
       ],
-      itens.map((p) => [
-        p.id,
-        p.criadoEm,
-        p.status,
-        p.materiais,
-        p.pesoKg,
-        p.valor,
-        p.frete,
-        p.logistica ?? '',
-        p.vendedor?.nome ?? '',
-        p.comprador?.nome ?? '',
-        p.transportadora?.nome ?? '',
-        p.pagamento?.situacao ?? '',
-        p.pagamento?.meio ?? '',
-        p.documentos.map((d) => `${d.tipo}:${d.situacao}`).join(' '),
-        p.agendadaPara ?? '',
-        p.finalizadaEm ?? '',
-        p.canceladaEm ?? '',
-        p.excluida ? 'sim' : 'nao',
-      ]),
+      linhas.map((l, i) => {
+        const r = itens[i];
+        return [
+          r.numero,
+          r.statusRotulo,
+          r.origem,
+          l.iniciadoEm,
+          l.encerradoEm,
+          r.comprador?.nome ?? '',
+          l.comprador?.email ?? '',
+          r.vendedor?.nome ?? '',
+          l.vendedor?.email ?? '',
+          r.transportadora?.nome ?? '',
+          r.logistica ? ROTULO_LOGISTICA[r.logistica] : '',
+          r.materiais,
+          r.valorMaterial,
+          r.frete,
+          r.pagamento?.situacao ?? '',
+          r.pagamento?.meio ?? '',
+          r.pagamento?.valor ?? '',
+          r.coletaId,
+          r.motivoEncerramento ?? '',
+        ];
+      }),
     );
-    return { csv, linhas: itens.length, truncado: itens.length >= LIMITE_EXPORTACAO_PEDIDOS };
+    return { csv, linhas: linhas.length, truncado: linhas.length >= LIMITE_EXPORTACAO_PEDIDOS };
   }
 
-  private async nomes(ids: (number | null)[]) {
-    const unicos = [...new Set(ids.filter((x): x is number => !!x))];
-    if (unicos.length === 0) return new Map<number, string>();
-    const pessoas = await this.prisma.usuario.findMany({
+  /**
+   * Vendedor, comprador e transportadora, pessoa física ou empresa. CPF
+   * mascarado como na tela Contas; CNPJ inteiro, que é dado público.
+   */
+  private async partes(ids: number[]) {
+    const unicos = [...new Set(ids)];
+    const contas = await this.prisma.usuario.findMany({
       where: { id: { in: unicos } },
-      select: { id: true, nomeCompleto: true },
+      select: {
+        id: true,
+        nomeCompleto: true,
+        email: true,
+        cpf: true,
+        cnpj: true,
+        telefone: true,
+        endereco: true,
+        numero: true,
+        complemento: true,
+        cidade: true,
+        estado: true,
+        cep: true,
+        ativo: true,
+        empresa: {
+          select: {
+            id: true,
+            razaoSocial: true,
+            nomeFantasia: true,
+            cnpj: true,
+            inscricaoEstadual: true,
+            tipo: true,
+            telefone: true,
+            email: true,
+          },
+        },
+      },
     });
-    return new Map(pessoas.map((p) => [p.id, p.nomeCompleto]));
+    return new Map(
+      contas.map((u) => {
+        const juridica = !!u.empresa || !!u.cnpj;
+        return [
+          u.id,
+          {
+            id: u.id,
+            nome: u.nomeCompleto,
+            tipoPessoa: juridica ? 'Pessoa jurídica' : 'Pessoa física',
+            documento: juridica
+              ? u.empresa?.cnpj ?? u.cnpj
+              : mascararCpf(u.cpf),
+            documentoTipo: juridica ? 'CNPJ' : 'CPF',
+            email: u.email,
+            telefone: u.telefone ?? u.empresa?.telefone ?? null,
+            endereco: [u.endereco, u.numero, u.complemento].filter(Boolean).join(', ') || null,
+            cidade: u.cidade ? `${u.cidade}${u.estado ? '/' + u.estado : ''}` : null,
+            cep: u.cep,
+            ativo: u.ativo,
+            empresa: u.empresa
+              ? {
+                  id: u.empresa.id,
+                  razaoSocial: u.empresa.razaoSocial,
+                  nomeFantasia: u.empresa.nomeFantasia,
+                  cnpj: u.empresa.cnpj,
+                  inscricaoEstadual: u.empresa.inscricaoEstadual,
+                  tipo: u.empresa.tipo,
+                }
+              : null,
+          },
+        ] as const;
+      }),
+    );
+  }
+
+  /** Quantas fotos o comprador mandou ao confirmar o recebimento (sem trazer o base64). */
+  private async fotosDeEntrega(coletaId: number): Promise<number> {
+    try {
+      const r = await this.prisma.$queryRaw<{ n: bigint | number | null }[]>`
+        SELECT JSON_LENGTH(fotos) AS n FROM coleta WHERE id = ${coletaId}`;
+      return Number(r[0]?.n ?? 0);
+    } catch {
+      return 0;
+    }
   }
 }

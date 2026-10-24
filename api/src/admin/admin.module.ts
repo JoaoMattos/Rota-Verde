@@ -5,16 +5,17 @@ import { AdminFinanceiroService } from './admin-financeiro.service';
 import { AdminSaudeService } from './admin-saude.service';
 import { AdminTorreService } from './admin-torre.service';
 import { AdminEventosService } from './admin-eventos.service';
+import { AdminAnunciosService } from './admin-anuncios.service';
 import { AdminPedidosService } from './admin-pedidos.service';
 import { AdminContasService } from './admin-contas.service';
 import { AdminLogsService } from './admin-logs.service';
 import { AdminAjustesService } from './admin-ajustes.service';
 
 /**
- * O painel de administração (as quatro telas: torre, auditoria, saúde e
- * dinheiro).
+ * O painel de administração.
  *
- * SEM array `imports`: Prisma, Auditoria e Métricas são módulos `@Global`. Um
+ * SEM array `imports`: Prisma, Auditoria, Métricas e Pedidos são módulos
+ * `@Global`. Um
  * módulo que não importa ninguém não fecha ciclo com ninguém — e este lê de
  * quase tudo (coletas, pagamentos, documentos), o que é exatamente o tipo de
  * módulo que viraria nó de ciclo se importasse os dos outros. Por isso ele
@@ -32,6 +33,7 @@ import { AdminAjustesService } from './admin-ajustes.service';
     AdminSaudeService,
     AdminFinanceiroService,
     AdminEventosService,
+    AdminAnunciosService,
     AdminPedidosService,
     AdminContasService,
     AdminLogsService,
