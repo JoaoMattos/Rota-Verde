@@ -45,7 +45,9 @@ const AdminApp = ({ user, onLogout, onBackToSite }) => {
     };
 
     const alvoDe = (id) => (alvo && alvo.tela === id ? alvo.valor : null);
-    const aoAbrirPedido = (pedidoId) => abrir('pedidos', pedidoId);
+    // Contas e Logs falam de COLETA (o anúncio); o pedido numerado se abre
+    // de dentro da tela Pedidos.
+    const aoAbrirPedido = (coletaId) => abrir('pedidos', { tipo: 'anuncio', id: coletaId, n: Date.now() });
     const aoAbrirConta = (contaId) => abrir('contas', contaId);
     const aoVerChamadas = (contaId) => abrir('logs', { aba: 'api', filtros: { usuarioId: String(contaId), periodo: '30d' } });
 

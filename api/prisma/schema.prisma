@@ -403,6 +403,8 @@ model Usuario {
   pagamentosComoComprador    Pagamento[]          @relation("PagamentoComprador")
   pagamentosComoVendedor     Pagamento[]          @relation("PagamentoVendedor")
   conversasLidas             ConversaLeitura[]
+  pedidosComoComprador       Pedido[]             @relation("PedidoComprador")
+  pedidosComoVendedor        Pedido[]             @relation("PedidoVendedor")
 
   @@index([empresaId], map: "idx_usuario_empresa_id")
   @@index([email], map: "idx_usuario_email")
@@ -466,6 +468,7 @@ model Coleta {
   avaliacoes          Avaliacao[]
   transacao           Transacao?
   pagamentos          Pagamento[]
+  pedidos             Pedido[]
   documentos          Documento[]
   conversaLeituras    ConversaLeitura[]
 
@@ -1202,4 +1205,66 @@ model DocumentoEvento {
 
   @@index([documentoId, criadoEm], map: "idx_documento_evento_documento")
   @@map("documento_evento")
+}
+
+// =============================================================
+// PEDIDO — cada compra fechada no Rota Verde
+//
+// A coleta é o ANÚNCIO: ela volta ao mercado quando uma compra é desfeita e
+// pode ser comprada de novo por outra empresa. O pedido é a COMPRA: nasce
+// quando o preço fecha (preço fixo aceito ou proposta aceita) e termina
+// concluído ou cancelado. Uma coleta pode ter vários pedidos ao longo do
+// tempo, mas só um ABERTO por vez.
+//
+// O número do pedido é o próprio `id` (sequencial, exibido como PED-000001).
+// O status é derivado do estado real da coleta, do pagamento e do frete por
+// `derivarStatus` (src/pedidos/fluxo.ts) e gravado aqui a cada mudança, com o
+// histórico em `pedido_evento`.
+// =============================================================
+
+model Pedido {
+  id                 Int       @id @default(autoincrement())
+  coletaId           Int       @map("coleta_id")
+  compradorId        Int       @map("comprador_id")
+  vendedorId         Int       @map("vendedor_id")
+  status             String    @db.VarChar(30)
+  // Como o preço fechou: preco_fixo, proposta, ou reconstituido (pedido
+  // criado depois, a partir do histórico, para compras anteriores à tabela).
+  origem             String    @db.VarChar(20)
+  // 1 enquanto aberto, NULL depois de encerrado. Com o índice único
+  // (coleta_id, aberto) o banco garante um pedido aberto por coleta, mesmo
+  // com duas requisições chegando ao mesmo tempo.
+  aberto             Boolean?  @default(true)
+  motivoEncerramento String?   @map("motivo_encerramento") @db.VarChar(255)
+  iniciadoEm         DateTime  @map("iniciado_em") @db.DateTime(0)
+  encerradoEm        DateTime? @map("encerrado_em") @db.DateTime(0)
+  criadoEm           DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+
+  coleta    Coleta         @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  comprador Usuario        @relation("PedidoComprador", fields: [compradorId], references: [id], onDelete: Cascade)
+  vendedor  Usuario        @relation("PedidoVendedor", fields: [vendedorId], references: [id], onDelete: Cascade)
+  eventos   PedidoEvento[]
+
+  @@unique([coletaId, aberto], map: "uq_pedido_coleta_aberto")
+  @@index([status], map: "idx_pedido_status")
+  @@index([compradorId], map: "idx_pedido_comprador")
+  @@index([vendedorId], map: "idx_pedido_vendedor")
+  @@index([iniciadoEm], map: "idx_pedido_iniciado_em")
+  @@map("pedido")
+}
+
+// Cada troca de status do pedido, na ordem em que aconteceu.
+model PedidoEvento {
+  id       Int      @id @default(autoincrement())
+  pedidoId Int      @map("pedido_id")
+  de       String?  @db.VarChar(30)
+  para     String   @db.VarChar(30)
+  detalhe  String?  @db.VarChar(255)
+  criadoEm DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  pedido Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@index([pedidoId, criadoEm], map: "idx_pedido_evento_pedido")
+  @@map("pedido_evento")
 }

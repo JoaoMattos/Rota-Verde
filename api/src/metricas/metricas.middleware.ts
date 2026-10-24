@@ -2,6 +2,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { MetricasService } from './metricas.service';
 import { RegistroRequisicoesService } from './registro-requisicoes.service';
 import { entidadeDaRota, mensagemDeErro } from './rota-entidade';
+import type { PedidosService } from '../pedidos/pedidos.service';
+import { descreverRota } from '../pedidos/fluxo';
 import { origemDaRequisicao } from '../auditoria/auditoria.service';
 
 /**
@@ -41,6 +43,7 @@ export function normalizarCaminho(caminho: string): string {
 export function criarMiddlewareMetricas(
   metricas: MetricasService,
   registro?: RegistroRequisicoesService,
+  pedidos?: PedidosService,
 ) {
   return (req: Request, res: Response, next: NextFunction) => {
     const inicio = process.hrtime.bigint();
@@ -91,6 +94,24 @@ export function criarMiddlewareMetricas(
           ip: origem.ip,
           userAgent: origem.userAgent,
         });
+      }
+
+      // Toda escrita que deu certo numa coleta, negociação, pagamento ou
+      // frete pode ter feito o pedido andar. Um ponto só, depois da resposta:
+      // os fluxos de compra não precisam saber que o pedido existe, e
+      // nenhuma rota nova fica de fora do rastreio.
+      if (
+        pedidos &&
+        req.method !== 'GET' &&
+        res.statusCode < 400 &&
+        !caminho.startsWith('/api/admin')
+      ) {
+        const { entidade, entidadeId } = entidadeDaRota(caminho);
+        void pedidos.aposRequisicao(
+          entidade,
+          entidadeId,
+          descreverRota(req.method, rotaNormalizada),
+        );
       }
     });
 

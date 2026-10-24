@@ -4,6 +4,7 @@ import { AppModule } from './app.module';
 import { MetricasService } from './metricas/metricas.service';
 import { criarMiddlewareMetricas } from './metricas/metricas.middleware';
 import { RegistroRequisicoesService } from './metricas/registro-requisicoes.service';
+import { PedidosService } from './pedidos/pedidos.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -47,6 +48,7 @@ async function bootstrap() {
     criarMiddlewareMetricas(
       app.get(MetricasService),
       app.get(RegistroRequisicoesService),
+      app.get(PedidosService),
     ),
   );
 

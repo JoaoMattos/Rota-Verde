@@ -18,8 +18,9 @@ const ADM_PAPEIS = {
     admin: 'Administrador'
 };
 
-// Mesma lista de PAPEIS_EDITAVEIS em admin-contas.service.ts. O servidor
-// valida de novo: esta cópia só decide quais caixas aparecem.
+// Mesma lista de PAPEIS_OPERACAO em admin-contas.service.ts. O servidor
+// valida de novo: esta cópia só decide quais caixas aparecem. O papel
+// `admin` tem caixa própria, com motivo obrigatório (ver AdminAcoesConta).
 const ADM_PAPEIS_EDITAVEIS = ['gerador', 'comprador', 'transportadora', 'cooperativa', 'empresa', 'coordenador', 'cooperado'];
 
 const ADM_FILTRO_CONTAS_VAZIO = { busca: '', papel: '', situacao: 'todas' };
@@ -36,15 +37,21 @@ const AdminPapeis = ({ papeis }) => (
 // marcadas) e só então chama a API; a resposta recarrega o detalhe.
 const AdminAcoesConta = ({ conta, ehVoce, aoAlterar }) => {
     const [motivo, setMotivo] = useState('');
-    const [papeis, setPapeis] = useState(conta.papeis.filter(p => p !== 'admin'));
+    const [papeis, setPapeis] = useState(conta.papeis);
+    const [motivoAdmin, setMotivoAdmin] = useState('');
     const [enviando, setEnviando] = useState(null);
     const [erro, setErro] = useState(null);
     const [ok, setOk] = useState(null);
 
-    useEffect(() => { setPapeis(conta.papeis.filter(p => p !== 'admin')); }, [conta.papeis.join(',')]);
+    useEffect(() => { setPapeis(conta.papeis); setMotivoAdmin(''); }, [conta.papeis.join(',')]);
 
     const alternar = (p) => setPapeis(atual => atual.indexOf(p) === -1 ? atual.concat([p]) : atual.filter(x => x !== p));
-    const papeisMudaram = papeis.slice().sort().join(',') !== conta.papeis.filter(p => p !== 'admin').sort().join(',');
+    const papeisMudaram = papeis.slice().sort().join(',') !== conta.papeis.slice().sort().join(',');
+    const eraAdmin = conta.papeis.indexOf('admin') !== -1;
+    const seraAdmin = papeis.indexOf('admin') !== -1;
+    const mexeNoAdmin = eraAdmin !== seraAdmin;
+    const operacao = papeis.filter(p => p !== 'admin');
+    const podeSalvar = papeisMudaram && operacao.length > 0 && (!mexeNoAdmin || motivoAdmin.trim().length >= 5) && enviando === null;
 
     const executar = async (tipo, chamada, mensagemOk) => {
         setEnviando(tipo);
@@ -66,8 +73,12 @@ const AdminAcoesConta = ({ conta, ehVoce, aoAlterar }) => {
         'Conta suspensa. A pessoa perde o acesso na próxima ação que fizer.');
     const reativar = () => executar('situacao', () => fakeApi.alterarSituacaoConta(conta.id, true),
         'Conta reativada.');
-    const salvarPapeis = () => executar('papeis', () => fakeApi.alterarPapeisConta(conta.id, papeis),
-        'Papéis atualizados. Valem no próximo login da pessoa.');
+    const salvarPapeis = () => executar('papeis', () => fakeApi.alterarPapeisConta(conta.id, papeis, mexeNoAdmin ? motivoAdmin.trim() : undefined),
+        mexeNoAdmin && seraAdmin
+            ? 'Acesso de administrador concedido. O painel aparece no próximo login da pessoa.'
+            : mexeNoAdmin
+                ? 'Acesso de administrador retirado. Vale já na próxima ação da pessoa.'
+                : 'Papéis atualizados. O menu muda no próximo login da pessoa.');
 
     return (
         <section className="adm-p">
@@ -107,14 +118,33 @@ const AdminAcoesConta = ({ conta, ehVoce, aoAlterar }) => {
                         </label>
                     ))}
                 </div>
-                {conta.papeis.indexOf('admin') !== -1 ? (
-                    <small className="t-m">O papel de administrador é mantido e não pode ser tirado nem dado por aqui (só pelo script <code>npm run admin:criar</code>).</small>
-                ) : null}
+                <div className={`adm-admin-box ${seraAdmin ? 'on' : ''}`}>
+                    <label className="adm-ck">
+                        <input type="checkbox" checked={seraAdmin} onChange={() => alternar('admin')}
+                            disabled={ehVoce && eraAdmin} />
+                        <b>Acesso de administrador</b>
+                    </label>
+                    <small className="t-m">
+                        {ehVoce && eraAdmin
+                            ? 'É a sua conta: retirar o seu próprio acesso não é permitido.'
+                            : 'Dá acesso a este painel inteiro: pedidos, contas, dinheiro, logs e auditoria. Sempre fica ao menos um administrador ativo.'}
+                    </small>
+                    {mexeNoAdmin ? (
+                        <React.Fragment>
+                            <label htmlFor="adm-motivo-admin" style={{ marginTop: 8, display: 'block' }}>
+                                <b>{seraAdmin ? 'Por que conceder?' : 'Por que retirar?'}</b> <small className="t-m">motivo obrigatório, vai para a trilha</small>
+                            </label>
+                            <textarea id="adm-motivo-admin" className="adm-in" maxLength={300} value={motivoAdmin} onChange={e => setMotivoAdmin(e.target.value)}
+                                placeholder={seraAdmin ? 'Ex.: Pedro, coautor do TCC, vai acompanhar os testes' : 'Ex.: fim do período de testes'} />
+                        </React.Fragment>
+                    ) : null}
+                </div>
                 <div>
-                    <button className="adm-btn pri" disabled={!papeisMudaram || papeis.length === 0 || enviando !== null} onClick={salvarPapeis}>
-                        {enviando === 'papeis' ? 'Salvando…' : 'Salvar papéis'}
+                    <button className={`adm-btn ${mexeNoAdmin && !seraAdmin ? 'perigo' : 'pri'}`} disabled={!podeSalvar} onClick={salvarPapeis}>
+                        {enviando === 'papeis' ? 'Salvando…' : mexeNoAdmin ? (seraAdmin ? 'Salvar e conceder acesso de administrador' : 'Salvar e retirar acesso de administrador') : 'Salvar papéis'}
                     </button>
-                    {papeis.length === 0 ? <small className="t-a" style={{ marginLeft: 10 }}>A conta precisa de ao menos um papel.</small> : null}
+                    {operacao.length === 0 ? <small className="t-a" style={{ marginLeft: 10 }}>A conta precisa de ao menos um papel de operação.</small> : null}
+                    {mexeNoAdmin && motivoAdmin.trim().length < 5 ? <small className="t-a" style={{ marginLeft: 10 }}>Escreva o motivo (5 caracteres ou mais).</small> : null}
                 </div>
             </div>
         </section>
@@ -129,7 +159,7 @@ const AdminContaDetalhe = ({ id, user, aoFechar, aoAbrirPedido, aoVerChamadas, a
     const c = d ? d.conta : null;
 
     const abas = [
-        { id: 'pedidos', rotulo: 'Pedidos' },
+        { id: 'pedidos', rotulo: 'Anúncios e compras' },
         { id: 'logins', rotulo: 'Entradas' },
         { id: 'trilha', rotulo: 'Trilha' },
         { id: 'api', rotulo: 'Chamadas à API' },
@@ -171,9 +201,9 @@ const AdminContaDetalhe = ({ id, user, aoFechar, aoAbrirPedido, aoVerChamadas, a
 
                     {aba === 'pedidos' ? (
                         <section className="adm-p">
-                            {d.pedidos.length === 0 ? <div className="adm-vazio">Nenhum pedido com esta conta.</div> : (
+                            {d.pedidos.length === 0 ? <div className="adm-vazio">Nenhum anúncio ou compra com esta conta.</div> : (
                                 <div className="adm-scroll"><table className="adm-t" style={{ minWidth: 520 }}>
-                                    <thead><tr><th>Pedido</th><th>Papel</th><th>Situação</th><th className="n">Valor</th><th>Criado</th></tr></thead>
+                                    <thead><tr><th>Anúncio</th><th>Papel</th><th>Situação</th><th className="n">Valor</th><th>Criado</th></tr></thead>
                                     <tbody>{d.pedidos.map(p => (
                                         <tr key={p.id}>
                                             <td><button className="adm-link" onClick={() => aoAbrirPedido(p.id)}>#{p.id}</button><small>{p.materiais || 'sem material'}</small></td>
@@ -185,7 +215,7 @@ const AdminContaDetalhe = ({ id, user, aoFechar, aoAbrirPedido, aoVerChamadas, a
                                     ))}</tbody>
                                 </table></div>
                             )}
-                            <p className="adm-src" style={{ padding: '0 16px 12px' }}>Os 30 mais recentes. Para todos, use a busca da tela Pedidos.</p>
+                            <p className="adm-src" style={{ padding: '0 16px 12px' }}>Os 30 mais recentes, por anúncio. Os pedidos numerados de cada um estão no detalhe do anúncio e na tela Pedidos (busque pelo nome).</p>
                         </section>
                     ) : null}
 

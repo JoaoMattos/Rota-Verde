@@ -397,3 +397,54 @@ table.adm-t { width: 100%; border-collapse: collapse; font-size: 12.5px; min-wid
     .adm-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
     .adm-filtros .adm-in { min-width: 0; flex: 1 1 140px; }
 }
+
+/* ===================================================================
+   PEDIDOS NUMERADOS E ACESSO DE ADMINISTRADOR (24/10/2026)
+   =================================================================== */
+
+/* ---- barra de ações de uma aba ---- */
+.adm-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+b.m, .adm-kv b.m { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; }
+.adm-t b.m { white-space: nowrap; }
+
+/* ---- andamento do pedido ---- */
+.adm-fluxo { list-style: none; margin: 0; padding: 14px 12px 10px; display: flex; gap: 0; overflow-x: auto; }
+.adm-fluxo li { flex: 1 1 0; min-width: 86px; position: relative; text-align: center; padding: 0 4px; font-size: 12px; color: #8fa59a; }
+.adm-fluxo li::before {
+    content: ""; position: absolute; top: 13px; left: calc(-50% + 16px); right: calc(50% + 16px); height: 2px; background: #2c4136;
+}
+.adm-fluxo li:first-child::before { display: none; }
+.adm-fluxo li.feita::before, .adm-fluxo li.atual::before { background: #34d399; }
+.adm-fluxo .bola {
+    display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid #2c4136; background: #0d1411; color: #8fa59a; font-size: 12px; position: relative; z-index: 1;
+}
+.adm-fluxo b { display: block; margin-top: 6px; font-weight: 600; color: #c5d6cc; line-height: 1.25; }
+.adm-fluxo small { display: block; margin-top: 2px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; }
+.adm-fluxo li.feita .bola { background: #34d399; border-color: #34d399; color: #052e1c; }
+.adm-fluxo li.atual .bola { border-color: #34d399; color: #34d399; box-shadow: 0 0 0 4px rgba(52, 211, 153, .18); }
+.adm-fluxo li.atual b { color: #e6efe9; }
+.adm-fluxo li.atual small { color: #34d399; }
+.adm-fluxo li.nao_se_aplica { opacity: .55; }
+.adm-fluxo li.nao_se_aplica .bola, .adm-fluxo li.pulada .bola { border-style: dashed; }
+.adm-fluxo li.cancelado .bola { background: #2a1010; border-color: #f87171; color: #f87171; box-shadow: 0 0 0 4px rgba(248, 113, 113, .15); }
+.adm-fluxo li.cancelado b, .adm-fluxo li.cancelado small { color: #f87171; }
+.adm-fluxo li.cancelado::before { background: #7a2a2a; }
+
+/* ---- documentos do pedido ---- */
+.adm-acoes-doc { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; }
+.adm-acoes-doc .adm-btn i { margin-right: 4px; }
+
+/* ---- acesso de administrador na conta ---- */
+.adm-admin-box { border: 1px dashed #2c4136; border-radius: 10px; padding: 10px 12px; }
+.adm-admin-box.on { border-color: #7a2a2a; background: #1a1010; }
+.adm-admin-box small { display: block; margin-top: 2px; }
+.adm-admin-box .adm-ck b { margin-left: 0; font-family: inherit; font-size: 13.5px; font-weight: 600; color: #e6efe9; }
+
+@media (max-width: 700px) {
+    .adm-fluxo { flex-direction: column; gap: 6px; padding: 12px; }
+    .adm-fluxo li { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; text-align: left; min-width: 0; }
+    .adm-fluxo li::before { display: none; }
+    .adm-fluxo .bola { grid-row: 1 / span 2; }
+    .adm-fluxo b { margin-top: 0; }
+}

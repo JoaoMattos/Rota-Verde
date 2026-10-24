@@ -83,7 +83,8 @@ describe('AdminAjustesService', () => {
     expect(r.prazos.map((p) => p.valor)).toEqual(expect.arrayContaining(['48 h', '30 min']));
     expect(r.limites[0].valor).toBe('2 MB');
     expect(r.administradores).toEqual([{ id: 1, nome: 'João', email: 'j@x', ativo: true }]);
-    expect(r.papeisEditaveis).not.toContain('admin');
+    // Desde 24/10/2026 o painel também concede admin (com motivo e travas).
+    expect(r.papeisEditaveis).toContain('admin');
   });
 
   it('diz se o JWT_SECRET existe, sem nunca mostrar o valor', async () => {

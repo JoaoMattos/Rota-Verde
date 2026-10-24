@@ -20,7 +20,9 @@ import { AdminFinanceiroService } from './admin/admin-financeiro.service';
 import { AdminLogsService } from './admin/admin-logs.service';
 import { AdminAjustesService } from './admin/admin-ajustes.service';
 import { AdminContasService } from './admin/admin-contas.service';
+import { AdminAnunciosService } from './admin/admin-anuncios.service';
 import { AdminPedidosService } from './admin/admin-pedidos.service';
+import { PedidosService } from './pedidos/pedidos.service';
 import { AdminEventosService } from './admin/admin-eventos.service';
 import { RegistroRequisicoesService } from './metricas/registro-requisicoes.service';
 
@@ -110,12 +112,18 @@ describe('AppModule — o grafo de injeção sobe', () => {
     const logs: any = mod.get(AdminLogsService);
     const ajustes: any = mod.get(AdminAjustesService);
     const contas: any = mod.get(AdminContasService);
-    const pedidos: any = mod.get(AdminPedidosService);
+    const pedidos: any = mod.get(AdminAnunciosService);
     expect(logs.registro).toBe(registro);
     expect(ajustes.registro).toBe(registro);
     expect((saude as any).registro).toBe(registro);
     expect(contas.auditoria).toBe(mod.get(AuditoriaService));
     expect(pedidos.eventos).toBe(mod.get(AdminEventosService));
+
+    // Pedidos numerados (24/10/2026): o middleware do main.ts alimenta a
+    // mesma instância que o painel lê (PedidosModule é @Global).
+    const pedidosVenda: any = mod.get(AdminPedidosService);
+    expect(pedidosVenda.pedidos).toBe(mod.get(PedidosService));
+    expect(pedidosVenda.anuncios).toBe(pedidos);
 
     await mod.close();
   });

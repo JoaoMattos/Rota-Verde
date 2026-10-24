@@ -13,14 +13,8 @@ import {
 } from '../auditoria/auditoria.service';
 import { PAPEL_ADMIN } from './papel-admin';
 
-/**
- * Papéis que o painel pode conceder ou retirar.
- *
- * `admin` NÃO está aqui, de propósito: promover alguém a administrador
- * continua sendo só pelo script `npm run admin:criar`, que exige acesso ao
- * banco. Um administrador com a sessão roubada não consegue criar outro.
- */
-export const PAPEIS_EDITAVEIS = [
+/** Os papéis de operação: o que a conta faz no marketplace. */
+export const PAPEIS_OPERACAO = [
   'gerador',
   'comprador',
   'transportadora',
@@ -29,6 +23,19 @@ export const PAPEIS_EDITAVEIS = [
   'coordenador',
   'cooperado',
 ] as const;
+
+/**
+ * Papéis que o painel pode conceder ou retirar: todos os de operação e, desde
+ * 24/10/2026 (pedido do João), também `admin`.
+ *
+ * Até então o admin só saía pelo script `npm run admin:criar`. Passou a ser
+ * concedido pelo painel com quatro travas, todas em `alterarPapeis`: motivo
+ * obrigatório e registrado na trilha, ninguém retira o próprio acesso, nunca
+ * fica sem nenhum administrador ativo, e conta suspensa não recebe o papel.
+ * O preço aceito é o risco de um administrador com a sessão roubada promover
+ * outra conta — e a trilha mostra quem fez.
+ */
+export const PAPEIS_EDITAVEIS = [...PAPEIS_OPERACAO, PAPEL_ADMIN] as const;
 
 export interface FiltroContas {
   busca?: string;
@@ -47,16 +54,14 @@ export function mascararCpf(cpf: string | null | undefined): string | null {
 }
 
 /**
- * Calcula os papéis gravados depois de uma edição pelo painel: os papéis
- * pedidos (só os editáveis) mais `admin`, se a conta já o tinha. Pura, para
- * ser testada sem banco.
+ * Os papéis gravados depois de uma edição pelo painel: os pedidos, sem
+ * repetição, só entre os editáveis, com os de operação primeiro e `admin` no
+ * fim. Pura, para ser testada sem banco.
  */
-export function papeisAposEdicao(atuais: unknown, pedidos: string[]): string[] {
-  const validos = [...new Set(pedidos)].filter((p) =>
-    (PAPEIS_EDITAVEIS as readonly string[]).includes(p),
-  );
-  const tinhaAdmin = extrairRoles(atuais).includes(PAPEL_ADMIN);
-  return tinhaAdmin ? [...validos, PAPEL_ADMIN] : validos;
+export function papeisAposEdicao(pedidos: string[]): string[] {
+  const unicos = [...new Set(pedidos)];
+  const operacao = unicos.filter((p) => (PAPEIS_OPERACAO as readonly string[]).includes(p));
+  return unicos.includes(PAPEL_ADMIN) ? [...operacao, PAPEL_ADMIN] : operacao;
 }
 
 const SELECAO_CONTA = {
@@ -379,15 +384,23 @@ export class AdminContasService {
     return { id: contaId, ativo, alterado: true };
   }
 
+  /**
+   * Edita os papéis da conta, inclusive o de administrador.
+   *
+   * Conceder ou retirar `admin` exige motivo (vai para a trilha), e as
+   * travas impedem que o painel tranque o sistema para fora: ninguém retira
+   * o próprio acesso, e sempre sobra ao menos um administrador ativo.
+   */
   async alterarPapeis(
     adminId: number,
     contaId: number,
     pedidos: string[],
+    motivo?: string | null,
     origem?: OrigemRequisicao,
   ) {
     const conta = await this.prisma.usuario.findUnique({
       where: { id: contaId },
-      select: { id: true, roles: true },
+      select: { id: true, roles: true, ativo: true },
     });
     if (!conta) throw new NotFoundException(`Conta #${contaId} não encontrada`);
 
@@ -395,20 +408,41 @@ export class AdminContasService {
       (p) => !(PAPEIS_EDITAVEIS as readonly string[]).includes(p),
     );
     if (invalidos.length > 0) {
-      throw new BadRequestException(
-        `Papel não editável pelo painel: ${invalidos.join(', ')}. O papel admin só é concedido pelo script admin:criar.`,
-      );
+      throw new BadRequestException(`Papel desconhecido: ${invalidos.join(', ')}.`);
     }
 
     const antes = extrairRoles(conta.roles);
-    const depois = papeisAposEdicao(conta.roles, pedidos);
+    const depois = papeisAposEdicao(pedidos);
     if (depois.filter((p) => p !== PAPEL_ADMIN).length === 0) {
       throw new BadRequestException('A conta precisa de pelo menos um papel de operação.');
     }
 
     const igual =
       antes.length === depois.length && antes.every((p) => depois.includes(p));
-    if (igual) return { id: contaId, papeis: depois, alterado: false };
+    if (igual) return { id: contaId, papeis: depois, alterado: false, acessoAdministrador: null };
+
+    const eraAdmin = antes.includes(PAPEL_ADMIN);
+    const seraAdmin = depois.includes(PAPEL_ADMIN);
+    const acessoAdmin = eraAdmin === seraAdmin ? null : seraAdmin ? 'concedido' : 'retirado';
+    const motivoLimpo = motivo?.trim() ?? '';
+    if (acessoAdmin) {
+      if (motivoLimpo.length < 5) {
+        throw new BadRequestException(
+          'Conceder ou retirar o acesso de administrador exige um motivo de pelo menos 5 caracteres.',
+        );
+      }
+      if (acessoAdmin === 'retirado' && contaId === adminId) {
+        throw new ForbiddenException('Você não pode retirar o seu próprio acesso de administrador.');
+      }
+      if (acessoAdmin === 'retirado' && conta.ativo && (await this.contarAdminsAtivos()) <= 1) {
+        throw new BadRequestException(
+          'Esta é a única conta de administrador ativa. Conceda o acesso a outra antes de retirá-lo desta.',
+        );
+      }
+      if (acessoAdmin === 'concedido' && !conta.ativo) {
+        throw new BadRequestException('Reative a conta antes de conceder acesso de administrador.');
+      }
+    }
 
     // Mesmo formato do cadastro (auth.service): JSON.stringify da lista.
     await this.prisma.usuario.update({
@@ -421,10 +455,15 @@ export class AdminContasService {
       entidade: 'usuario',
       entidadeId: contaId,
       dadosAntes: { papeis: antes },
-      dadosDepois: { papeis: depois, origem: 'painel de administração' },
+      dadosDepois: {
+        papeis: depois,
+        origem: 'painel de administração',
+        ...(acessoAdmin ? { acessoAdministrador: acessoAdmin } : {}),
+        ...(motivoLimpo ? { motivo: motivoLimpo } : {}),
+      },
       ...origem,
     });
-    return { id: contaId, papeis: depois, alterado: true };
+    return { id: contaId, papeis: depois, alterado: true, acessoAdministrador: acessoAdmin };
   }
 
   async contarAdminsAtivos(): Promise<number> {
