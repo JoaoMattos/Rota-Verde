@@ -55,7 +55,8 @@ const AdminAjustes = ({ user, aoAbrirConta }) => {
                                     ))}
                                 </div>
                                 <p className="adm-src" style={{ padding: '0 16px 12px' }}>
-                                    Novo administrador só pelo servidor: <code>npm run admin:criar</code>. O painel não dá esse papel a ninguém.
+                                    Para dar ou tirar acesso de administrador: tela Contas → a conta → "Acesso de administrador", com motivo.
+                                    Sempre fica ao menos um administrador ativo, e ninguém retira o próprio acesso.
                                 </p>
                             </section>
                             <section className="adm-p">
@@ -99,7 +100,7 @@ const AdminAjustes = ({ user, aoAbrirConta }) => {
                     </section>
 
                     <section className="adm-p">
-                        <div className="adm-ph">Papéis que o painel pode dar ou tirar</div>
+                        <div className="adm-ph">Papéis que o painel pode dar ou tirar <small>o de administrador exige motivo</small></div>
                         <div className="adm-pad">
                             {d.papeisEditaveis.map(p => <span key={p} className="adm-tag x" style={{ marginRight: 6 }}>{ADM_PAPEIS[p] || p}</span>)}
                         </div>

@@ -71,6 +71,7 @@
         'js/components/AdminAuditoria.jsx',
         'js/components/AdminSaude.jsx',
         'js/components/AdminFinanceiro.jsx',
+        'js/components/AdminAnuncios.jsx',
         'js/components/AdminPedidos.jsx',
         'js/components/AdminContas.jsx',
         'js/components/AdminLogs.jsx',

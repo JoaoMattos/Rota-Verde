@@ -986,6 +986,55 @@ const fakeApi = {
 
     baixarAdminPedidosCsv: async (filtros) => baixarCsvAdmin(`/admin/pedidos/exportar${montarQueryAdmin(filtros)}`, 'pedidos'),
 
+    // Varre as compras e acerta os pedidos agora (o painel já faz isso sozinho
+    // no máximo uma vez por minuto; o botão serve para não esperar).
+    sincronizarAdminPedidos: async () => {
+        const response = await fetch(`${API_BASE_URL}/admin/pedidos/sincronizar`, {
+            method: 'POST',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // NF-e (XML) ou MTR (JSON) do pedido, como arquivo para salvar. A API
+    // devolve o conteúdo embrulhado com o aviso de simulação; o arquivo sai
+    // com o nome padrão do documento.
+    baixarDocumentoDoPedido: async (pedidoId, documentoId) => {
+        const response = await fetch(
+            `${API_BASE_URL}/admin/pedidos/${encodeURIComponent(pedidoId)}/documentos/${encodeURIComponent(documentoId)}`,
+            { headers: getAuthHeaders() }
+        );
+        const doc = await handleResponse(response);
+        return {
+            blob: new Blob([doc.conteudo], { type: doc.contentType || 'text/plain;charset=utf-8' }),
+            nomeArquivo: doc.nomeArquivo || `documento-${documentoId}.txt`
+        };
+    },
+
+    // O impresso em PDF (DANFE ou MTR), gerado na hora pela API.
+    baixarPdfDoPedido: async (pedidoId, documentoId) =>
+        baixarArquivoAdmin(
+            `/admin/pedidos/${encodeURIComponent(pedidoId)}/documentos/${encodeURIComponent(documentoId)}/pdf`,
+            `documento-${documentoId}.pdf`
+        ),
+
+    // ----- Anúncios (coletas), com ou sem compra -----
+    getAdminAnuncios: async (filtros) => {
+        const response = await fetch(`${API_BASE_URL}/admin/anuncios${montarQueryAdmin(filtros)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    getAdminAnuncio: async (id) => {
+        const response = await fetch(`${API_BASE_URL}/admin/anuncios/${encodeURIComponent(id)}`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    baixarAdminAnunciosCsv: async (filtros) => baixarCsvAdmin(`/admin/anuncios/exportar${montarQueryAdmin(filtros)}`, 'anuncios'),
+
     // ----- Contas -----
     getAdminContas: async (filtros) => {
         const response = await fetch(`${API_BASE_URL}/admin/contas${montarQueryAdmin(filtros)}`, {
@@ -1010,11 +1059,13 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
-    alterarPapeisConta: async (id, papeis) => {
+    // `motivo` é obrigatório quando a edição concede ou retira o acesso de
+    // administrador; nos papéis de operação, pode ir vazio.
+    alterarPapeisConta: async (id, papeis, motivo) => {
         const response = await fetch(`${API_BASE_URL}/admin/contas/${encodeURIComponent(id)}/papeis`, {
             method: 'PATCH',
             headers: getAuthHeaders(),
-            body: JSON.stringify({ papeis: papeis })
+            body: JSON.stringify({ papeis: papeis, motivo: motivo || undefined })
         });
         return await handleResponse(response);
     },
@@ -1053,6 +1104,12 @@ const fakeApi = {
 // com a data. Mesmo comportamento de baixarAdminAuditoriaCsv, para as três
 // exportações do painel saírem iguais.
 async function baixarCsvAdmin(caminho, prefixo) {
+    return baixarArquivoAdmin(caminho, `${prefixo}-${new Date().toISOString().slice(0, 10)}.csv`);
+}
+
+// Qualquer arquivo do painel (CSV, PDF): { blob, nomeArquivo }, com o nome
+// tirado do Content-Disposition quando a API manda.
+async function baixarArquivoAdmin(caminho, nomePadrao) {
     const response = await fetch(`${API_BASE_URL}${caminho}`, { headers: getAuthHeaders() });
     if (!response.ok) {
         const corpo = await response.json().catch(() => null);
@@ -1061,7 +1118,7 @@ async function baixarCsvAdmin(caminho, prefixo) {
     }
     const disposicao = response.headers.get('Content-Disposition') || '';
     const achado = /filename\s*=\s*"?([^";]+)"?/i.exec(disposicao);
-    const nomeArquivo = achado ? achado[1] : `${prefixo}-${new Date().toISOString().slice(0, 10)}.csv`;
+    const nomeArquivo = achado ? achado[1] : nomePadrao;
     return { blob: await response.blob(), nomeArquivo };
 }
 

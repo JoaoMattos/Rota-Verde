@@ -234,6 +234,25 @@ const AdminStatusPedido = ({ status }) => {
     return <span className={`adm-tag ${info.cor}`}>{info.rotulo}</span>;
 };
 
+// Status do PEDIDO (a compra), na ordem do fluxo. Espelha ROTULO_STATUS de
+// api/src/pedidos/fluxo.ts; as cores agrupam: âmbar espera alguém, azul e
+// ciano em andamento, verde concluído, vermelho cancelado.
+const ADM_STATUS_VENDA = {
+    aguardando_agendamento:    { rotulo: 'Aguardando agendamento', cor: 'a' },
+    aguardando_aceite:         { rotulo: 'Aguardando aceite do vendedor', cor: 'a' },
+    aguardando_pagamento:      { rotulo: 'Aguardando pagamento', cor: 'a' },
+    aguardando_transportadora: { rotulo: 'Aguardando transportadora', cor: 'a' },
+    pronto_para_coleta:        { rotulo: 'Pronto para coleta', cor: 'b' },
+    em_transporte:             { rotulo: 'Em transporte', cor: 'c' },
+    concluido:                 { rotulo: 'Concluído', cor: 'g' },
+    cancelado:                 { rotulo: 'Cancelado', cor: 'r' }
+};
+
+const AdminStatusVenda = ({ status }) => {
+    const info = ADM_STATUS_VENDA[status] || { rotulo: status, cor: 'x' };
+    return <span className={`adm-tag ${info.cor}`}>{info.rotulo}</span>;
+};
+
 // Tom da situação HTTP: verde 2xx, âmbar 4xx, vermelho 5xx. O texto mostra o
 // código, então a cor nunca é a única pista.
 const admTomDoStatus = (status) => (status >= 500 ? 'r' : status >= 400 ? 'a' : status >= 300 ? 'b' : 'g');
