@@ -560,16 +560,60 @@ Future<bool> mostrarProposta(
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     barrierColor: context.j.dim,
-    builder: (_) => _PropostaSheet(oferta: oferta, servicos: servicos),
+    builder: (_) => _PropostaSheet(
+      coletaId: oferta.id,
+      titulo: oferta.titulo,
+      anunciadoCentavos: oferta.precoCentavos,
+      servicos: servicos,
+    ),
+  );
+  return enviou ?? false;
+}
+
+/// Nova rodada de uma proposta que o vendedor recusou: o servidor aceita até
+/// um limite de rodadas por negociação, ligadas pela proposta anterior
+/// ([negociacaoPaiId]). Devolve `true` se a nova proposta foi enviada.
+Future<bool> mostrarNovaRodada(
+  BuildContext context, {
+  required int coletaId,
+  required String titulo,
+  required int negociacaoPaiId,
+  int? anunciadoCentavos,
+}) async {
+  final servicos = AppScope.of(context);
+  final enviou = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: context.j.dim,
+    builder: (_) => _PropostaSheet(
+      coletaId: coletaId,
+      titulo: titulo,
+      anunciadoCentavos: anunciadoCentavos,
+      servicos: servicos,
+      negociacaoPaiId: negociacaoPaiId,
+    ),
   );
   return enviou ?? false;
 }
 
 class _PropostaSheet extends StatefulWidget {
-  const _PropostaSheet({required this.oferta, required this.servicos});
+  const _PropostaSheet({
+    required this.coletaId,
+    required this.titulo,
+    required this.anunciadoCentavos,
+    required this.servicos,
+    this.negociacaoPaiId,
+  });
 
-  final Oferta oferta;
+  final int coletaId;
+  final String titulo;
+  final int? anunciadoCentavos;
   final AppServices servicos;
+
+  /// A proposta recusada que esta nova rodada continua, ou `null` na primeira.
+  final int? negociacaoPaiId;
 
   @override
   State<_PropostaSheet> createState() => _PropostaSheetState();
@@ -602,11 +646,12 @@ class _PropostaSheetState extends State<_PropostaSheet> {
     });
     try {
       await widget.servicos.compras.criarProposta(
-        widget.oferta.id,
+        widget.coletaId,
         valorProposto: centavos,
         justificativa: _justificativa.text.trim().isEmpty
             ? null
             : _justificativa.text.trim(),
+        negociacaoPaiId: widget.negociacaoPaiId,
       );
       if (!mounted) return;
       showJToast(
@@ -625,7 +670,7 @@ class _PropostaSheetState extends State<_PropostaSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.j;
-    final anunciado = widget.oferta.precoCentavos;
+    final anunciado = widget.anunciadoCentavos;
     final valor = _centavos;
     String? diferenca;
     if (valor != null && valor > 0 && anunciado != null && anunciado > 0) {
@@ -646,8 +691,10 @@ class _PropostaSheetState extends State<_PropostaSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               JSheetHeader(
-                title: 'Enviar proposta',
-                subtitle: widget.oferta.titulo,
+                title: widget.negociacaoPaiId == null
+                    ? 'Enviar proposta'
+                    : 'Nova proposta',
+                subtitle: widget.titulo,
                 onClose: () => Navigator.of(context).pop(false),
               ),
               Flexible(

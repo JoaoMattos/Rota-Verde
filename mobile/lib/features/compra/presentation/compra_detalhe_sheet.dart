@@ -17,6 +17,7 @@ import '../../mapa/data/oferta.dart';
 import '../data/etapa_compra.dart';
 import '../data/pagamento.dart';
 import 'compra_acoes.dart';
+import 'documentos_sheet.dart';
 
 /// O ícone e o tom de cada etapa, para o quadrinho do card e do detalhe.
 IconData iconeDaEtapa(EtapaCompra e, {bool pago = false}) => switch (e) {
@@ -83,6 +84,12 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
     SituacaoPagamento.emCustodia || SituacaoPagamento.liberado => true,
     _ => false,
   };
+
+  /// Os documentos nascem quando o valor entra em custódia.
+  bool get _temDocumentos =>
+      (etapa == EtapaCompra.pagamento && _pago) ||
+      etapa == EtapaCompra.aCaminho ||
+      etapa == EtapaCompra.concluida;
 
   @override
   void initState() {
@@ -264,6 +271,22 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
                           ),
                       ],
                     ),
+                    if (_temDocumentos) ...[
+                      const SizedBox(height: 10),
+                      JCells(
+                        solid: true,
+                        children: [
+                          JRow(
+                            title: 'Documentos',
+                            subtitle: 'NF-e e MTR desta compra',
+                            chevron: true,
+                            onTap: () => unawaited(
+                              mostrarDocumentos(context, oferta: o),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     const JSectionFooter(
                       'O valor do lote é o preço do lote inteiro. Frete e taxa '
@@ -368,6 +391,14 @@ class _Acoes extends StatelessWidget {
             text:
                 'Quando o material chegar, a confirmação do recebimento, com '
                 'foto, libera o pagamento ao vendedor.',
+          ),
+        );
+        botoes.add(
+          JButton(
+            'Confirmar recebimento',
+            size: JButtonSize.capsule,
+            icon: Icons.photo_camera_rounded,
+            onPressed: aoAgir,
           ),
         );
       case EtapaCompra.cancelada:

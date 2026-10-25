@@ -12,6 +12,8 @@ import 'api/endpoints/notificacoes_api.dart';
 import 'api/endpoints/pagamentos_api.dart';
 import 'api/endpoints/preferencias_api.dart';
 import 'api/endpoints/transporte_api.dart';
+import 'device/compartilhador.dart';
+import 'device/seletor_de_foto.dart';
 import 'theme/theme_controller.dart';
 
 /// Tudo o que as telas precisam para falar com o servidor e com o aparelho,
@@ -19,7 +21,14 @@ import 'theme/theme_controller.dart';
 /// receber controlador por controlador, e os testes entregam um
 /// [AppServices] com cliente de mentira.
 class AppServices {
-  AppServices({required this.client, required this.auth, required this.theme});
+  AppServices({
+    required this.client,
+    required this.auth,
+    required this.theme,
+    SeletorDeFoto? seletorDeFoto,
+    Compartilhador? compartilhador,
+  }) : seletorDeFoto = seletorDeFoto ?? SeletorDeFotoDoAparelho(),
+       compartilhador = compartilhador ?? const CompartilhadorDoSistema();
 
   /// Monta a partir do controlador de login, que já carrega o cliente da API.
   factory AppServices.from(AuthController auth, ThemeController theme) =>
@@ -28,6 +37,12 @@ class AppServices {
   final ApiClient client;
   final AuthController auth;
   final ThemeController theme;
+
+  /// Câmera e galeria (foto do recebimento).
+  final SeletorDeFoto seletorDeFoto;
+
+  /// Folha de compartilhamento do sistema (PDF e arquivos dos documentos).
+  final Compartilhador compartilhador;
 
   late final ColetasApi coletas = ColetasApi(client);
   late final ComprasApi compras = ComprasApi(client);

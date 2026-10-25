@@ -7,6 +7,7 @@ import 'package:rota_verde/core/ui/nav.dart';
 import 'package:rota_verde/features/navigation/controllers/navigation_controller.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
 import 'package:rota_verde/features/shell/widgets/app_shell.dart';
+import 'package:rota_verde/features/shell/widgets/navegacao_do_shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/app_harness.dart';
@@ -178,6 +179,40 @@ void main() {
       await tester.pumpAndSettle();
       // É melhor uma barra curta do que nenhuma: Mapa, Mensagens e Mais.
       expect(_rotulos(tester), ['Mapa', 'Mensagens', 'Mais']);
+    });
+
+    testWidgets('uma aba publica o selo de pendências no próprio ícone', (
+      tester,
+    ) async {
+      usarTelaDeCelular(tester);
+      final h = await AppHarness.criar(roles: [UserRole.comprador]);
+      addTearDown(h.dispose);
+      await tester.pumpWidget(
+        h.app(
+          // O `context` do builder é o da casca, acima do escopo: a aba pede o
+          // escopo ao próprio contexto, como a tela de Comprar faz.
+          abaBuilder: (context, aba, usuario) => Builder(
+            builder: (dentro) => Center(
+              child: GestureDetector(
+                onTap: () =>
+                    NavegacaoDoShell.maybeOf(dentro)!.definirSelo(aba, 3),
+                child: Text('Publicar ${aba.name}'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder seloDoIcone(String numero) => find.descendant(
+        of: find.byType(JTabBar),
+        matching: find.text(numero),
+      );
+      expect(seloDoIcone('3'), findsNothing);
+
+      // Só a aba Mapa está na frente; o selo vai para o ícone dela.
+      await tester.tap(find.text('Publicar mapa'));
+      await tester.pumpAndSettle();
+      expect(seloDoIcone('3'), findsOneWidget);
     });
 
     testWidgets('cada aba guarda o seu estado ao trocar de aba', (

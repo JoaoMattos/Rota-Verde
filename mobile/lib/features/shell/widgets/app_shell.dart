@@ -57,6 +57,14 @@ class _AppShellState extends State<AppShell> {
   Modo? _modo;
   String? _erro;
 
+  /// Selos de pendências que as abas publicam (o de Comprar, por exemplo).
+  final Map<AbaId, int> _selos = {};
+
+  void _definirSelo(AbaId aba, int quantidade) {
+    if ((_selos[aba] ?? 0) == quantidade || !mounted) return;
+    setState(() => _selos[aba] = quantidade);
+  }
+
   String get _chave => 'navegacao.modo_ativo.${widget.user.id}';
 
   @override
@@ -71,7 +79,10 @@ class _AppShellState extends State<AppShell> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.user.id != widget.user.id ||
         !listEquals(oldWidget.roles, widget.roles)) {
-      if (oldWidget.user.id != widget.user.id) _modo = null;
+      if (oldWidget.user.id != widget.user.id) {
+        _modo = null;
+        _selos.clear();
+      }
       _resolver();
       _nav.reset();
       if (oldWidget.user.id != widget.user.id) unawaited(_restaurar());
@@ -172,6 +183,7 @@ class _AppShellState extends State<AppShell> {
                       final i = abas.indexWhere((a) => a.id == id);
                       if (i >= 0) _nav.selectTab(i);
                     },
+                    definirSelo: _definirSelo,
                     child: IndexedStack(
                       key: ValueKey((widget.user.id, modo)),
                       index: indice,
@@ -200,6 +212,7 @@ class _AppShellState extends State<AppShell> {
                           label: aba.label,
                           icon: aba.icon,
                           selectedIcon: aba.selectedIcon,
+                          badge: _selos[aba.id] ?? 0,
                         ),
                     ],
                     index: indice,

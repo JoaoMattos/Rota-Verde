@@ -64,7 +64,11 @@ class ServidorDeMentira {
       baseUrl: 'https://example.test/api',
       client: MockClient((request) async {
         final caminho = request.url.path.replaceFirst('/api/', '');
-        if (caminho == 'documentos/provedor') {
+        // `documentos/provedor` é também o ping que acorda o servidor: sem rota
+        // registrada ele só responde `{}`; com ela, vale a do teste (e fica
+        // registrado, o ping inclusive).
+        if (caminho == 'documentos/provedor' &&
+            !_rotas.containsKey('GET documentos/provedor')) {
           return http.Response('{}', 200);
         }
         Object? corpo;

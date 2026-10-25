@@ -71,6 +71,10 @@ class ComprasApi {
     negociacaoPaiId: negociacaoPaiId,
   );
 
+  /// O fechamento da compra (valores gravados). Só existe depois de finalizada.
+  Future<dynamic> getTransacao(int coletaId) =>
+      _client.get('compras/$coletaId/transacao');
+
   /// Minhas propostas não equivale a minhas compras concluídas/diretas.
   Future<dynamic> getMinhasCompras() => Future.error(
     const ApiException(

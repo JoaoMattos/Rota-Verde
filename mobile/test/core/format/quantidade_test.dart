@@ -128,4 +128,23 @@ void main() {
       expect(textoPorKg(100, '100 t'), isNull);
     });
   });
+
+  group('pesoDigitado: o campo "peso real recebido (kg)"', () {
+    test('lê milhar, vírgula decimal e número simples', () {
+      expect(pesoDigitado('1.184'), 1184);
+      expect(pesoDigitado('1184'), 1184);
+      expect(pesoDigitado('1.184,5'), 1184.5);
+      expect(pesoDigitado('2,5'), 2.5);
+      expect(pesoDigitado('  80  '), 80);
+    });
+
+    test('vazio, texto, zero e negativo não são peso', () {
+      expect(pesoDigitado(''), isNull);
+      expect(pesoDigitado('uns mil'), isNull);
+      expect(pesoDigitado('1.184 kg'), isNull);
+      expect(pesoDigitado('0'), isNull);
+      expect(pesoDigitado('-5'), isNull);
+      expect(pesoDigitado('1,2,3'), isNull);
+    });
+  });
 }

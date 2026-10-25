@@ -38,7 +38,14 @@ class Proposta {
     this.quantidade,
     this.expiraEm,
     this.criadoEm,
+    this.coletaStatus,
+    this.aceitaProposta = true,
   });
+
+  /// Quantas rodadas uma negociação tem, como o servidor impõe
+  /// (`MAX_RODADAS_NEGOCIACAO`). A lista não traz o limite, então o app o
+  /// conhece; se o servidor mudar, a recusa dele aparece na tela.
+  static const maximoDeRodadas = 5;
 
   final int id;
   final int coletaId;
@@ -55,6 +62,20 @@ class Proposta {
   final String? quantidade;
   final DateTime? expiraEm;
   final DateTime? criadoEm;
+
+  /// Situação do anúncio (`disponivel`, `negociando`, `agendada`…).
+  final String? coletaStatus;
+
+  /// O anúncio aceita proposta (não é de preço fixo puro).
+  final bool aceitaProposta;
+
+  /// A proposta foi recusada e dá para tentar outra: o anúncio continua aberto,
+  /// aceita proposta e a negociação ainda não esgotou as rodadas.
+  bool get podeNovaRodada =>
+      status == StatusProposta.recusada &&
+      aceitaProposta &&
+      (coletaStatus == 'disponivel' || coletaStatus == 'negociando') &&
+      rodada < maximoDeRodadas;
 
   factory Proposta.fromJson(Map<String, dynamic> json) {
     final coleta = (json['coleta'] as Map?)?.cast<String, dynamic>();
@@ -83,6 +104,8 @@ class Proposta {
       criadoEm: json['criadoEm'] is String
           ? DateTime.tryParse(json['criadoEm'] as String)?.toLocal()
           : null,
+      coletaStatus: coleta?['status'] as String?,
+      aceitaProposta: coleta?['modeloPreco'] != 'fixo',
     );
   }
 }

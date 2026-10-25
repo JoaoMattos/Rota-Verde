@@ -92,7 +92,7 @@ class _PagamentoFolha extends StatelessWidget {
                     subtitle:
                         oferta.titulo +
                         (total == null ? '' : ' · ${brl(total)}'),
-                    tag: const SimuladoTag(),
+                    tag: c.simulado ? const SimuladoTag() : null,
                     onClose: () {
                       if (c.etapa != EtapaDoPagamento.processando) {
                         Navigator.of(context).pop();

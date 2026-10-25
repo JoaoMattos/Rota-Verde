@@ -121,6 +121,20 @@ _Lidos? _ler(Object? texto) {
   return (total: arredondado > 0 ? arredondado : null, houveFaixa: houveFaixa);
 }
 
+/// O peso, em kg, que a pessoa digitou num campo ("1.184", "1184,5", "2,5"),
+/// ou `null` se está vazio, não é número ou não passa de zero. Sem unidade: o
+/// campo já diz que é em kg.
+double? pesoDigitado(String texto) {
+  final t = texto.trim();
+  if (!RegExp(r'^\d[\d.,]*$').hasMatch(t)) return null;
+  try {
+    final v = _numeroEmPortugues(t);
+    return v > 0 && v.isFinite ? v : null;
+  } on FormatException {
+    return null;
+  }
+}
+
 /// "1.500" e "1.500,5" têm ponto de milhar; "1,5" tem vírgula decimal; "1.5",
 /// sem grupo de três depois do ponto, é decimal escrito à moda inglesa.
 double _numeroEmPortugues(String texto) {

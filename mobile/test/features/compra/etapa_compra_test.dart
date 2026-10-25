@@ -66,6 +66,7 @@ void main() {
       expect(EtapaCompra.cancelada.pedeAcao, isFalse);
       expect(EtapaCompra.aguardandoVendedor.acao, isNull);
       expect(EtapaCompra.pagamento.acao, 'Pagar');
+      expect(EtapaCompra.aCaminho.acao, 'Confirmar recebimento');
     });
   });
 

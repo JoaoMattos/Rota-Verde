@@ -81,6 +81,11 @@ class PagamentoController extends ChangeNotifier {
     return _resumo?.totalCompradorCentavos;
   }
 
+  /// A tarja SIMULADO vale enquanto o servidor não disser que o provedor é
+  /// real. Sem resposta (provedor e cobrança desconhecidos), a tarja fica: é o
+  /// lado seguro.
+  bool get simulado => _pagamento?.simulado ?? _provedor?.simulado ?? true;
+
   /// Os meios que o provedor aceita (e, sem provedor carregado, os três).
   List<MeioDePagamento> get meiosAceitos {
     final m = _provedor?.meios ?? const [];

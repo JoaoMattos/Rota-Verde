@@ -39,6 +39,7 @@ enum EtapaCompra {
     escolherData => 'Escolher data',
     escolherEntrega => 'Escolher entrega',
     pagamento => 'Pagar',
+    aCaminho => 'Confirmar recebimento',
     _ => null,
   };
 

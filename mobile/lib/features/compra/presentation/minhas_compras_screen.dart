@@ -19,6 +19,7 @@ import '../data/etapa_compra.dart';
 import '../data/proposta.dart';
 import 'compra_acoes.dart';
 import 'compra_detalhe_sheet.dart';
+import 'compra_sheets.dart';
 import 'minhas_compras_controller.dart';
 
 /// A aba Comprar (módulo 5): o que a pessoa comprou e propôs. Cada card diz em
@@ -48,10 +49,21 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
   MinhasComprasController? _c;
   Timer? _timer;
   int _aba = 0;
+  NavegacaoDoShell? _shell;
+  int _seloPublicado = 0;
+
+  /// Publica no ícone da aba quantas compras pedem uma ação da pessoa.
+  void _publicarSelo() {
+    final n = _c!.pedemAcao;
+    if (n == _seloPublicado) return;
+    _seloPublicado = n;
+    _shell?.definirSelo(AbaId.comprar, n);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _shell = NavegacaoDoShell.maybeOf(context);
     if (_c != null) return;
     final s = AppScope.of(context);
     _c = MinhasComprasController(
@@ -59,7 +71,7 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
       coletas: s.coletas,
       compras: s.compras,
       pagamentos: s.pagamentos,
-    );
+    )..addListener(_publicarSelo);
     unawaited(_c!.carregar());
     unawaited(_c!.carregarPropostas());
     final intervalo = widget.atualizarACada;
@@ -96,6 +108,17 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
       aoVerOMapa: NavegacaoDoShell.maybeOf(context) == null ? null : _verOMapa,
     );
     if (mudou && mounted) await _c!.carregar(silencioso: true);
+  }
+
+  Future<void> _novaRodada(Proposta p) async {
+    final enviou = await mostrarNovaRodada(
+      context,
+      coletaId: p.coletaId,
+      titulo: p.titulo,
+      negociacaoPaiId: p.id,
+      anunciadoCentavos: p.anunciadoCentavos,
+    );
+    if (enviou && mounted) await _c!.carregarPropostas();
   }
 
   Future<void> _agir(Oferta o) async {
@@ -274,7 +297,13 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
       ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: _margemDaLista,
-        children: [for (final pr in c.propostas) _CartaoDeProposta(pr)],
+        children: [
+          for (final pr in c.propostas)
+            _CartaoDeProposta(
+              pr,
+              aoNovaRodada: () => unawaited(_novaRodada(pr)),
+            ),
+        ],
       ),
     );
   }
@@ -403,9 +432,10 @@ class _CartaoDeCompra extends StatelessWidget {
 
 /// O card de uma proposta enviada (tela 5.3).
 class _CartaoDeProposta extends StatelessWidget {
-  const _CartaoDeProposta(this.proposta);
+  const _CartaoDeProposta(this.proposta, {required this.aoNovaRodada});
 
   final Proposta proposta;
+  final VoidCallback aoNovaRodada;
 
   @override
   Widget build(BuildContext context) {
@@ -463,6 +493,8 @@ class _CartaoDeProposta extends StatelessWidget {
             _Linha('Você propôs', brl(pr.valorCentavos), forte: true),
             if (pr.anunciadoCentavos != null)
               _Linha('Anunciado', brl(pr.anunciadoCentavos!)),
+            if (pr.rodada > 1)
+              _Linha('Rodada', '${pr.rodada} de ${Proposta.maximoDeRodadas}'),
             if (pr.status == StatusProposta.contraProposta)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -471,6 +503,22 @@ class _CartaoDeProposta extends StatelessWidget {
                   style: AppTypography.bodySmall.copyWith(color: p.fg2),
                 ),
               ),
+            if (pr.podeNovaRodada) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'O vendedor recusou este valor. Você pode propor outro.',
+                  style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                ),
+              ),
+              const SizedBox(height: 10),
+              JButton(
+                'Enviar nova proposta',
+                kind: JButtonKind.tonal,
+                size: JButtonSize.medium,
+                onPressed: aoNovaRodada,
+              ),
+            ],
           ],
         ),
       ),

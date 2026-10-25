@@ -1,77 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rota_verde/core/api/models/user.dart';
-import 'package:rota_verde/core/app_scope.dart';
 import 'package:rota_verde/core/ui/buttons.dart';
 import 'package:rota_verde/core/ui/fields.dart';
-import 'package:rota_verde/features/compra/presentation/minhas_compras_screen.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
-import 'package:rota_verde/features/shell/widgets/navegacao_do_shell.dart';
 
-import '../../support/app_harness.dart';
+import '../../support/compras_de_mentira.dart';
 import '../../support/fontes.dart';
-import '../../support/ofertas.dart';
 import '../../support/servidor_de_mentira.dart';
-
-/// Coleta no formato do servidor (valores em reais, como o `MoneyCodec` espera).
-Map<String, dynamic> coleta(
-  int id, {
-  required String status,
-  required String titulo,
-  String? logistica,
-  String? agendadaPara,
-  int? comprador = 1,
-}) => ofertaJson(
-  id: id,
-  titulo: titulo,
-  status: status,
-  preco: 2220,
-  frete: 180,
-  compradorId: comprador,
-  tipoLogistica: logistica,
-  agendadaPara: agendadaPara,
-  atualizadoEm: '2026-10-25T${10 + id}:00:00.000Z',
-);
-
-Map<String, dynamic> resumo() => {
-  'resumoFinanceiro': {
-    'valorMaterial': '2220.00',
-    'freteCobrado': '180.00',
-    'comissaoComprador': '22.20',
-    'totalComprador': '2422.20',
-  },
-  'valorAPagar': '2422.20',
-  'proximaEtapa': 'pagamento',
-};
-
-Map<String, dynamic> cobranca(
-  int coletaId, {
-  String situacao = 'aguardando',
-  String meio = 'pix',
-  String? motivo,
-}) => {
-  'id': 70 + coletaId,
-  'coletaId': coletaId,
-  'situacao': situacao,
-  'meio': meio,
-  'simulado': true,
-  'valorMaterial': '2220.00',
-  'valorFrete': '180.00',
-  'comissaoComprador': '22.20',
-  'valorTotal': '2422.20',
-  if (meio == 'pix') 'pixCopiaECola': 'SIMULACAO-00020126580014br.gov.bcb.pix',
-  if (motivo != null) 'motivoRecusa': motivo,
-};
 
 void main() {
   setUpAll(cargarFontes);
-
-  const usuario = User(
-    id: 1,
-    nomeCompleto: 'Ana Souza',
-    email: 'ana@example.test',
-    roles: [UserRole.comprador],
-  );
 
   late ServidorDeMentira servidor;
 
@@ -80,28 +18,8 @@ void main() {
 
   Future<void> abrir(
     WidgetTester tester,
-    List<Map<String, dynamic>> coletas,
-  ) async {
-    servidor.json('GET coletas', {'data': coletas});
-    usarTelaDeCelular(tester);
-    final h = await AppHarness.criar(entrar: false);
-    addTearDown(h.dispose);
-    final cliente = servidor.cliente();
-    addTearDown(cliente.close);
-    final servicos = AppServices(client: cliente, auth: h.auth, theme: h.theme);
-    await tester.pumpWidget(
-      h.appCom(
-        NavegacaoDoShell(
-          irPara: abasPedidas.add,
-          child: const Scaffold(
-            body: MinhasComprasScreen(usuario: usuario, atualizarACada: null),
-          ),
-        ),
-        servicos: servicos,
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
+    List<Map<String, dynamic>>? coletas,
+  ) => abrirMinhasCompras(tester, servidor, coletas, irPara: abasPedidas.add);
 
   setUp(() {
     abasPedidas = [];
@@ -241,18 +159,7 @@ void main() {
 
     testWidgets('erro de rede mostra o motivo e tenta de novo', (tester) async {
       servidor.erro('GET coletas', 'Sessão expirada.', status: 403);
-      usarTelaDeCelular(tester);
-      final h = await AppHarness.criar(entrar: false);
-      addTearDown(h.dispose);
-      final cliente = servidor.cliente();
-      addTearDown(cliente.close);
-      await tester.pumpWidget(
-        h.appCom(
-          const MinhasComprasScreen(usuario: usuario, atualizarACada: null),
-          servicos: AppServices(client: cliente, auth: h.auth, theme: h.theme),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await abrir(tester, null);
 
       expect(find.text('Não foi possível carregar'), findsOneWidget);
       expect(find.text('Sessão expirada.'), findsOneWidget);
