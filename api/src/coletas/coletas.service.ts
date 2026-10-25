@@ -291,14 +291,22 @@ export class ColetasService {
    * não pode impedir a publicação do card, já que o valor que vale para a
    * operação é o que o vendedor informou.
    */
-  private sugerirFrete(materiais: any[], cepOrigem?: string): number | null {
+  private sugerirFrete(
+    materiais: any[],
+    cepOrigem?: string,
+    quantidadeEstimada?: string,
+  ): number | null {
     try {
+      // A quantidade aproximada vai junto pelo mesmo motivo que vai na tela:
+      // sem ela, o que fica gravado seria a conta com o peso padrão, diferente
+      // da sugestão que o vendedor viu.
       const { valorSugerido } = this.frete.sugerir({
         materiais: (materiais ?? []).map((m: any) => ({
           categoria: m.categoria,
           quantidadeEstimadaKg: m.quantidadeEstimadaKg ?? null,
         })),
         cepOrigem: cepOrigem ?? null,
+        quantidadeEstimada: quantidadeEstimada ?? null,
       });
       return valorSugerido;
     } catch (erro: any) {
@@ -410,7 +418,11 @@ export class ColetasService {
     coletaData.latOrigem = origem.latitude;
     coletaData.lngOrigem = origem.longitude;
 
-    const freteSugerido = this.sugerirFrete(materiais, cepOrigem);
+    const freteSugerido = this.sugerirFrete(
+      materiais,
+      cepOrigem,
+      coletaData.quantidadeEstimada,
+    );
 
     const coleta = await this.prisma.coleta.create({
       data: {
