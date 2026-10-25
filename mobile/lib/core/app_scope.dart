@@ -12,6 +12,7 @@ import 'api/endpoints/notificacoes_api.dart';
 import 'api/endpoints/pagamentos_api.dart';
 import 'api/endpoints/preferencias_api.dart';
 import 'api/endpoints/transporte_api.dart';
+import 'cep/cep_service.dart';
 import 'device/compartilhador.dart';
 import 'device/seletor_de_foto.dart';
 import 'theme/theme_controller.dart';
@@ -27,8 +28,10 @@ class AppServices {
     required this.theme,
     SeletorDeFoto? seletorDeFoto,
     Compartilhador? compartilhador,
+    CepService? cep,
   }) : seletorDeFoto = seletorDeFoto ?? SeletorDeFotoDoAparelho(),
-       compartilhador = compartilhador ?? const CompartilhadorDoSistema();
+       compartilhador = compartilhador ?? const CompartilhadorDoSistema(),
+       cep = cep ?? CepService();
 
   /// Monta a partir do controlador de login, que já carrega o cliente da API.
   factory AppServices.from(AuthController auth, ThemeController theme) =>
@@ -43,6 +46,9 @@ class AppServices {
 
   /// Folha de compartilhamento do sistema (PDF e arquivos dos documentos).
   final Compartilhador compartilhador;
+
+  /// Consulta de CEP (preenche o endereço do cadastro).
+  final CepService cep;
 
   late final ColetasApi coletas = ColetasApi(client);
   late final ComprasApi compras = ComprasApi(client);

@@ -45,7 +45,9 @@ Map<String, dynamic> ofertaJson({
   'lngOrigem': lng,
   'quantidadeEstimada': quantidade,
   'observacoes': observacoes,
-  'fotos': fotos,
+  // `coleta.fotos` é a prova de recebimento, não a foto do anúncio: o app a
+  // ignora. A foto do anúncio fica em `materiais[].fotos`.
+  'fotos': const <String>[],
   'geradorId': geradorId,
   'gerador': {
     'id': geradorId,
@@ -58,6 +60,7 @@ Map<String, dynamic> ofertaJson({
       'categoria': categoria,
       'descricao': titulo,
       'quantidadeEstimadaKg': pesoKg,
+      'fotos': fotos,
     },
   ],
   'modalidadesEntrega': modalidades,

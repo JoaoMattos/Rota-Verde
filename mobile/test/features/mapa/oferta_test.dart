@@ -24,6 +24,41 @@ void main() {
       expect(Oferta.fromJson(json).precoCentavos, 200000);
     });
 
+    test(
+      'a foto do anúncio vem dos materiais, em lista, texto JSON ou objeto',
+      () {
+        const data = 'data:image/png;base64,AAAA';
+        final json = ofertaJson();
+        (json['materiais'] as List)
+          ..[0]['fotos'] = ['https://x.test/a.jpg', 'ftp://x.test/b.jpg', 42]
+          ..add({
+            'categoria': 'papel',
+            'descricao': 'Papel',
+            'fotos': '[{"url": "$data"}, {"src": "https://x.test/c.png"}, {}]',
+          })
+          ..add({
+            'categoria': 'vidro',
+            'descricao': 'Vidro',
+            'fotos': 'quebrado',
+          });
+
+        expect(Oferta.fromJson(json).fotos, [
+          'https://x.test/a.jpg',
+          data,
+          'https://x.test/c.png',
+        ]);
+      },
+    );
+
+    test(
+      'coleta.fotos é a prova de recebimento e não vira foto do anúncio',
+      () {
+        final json = ofertaJson()..['fotos'] = ['data:image/jpeg;base64,BBBB'];
+
+        expect(Oferta.fromJson(json).fotos, isEmpty);
+      },
+    );
+
     test('só proposta não tem preço', () {
       final o = oferta(modelo: 'negociavel', preco: null);
       expect(o.modeloPreco, ModeloPreco.negociavel);

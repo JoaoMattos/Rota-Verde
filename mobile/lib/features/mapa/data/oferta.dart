@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import '../../../core/format/quantidade.dart';
@@ -220,7 +221,6 @@ class Oferta {
     final gerador = (json['gerador'] as Map?)?.cast<String, dynamic>();
     final precoFinal = json['precoFinal'] as int?;
     final precoSugerido = json['precoSugerido'] as int?;
-    final fotosBrutas = json['fotos'];
     return Oferta(
       id: json['id'] as int,
       status: (json['status'] as String?) ?? 'disponivel',
@@ -232,9 +232,7 @@ class Oferta {
       longitude: _numero(json['lngOrigem']) ?? 0,
       quantidade: json['quantidadeEstimada'] as String?,
       observacoes: json['observacoes'] as String?,
-      fotos: fotosBrutas is List
-          ? fotosBrutas.whereType<String>().toList()
-          : const [],
+      fotos: fotosDosMateriais(json['materiais']),
       materiais: [
         for (final m in (json['materiais'] as List?) ?? const [])
           OfertaMaterial.fromJson((m as Map).cast<String, dynamic>()),
@@ -259,6 +257,45 @@ class Oferta {
       atualizadoEm: _data(json['atualizadoEm']),
     );
   }
+}
+
+/// As fotos de um anúncio: as de `materiais[].fotos`, como a web as lê.
+///
+/// **Não** vêm de `coleta.fotos`: esse campo guarda a prova de recebimento que o
+/// comprador anexa ao concluir a compra, não a foto do anúncio. Cada coluna é
+/// JSON e volta como lista ou como texto com a lista; cada item é o endereço ou
+/// um objeto com `url`/`src`. Só entra endereço `http(s)` ou imagem embutida
+/// (`data:image/`): o resto é ignorado e o card mostra o ícone do material.
+List<String> fotosDosMateriais(Object? materiais) {
+  final fotos = <String>[];
+  if (materiais is! List) return fotos;
+  for (final material in materiais) {
+    if (material is! Map) continue;
+    var itens = material['fotos'];
+    if (itens is String) {
+      try {
+        itens = jsonDecode(itens);
+      } on FormatException {
+        continue;
+      }
+    }
+    if (itens is! List) continue;
+    for (final item in itens) {
+      final endereco = switch (item) {
+        final String s => s,
+        final Map m => (m['url'] ?? m['src']),
+        _ => null,
+      };
+      if (endereco is String &&
+          RegExp(
+            r'^(https?://|data:image/)',
+            caseSensitive: false,
+          ).hasMatch(endereco)) {
+        fotos.add(endereco);
+      }
+    }
+  }
+  return fotos;
 }
 
 double? _numero(Object? valor) {

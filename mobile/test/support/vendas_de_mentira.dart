@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
+import 'package:rota_verde/core/cep/cep_service.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
 import 'package:rota_verde/features/shell/widgets/navegacao_do_shell.dart';
 import 'package:rota_verde/features/vender/presentation/vender_screen.dart';
@@ -96,6 +101,29 @@ Map<String, dynamic> custodiaDa(int coletaId) => {
   'valorTotal': '2422.20',
 };
 
+/// Um serviço de CEP que responde 13015-904 (Campinas) para qualquer CEP, ou
+/// "não encontrado" quando [encontra] é falso. Nenhum teste vai à rede.
+CepService cepDeMentira({bool encontra = true}) => CepService(
+  client: MockClient((_) async {
+    if (!encontra) return http.Response('{}', 404);
+    return http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'cep': '13015904',
+          'address': 'Rua Barão de Jaguara',
+          'district': 'Cambuí',
+          'city': 'Campinas',
+          'state': 'SP',
+          'lat': '-22.9056',
+          'lng': '-47.0608',
+        }),
+      ),
+      200,
+      headers: const {'content-type': 'application/json; charset=utf-8'},
+    );
+  }),
+);
+
 /// Abre a aba Vender com [coletas] e [propostas] no servidor de mentira (o
 /// vendedor é [usuarioVendedor]). `null` deixa a rota que o teste já registrou.
 Future<void> abrirVender(
@@ -105,6 +133,7 @@ Future<void> abrirVender(
   List<Map<String, dynamic>>? propostas,
   void Function(AbaId aba)? irPara,
   void Function(AbaId aba, int quantidade)? definirSelo,
+  CepService? cep,
 }) async {
   if (coletas != null) servidor.json('GET coletas', {'data': coletas});
   if (propostas != null) {
@@ -124,7 +153,12 @@ Future<void> abrirVender(
           body: VenderScreen(usuario: usuarioVendedor, atualizarACada: null),
         ),
       ),
-      servicos: AppServices(client: cliente, auth: h.auth, theme: h.theme),
+      servicos: AppServices(
+        client: cliente,
+        auth: h.auth,
+        theme: h.theme,
+        cep: cep ?? cepDeMentira(),
+      ),
     ),
   );
   await tester.pumpAndSettle();

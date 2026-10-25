@@ -21,6 +21,7 @@ import '../../shell/models/modos.dart';
 import '../../shell/widgets/navegacao_do_shell.dart';
 import '../data/etapa_venda.dart';
 import '../data/proposta_recebida.dart';
+import 'cadastrar_residuo_screen.dart';
 import 'coleta_vendedor_sheet.dart';
 import 'minhas_coletas_controller.dart';
 import 'proposta_recebida_sheet.dart';
@@ -95,6 +96,17 @@ class _VenderScreenState extends State<VenderScreen> {
 
   void _verPropostas() => setState(() => _aba = 1);
 
+  /// Cadastra um resíduo; se publicou, a lista de coletas aparece já com ele.
+  Future<void> _cadastrar() async {
+    final publicou = await mostrarCadastroDeResiduo(
+      context,
+      usuario: widget.usuario,
+    );
+    if (!publicou || !mounted) return;
+    setState(() => _aba = 0);
+    await _c!.carregar(silencioso: true);
+  }
+
   Future<void> _abrirColeta(Oferta o) async {
     final mudou = await mostrarColetaDoVendedor(
       context,
@@ -131,7 +143,20 @@ class _VenderScreenState extends State<VenderScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 8),
-                const JLargeTitle('Vender'),
+                Row(
+                  children: [
+                    const Expanded(child: JLargeTitle('Vender')),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: JCircleButton(
+                        icon: Icons.add_rounded,
+                        tooltip: 'Cadastrar resíduo',
+                        size: 38,
+                        onTap: () => unawaited(_cadastrar()),
+                      ),
+                    ),
+                  ],
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: JSegmented(
