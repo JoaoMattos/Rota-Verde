@@ -7,13 +7,21 @@ import 'package:rota_verde/core/api/api_client.dart';
 
 /// Uma chamada que o aplicativo fez ao servidor de mentira.
 class Chamada {
-  const Chamada(this.metodo, this.caminho, this.corpo);
+  const Chamada(
+    this.metodo,
+    this.caminho,
+    this.corpo, [
+    this.consulta = const {},
+  ]);
 
   final String metodo;
 
   /// Caminho sem o `/api` (`compras/7/agendar`).
   final String caminho;
   final Object? corpo;
+
+  /// Os parâmetros da URL (`?gerador_id=2`).
+  final Map<String, String> consulta;
 
   @override
   String toString() => '$metodo $caminho${corpo == null ? '' : ' $corpo'}';
@@ -73,7 +81,9 @@ class ServidorDeMentira {
         }
         Object? corpo;
         if (request.body.isNotEmpty) corpo = jsonDecode(request.body);
-        chamadas.add(Chamada(request.method, caminho, corpo));
+        chamadas.add(
+          Chamada(request.method, caminho, corpo, request.url.queryParameters),
+        );
         final rota = _rotas['${request.method} $caminho'];
         if (rota == null) {
           return http.Response(

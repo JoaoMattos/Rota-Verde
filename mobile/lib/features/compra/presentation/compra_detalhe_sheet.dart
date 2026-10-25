@@ -91,10 +91,21 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
       etapa == EtapaCompra.aCaminho ||
       etapa == EtapaCompra.concluida;
 
+  bool _iniciou = false;
+
   @override
   void initState() {
     super.initState();
     _cobranca = widget.cobrancaInicial;
+  }
+
+  /// O escopo só pode ser lido depois do `initState`: a consulta da cobrança
+  /// começa na primeira vez que as dependências ficam prontas.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_iniciou) return;
+    _iniciou = true;
     if (etapa == EtapaCompra.pagamento ||
         etapa == EtapaCompra.aCaminho ||
         etapa == EtapaCompra.concluida) {
@@ -103,9 +114,10 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
   }
 
   Future<void> _carregarCobranca() async {
+    final servicos = AppScope.of(context);
     setState(() => _carregandoCobranca = true);
     try {
-      final r = await AppScope.of(context).pagamentos.statusPagamento(o.id);
+      final r = await servicos.pagamentos.statusPagamento(o.id);
       if (!mounted) return;
       setState(() {
         _cobranca = r is Map
@@ -267,7 +279,9 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
                                 ? 'Liberado ao vendedor'
                                 : 'Em custódia',
                             value: brl(_cobranca!.valorTotalCentavos),
-                            trailing: const SimuladoTag(),
+                            trailing: _cobranca!.simulado
+                                ? const SimuladoTag()
+                                : null,
                           ),
                       ],
                     ),

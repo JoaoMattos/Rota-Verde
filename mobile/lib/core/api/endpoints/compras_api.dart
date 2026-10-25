@@ -37,6 +37,22 @@ class ComprasApi {
   /// As propostas que a pessoa enviou (`{ data: [...] }`).
   Future<dynamic> minhasPropostas() => _client.get('compras/minhas-propostas');
 
+  /// As propostas que chegaram nos anúncios da pessoa (`{ data: [...] }`).
+  Future<dynamic> propostasRecebidas() =>
+      _client.get('compras/propostas-recebidas');
+
+  /// O vendedor aceita ou recusa a compra depois de o comprador escolher data e
+  /// hora (ele tem 48 h). Recusar devolve o anúncio ao mapa e estorna, se
+  /// houver valor em custódia.
+  Future<dynamic> responderCompra(
+    int coletaId, {
+    required bool aceitar,
+    String? motivo,
+  }) => _client.patch(
+    'compras/$coletaId/responder-compra',
+    body: {'aceitar': aceitar, if (motivo != null) 'motivo': motivo},
+  );
+
   /// Desfaz a compra enquanto o vendedor não aceitou: a oferta volta ao mapa.
   Future<dynamic> desistir(int coletaId) =>
       _client.patch('compras/$coletaId/desistir');

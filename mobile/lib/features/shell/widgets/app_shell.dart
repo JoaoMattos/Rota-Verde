@@ -13,6 +13,7 @@ import '../../../core/ui/nav.dart';
 import '../../compra/presentation/minhas_compras_screen.dart';
 import '../../mapa/presentation/mapa_screen.dart';
 import '../../navigation/controllers/navigation_controller.dart';
+import '../../vender/presentation/vender_screen.dart';
 import '../models/modos.dart';
 import '../screens/em_breve_screen.dart';
 import '../screens/mais_screen.dart';
@@ -232,6 +233,7 @@ class _AppShellState extends State<AppShell> {
 Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) {
   if (aba == AbaId.mapa) return MapaScreen(usuario: usuario);
   if (aba == AbaId.comprar) return MinhasComprasScreen(usuario: usuario);
+  if (aba == AbaId.vender) return VenderScreen(usuario: usuario);
   final (titulo, icone, tarefa) = switch (aba) {
     AbaId.mapa => ('Mapa', Icons.map_rounded, '#64'),
     AbaId.comprar => ('Comprar', Icons.shopping_bag_rounded, '#66'),

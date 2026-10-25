@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:rota_verde/core/device/seletor_de_foto.dart';
 import 'package:rota_verde/core/ui/buttons.dart';
+import 'package:rota_verde/core/ui/nav.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
 
 import '../../support/compras_de_mentira.dart';
@@ -110,6 +111,13 @@ void main() {
   });
 
   Finder botao(String rotulo) => find.widgetWithText(JButton, rotulo);
+
+  /// A tarja SIMULADO no cabeçalho da folha de cima (o detalhe da compra, por
+  /// baixo, tem a sua própria, a do pagamento).
+  Finder tarjaDaFolha() => find.descendant(
+    of: find.byType(JSheetHeader).last,
+    matching: find.text('SIMULADO'),
+  );
 
   Future<void> tocar(WidgetTester tester, Finder f) async {
     await tester.ensureVisible(f);
@@ -314,6 +322,9 @@ void main() {
       ]);
       await tester.tap(find.text('Lote um'));
       await tester.pumpAndSettle();
+      // A compra concluída consulta a cobrança ao abrir o detalhe (a lista só
+      // consulta as que estão na etapa de pagamento).
+      expect(find.text('Liberado ao vendedor'), findsOneWidget);
       await tocar(tester, find.text('Documentos'));
     }
 
@@ -341,7 +352,7 @@ void main() {
         );
         expect(find.text('Falha na emissão'), findsOneWidget);
         expect(find.text('Órgão fora do ar.'), findsOneWidget);
-        expect(find.text('SIMULADO'), findsOneWidget);
+        expect(tarjaDaFolha(), findsOneWidget);
       },
     );
 
@@ -400,7 +411,7 @@ void main() {
       });
       await abrirDocumentos(tester);
 
-      expect(find.text('SIMULADO'), findsNothing);
+      expect(tarjaDaFolha(), findsNothing);
       expect(find.text('Documentos simulados'), findsNothing);
     });
 

@@ -25,6 +25,16 @@ class ColetasApi {
   Future<dynamic> getDisponibilidades(int coletaId) =>
       _client.get('coletas/$coletaId/disponibilidades');
 
+  /// Move o status de uma coleta (`PATCH /coletas/:id/status`). Pelo app só
+  /// valem `start_transit` (o vendedor põe a carga na rua, depois do pagamento
+  /// em custódia) e `cancel` (anúncio sem comprador): o resto é do fluxo de
+  /// compra.
+  Future<dynamic> alterarStatus(int id, String action, {String? motivo}) =>
+      _client.patch(
+        'coletas/$id/status',
+        body: {'action': action, if (motivo != null) 'motivo': motivo},
+      );
+
   /// Valores monetários do corpo devem ser inteiros em centavos.
   Future<dynamic> createColeta(Map<String, dynamic> data) =>
       _client.post('coletas', body: data);
