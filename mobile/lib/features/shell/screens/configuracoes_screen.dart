@@ -14,7 +14,11 @@ import '../../auth/presentation/screens/change_password_screen.dart';
 /// Configurações (módulo 11, começo): aparência e conta. As demais seções do
 /// desenho (notificações, sessões, privacidade) entram com a tarefa #73.
 class ConfiguracoesScreen extends StatelessWidget {
-  const ConfiguracoesScreen({super.key, required this.user, required this.theme});
+  const ConfiguracoesScreen({
+    super.key,
+    required this.user,
+    required this.theme,
+  });
 
   final User user;
   final ThemeController theme;
@@ -43,7 +47,8 @@ class ConfiguracoesScreen extends StatelessWidget {
                     child: JSegmented(
                       labels: const ['Claro', 'Escuro', 'Sistema'],
                       index: _modos.indexOf(theme.themeMode),
-                      onChanged: (i) => unawaited(theme.setThemeMode(_modos[i])),
+                      onChanged: (i) =>
+                          unawaited(theme.setThemeMode(_modos[i])),
                     ),
                   ),
                 ],

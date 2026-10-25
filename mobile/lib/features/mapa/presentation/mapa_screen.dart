@@ -1,0 +1,589 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../../core/api/models/user.dart';
+import '../../../core/app_scope.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/j_palette.dart';
+import '../../../core/ui/buttons.dart';
+import '../../../core/ui/feedback.dart';
+import '../../../core/ui/fields.dart';
+import '../../../core/ui/glass.dart';
+import '../../../core/ui/lists.dart';
+import '../../../core/ui/mapa_simulado.dart';
+import '../../../core/ui/material_visual.dart';
+import '../../../core/ui/nav.dart';
+import '../../../core/ui/pin.dart';
+import '../../../core/ui/tiles.dart';
+import '../../shell/screens/em_breve_screen.dart';
+import '../data/oferta.dart';
+import '../data/ofertas_repository.dart';
+import 'mapa_controller.dart';
+import 'mapa_sheets.dart';
+import 'oferta_sheet.dart';
+
+/// A tela inicial: o mapa de ofertas (módulo 3). O mapa é o fundo, o conteúdo
+/// sobe em folhas de vidro e a barra de abas flutua por cima.
+///
+/// Enquanto não há chave do Google Maps (#91), o fundo é o [MapaSimulado] e os
+/// pinos são colocados pela posição relativa das ofertas, com a distância real
+/// (Haversine) até o endereço do cadastro.
+class MapaScreen extends StatefulWidget {
+  const MapaScreen({super.key, required this.usuario, this.repositorio});
+
+  final User usuario;
+
+  /// Troca a fonte das ofertas (testes).
+  final OfertasRepository? repositorio;
+
+  @override
+  State<MapaScreen> createState() => _MapaScreenState();
+}
+
+class _MapaScreenState extends State<MapaScreen> {
+  MapaController? _c;
+  Object? _selecionado;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_c != null) return;
+    final repositorio =
+        widget.repositorio ?? OfertasRepository(AppScope.of(context).coletas);
+    _c = MapaController(
+      repositorio,
+      latitude: widget.usuario.latitude,
+      longitude: widget.usuario.longitude,
+    );
+    unawaited(_c!.carregar());
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  String get _saudacao {
+    final hora = DateTime.now().hour;
+    final parte = hora < 12
+        ? 'Bom dia'
+        : hora < 18
+        ? 'Boa tarde'
+        : 'Boa noite';
+    final nome = widget.usuario.nomeCompleto.trim().split(RegExp(r'\s+')).first;
+    return '$parte, $nome';
+  }
+
+  Future<void> _abrirOferta(Oferta o) async {
+    setState(() => _selecionado = o.id);
+    await mostrarOferta(
+      context,
+      oferta: o,
+      usuario: widget.usuario,
+      distanciaKm: _c!.distanciaDe(o),
+      aoComprar: (o) => _emBreve('Comprar', Icons.shopping_bag_rounded, '#66'),
+      aoPropor: (o) => _emBreve('Enviar proposta', Icons.sell_rounded, '#66'),
+    );
+    if (mounted) setState(() => _selecionado = null);
+  }
+
+  void _emBreve(String titulo, IconData icone, String tarefa) {
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => EmBreveScreen(
+            titulo: titulo,
+            icone: icone,
+            tarefa: tarefa,
+            voltar: 'Mapa',
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _abrirGrupo(GrupoNoMapa g) async {
+    setState(() => _selecionado = g);
+    final escolhida = await mostrarGrupo(
+      context,
+      ofertas: g.ofertas,
+      distancia: _c!.distanciaDe,
+    );
+    if (!mounted) return;
+    setState(() => _selecionado = null);
+    if (escolhida != null) await _abrirOferta(escolhida);
+  }
+
+  Future<void> _filtrar() async {
+    final novos = await mostrarFiltros(context, _c!);
+    if (novos != null) _c!.aplicar(novos);
+  }
+
+  Future<void> _buscar() async {
+    final acao = await mostrarBusca(context, _c!);
+    if (!mounted || acao == null) return;
+    switch (acao) {
+      case FiltrarPorMaterial(:final categoria):
+        _c!.aplicar(FiltrosDoMapa(materiais: {categoria}));
+      case AbrirOferta(:final oferta):
+        await _abrirOferta(oferta);
+      case AbrirEmpresa(:final ofertas):
+        await _abrirGrupo(GrupoNoMapa(ofertas));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    final topo = MediaQuery.paddingOf(context).top;
+    return ColoredBox(
+      color: p.bg,
+      child: ListenableBuilder(
+        listenable: _c!,
+        builder: (context, _) {
+          final c = _c!;
+          final grupos = c.grupos;
+          return LayoutBuilder(
+            builder: (context, caixa) {
+              final tamanho = Size(caixa.maxWidth, caixa.maxHeight);
+              final posicoes = _projetar(tamanho, topo, grupos);
+              return Stack(
+                children: [
+                  const Positioned.fill(child: MapaSimulado()),
+                  if (c.estado == EstadoDoMapa.pronto) ...[
+                    if (posicoes.eu != null)
+                      Positioned(
+                        left: posicoes.eu!.dx - 10,
+                        top: posicoes.eu!.dy - 10,
+                        child: const _MeuPonto(),
+                      ),
+                    for (final g in grupos)
+                      Positioned(
+                        left:
+                            posicoes.dos[g]!.dx - (_selecionado == g ? 24 : 19),
+                        top:
+                            posicoes.dos[g]!.dy - (_selecionado == g ? 24 : 19),
+                        child: JPin(
+                          count: g.unica ? null : g.ofertas.length,
+                          icon: g.unica
+                              ? g.primeira.categoriaPrincipal.icone
+                              : null,
+                          selected:
+                              _selecionado == g ||
+                              (g.unica && _selecionado == g.primeira.id),
+                          semanticLabel: g.unica
+                              ? g.primeira.titulo
+                              : '${g.ofertas.length} ofertas neste ponto',
+                          onTap: () => unawaited(
+                            g.unica ? _abrirOferta(g.primeira) : _abrirGrupo(g),
+                          ),
+                        ),
+                      ),
+                  ],
+                  Positioned(
+                    left: 16,
+                    right: 78,
+                    top: topo + 8,
+                    child: _Contexto(
+                      saudacao: _saudacao,
+                      usuario: widget.usuario,
+                      detalhe: switch (c.estado) {
+                        EstadoDoMapa.carregando => 'Carregando as ofertas…',
+                        EstadoDoMapa.erro => 'Sem conexão com as ofertas',
+                        EstadoDoMapa.pronto =>
+                          c.todas.length == 1
+                              ? '1 oferta no mapa'
+                              : '${c.todas.length} ofertas no mapa',
+                      },
+                    ),
+                  ),
+                  Positioned(
+                    right: 16,
+                    top: topo + 8,
+                    child: _Controles(
+                      ativos: c.filtros.ativos,
+                      aoFiltrar: () => unawaited(_filtrar()),
+                    ),
+                  ),
+                  // Com o card de uma oferta (ou a bolha) aberto, a folha da
+                  // lista sai de cena: o card ocupa o lugar dela, e o mapa
+                  // com o pino selecionado continua visível no alto.
+                  // `Positioned.fill`: sem ele, a folha escondida (tamanho zero)
+                  // seria o único filho solto da pilha e encolheria o mapa
+                  // inteiro a zero.
+                  Positioned.fill(
+                    child: Visibility(
+                      visible: _selecionado == null,
+                      maintainState: true,
+                      child: DraggableScrollableSheet(
+                        initialChildSize: 0.36,
+                        minChildSize: 0.16,
+                        maxChildSize: 0.9,
+                        snap: true,
+                        snapSizes: const [0.16, 0.36, 0.9],
+                        builder: (context, rolagem) => JSheetSurface(
+                          fillHeight: true,
+                          child: _ConteudoDaFolha(
+                            controller: c,
+                            rolagem: rolagem,
+                            aoBuscar: () => unawaited(_buscar()),
+                            aoAbrir: (o) => unawaited(_abrirOferta(o)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  /// Onde cada pino fica na tela: as ofertas (e a pessoa) ocupam a faixa livre
+  /// acima da folha, na proporção das coordenadas.
+  ({Map<GrupoNoMapa, Offset> dos, Offset? eu}) _projetar(
+    Size tela,
+    double topo,
+    List<GrupoNoMapa> grupos,
+  ) {
+    final c = _c!;
+    final pontos = <(double, double)>[
+      for (final g in grupos) (g.latitude, g.longitude),
+      if (c.latitude != null && c.longitude != null)
+        (c.latitude!, c.longitude!),
+    ];
+    final area = Rect.fromLTRB(
+      52,
+      topo + 130,
+      tela.width - 52,
+      math.max(topo + 200, tela.height * 0.46),
+    );
+    if (pontos.isEmpty) return (dos: const {}, eu: null);
+    var minLat = pontos.first.$1, maxLat = pontos.first.$1;
+    var minLng = pontos.first.$2, maxLng = pontos.first.$2;
+    for (final (la, lo) in pontos) {
+      minLat = math.min(minLat, la);
+      maxLat = math.max(maxLat, la);
+      minLng = math.min(minLng, lo);
+      maxLng = math.max(maxLng, lo);
+    }
+    Offset ponto(double lat, double lng) {
+      final fx = maxLng - minLng < 1e-6
+          ? 0.5
+          : (lng - minLng) / (maxLng - minLng);
+      final fy = maxLat - minLat < 1e-6
+          ? 0.5
+          : 1 - (lat - minLat) / (maxLat - minLat);
+      return Offset(area.left + fx * area.width, area.top + fy * area.height);
+    }
+
+    return (
+      dos: {for (final g in grupos) g: ponto(g.latitude, g.longitude)},
+      eu: c.latitude != null && c.longitude != null
+          ? ponto(c.latitude!, c.longitude!)
+          : null,
+    );
+  }
+}
+
+/// A posição da pessoa: bolinha azul com halo, como no Apple Mapas.
+class _MeuPonto extends StatelessWidget {
+  const _MeuPonto();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 20,
+    height: 20,
+    decoration: BoxDecoration(
+      color: const Color(0xFF0A6CFF),
+      shape: BoxShape.circle,
+      border: Border.all(color: Colors.white, width: 3),
+      boxShadow: const [
+        BoxShadow(color: Color(0x2E0A6CFF), spreadRadius: 14),
+        BoxShadow(
+          color: Color(0x4D000000),
+          blurRadius: 6,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Contexto extends StatelessWidget {
+  const _Contexto({
+    required this.saudacao,
+    required this.detalhe,
+    required this.usuario,
+  });
+
+  final String saudacao;
+  final String detalhe;
+  final User usuario;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    return GlassPanel(
+      radius: BorderRadius.circular(20),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(
+        children: [
+          JAvatar(iniciais(usuario.nomeCompleto), size: 30),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  saudacao,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodyMedium.copyWith(
+                    color: p.fg,
+                    fontVariations: const [FontVariation('wght', 600)],
+                  ),
+                ),
+                Text(
+                  detalhe,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Controles extends StatelessWidget {
+  const _Controles({required this.ativos, required this.aoFiltrar});
+
+  final int ativos;
+  final VoidCallback aoFiltrar;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    final rotulo = ativos == 0 ? 'Filtros' : 'Filtros, $ativos ligados';
+    return GlassPanel(
+      radius: BorderRadius.circular(25),
+      child: Tooltip(
+        message: rotulo,
+        child: JPressable(
+          onTap: aoFiltrar,
+          semanticLabel: rotulo,
+          child: SizedBox(
+            width: 50,
+            height: 56,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(Icons.tune_rounded, size: 23, color: p.fg),
+                if (ativos > 0)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 17),
+                      height: 17,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: p.tint,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Text(
+                        '$ativos',
+                        style: AppTypography.pill.copyWith(
+                          color: p.tintInk,
+                          fontSize: 11,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConteudoDaFolha extends StatelessWidget {
+  const _ConteudoDaFolha({
+    required this.controller,
+    required this.rolagem,
+    required this.aoBuscar,
+    required this.aoAbrir,
+  });
+
+  final MapaController controller;
+  final ScrollController rolagem;
+  final VoidCallback aoBuscar;
+  final ValueChanged<Oferta> aoAbrir;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    final c = controller;
+    final visiveis = c.visiveis;
+    final temPonto = c.latitude != null && c.longitude != null;
+
+    // As categorias mais comuns viram cápsulas de atalho.
+    final contagem = <MaterialCat, int>{};
+    for (final o in c.todas) {
+      for (final m in o.materiais) {
+        contagem.update(m.categoria, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    final atalhos =
+        (contagem.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+            .take(4)
+            .map((e) => e.key)
+            .toList();
+
+    return ListView(
+      controller: rolagem,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.paddingOf(context).bottom + 12,
+      ),
+      children: [
+        JPressable(
+          onTap: aoBuscar,
+          semanticLabel: 'Buscar material ou empresa',
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: p.fill,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, size: 20, color: p.fg2),
+                const SizedBox(width: 6),
+                Text(
+                  'Buscar material ou empresa',
+                  style: AppTypography.bodyLarge.copyWith(color: p.fg2),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              JChip('Todos', selected: c.filtros.vazio, onTap: c.limparFiltros),
+              for (final cat in atalhos) ...[
+                const SizedBox(width: 8),
+                JChip(
+                  cat.label,
+                  selected:
+                      c.filtros.materiais.length == 1 &&
+                      c.filtros.materiais.contains(cat),
+                  onTap: () => c.aplicar(
+                    c.filtros.materiais.contains(cat) &&
+                            c.filtros.materiais.length == 1
+                        ? c.filtros.copyWith(materiais: const {})
+                        : c.filtros.copyWith(materiais: {cat}),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  temPonto ? 'Perto de você' : 'Ofertas no mapa',
+                  style: AppTypography.titleLarge.copyWith(color: p.fg),
+                ),
+              ),
+              if (c.estado == EstadoDoMapa.pronto)
+                Text(
+                  visiveis.length == 1
+                      ? '1 oferta'
+                      : '${visiveis.length} ofertas',
+                  style: AppTypography.footnote.copyWith(color: p.fg2),
+                ),
+            ],
+          ),
+        ),
+        ..._corpo(context, c, visiveis),
+      ],
+    );
+  }
+
+  List<Widget> _corpo(
+    BuildContext context,
+    MapaController c,
+    List<Oferta> visiveis,
+  ) {
+    switch (c.estado) {
+      case EstadoDoMapa.carregando:
+        return const [
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: JLoading(label: 'Carregando as ofertas…'),
+          ),
+        ];
+      case EstadoDoMapa.erro:
+        return [
+          JBanner(
+            tone: JTone.bad,
+            title: 'Não deu para carregar as ofertas',
+            text: c.erro ?? 'Tente novamente.',
+            action: 'Tentar de novo',
+            onAction: () => unawaited(c.carregar()),
+          ),
+        ];
+      case EstadoDoMapa.pronto:
+        if (visiveis.isEmpty) {
+          final filtrando = !c.filtros.vazio;
+          return [
+            JEmpty(
+              icon: Icons.search_off_rounded,
+              title: filtrando
+                  ? 'Nenhuma oferta com esses filtros'
+                  : 'Nenhuma oferta no mapa agora',
+              text: filtrando
+                  ? 'Tire um filtro para ver mais resultados.'
+                  : 'Quando alguém anunciar um resíduo, ele aparece aqui.',
+              action: filtrando ? 'Limpar filtros' : null,
+              onAction: c.limparFiltros,
+            ),
+          ];
+        }
+        return [
+          JCells(
+            dividerInset: 70,
+            children: [
+              for (final o in visiveis)
+                OfertaRow(
+                  oferta: o,
+                  distanciaKm: c.distanciaDe(o),
+                  onTap: () => aoAbrir(o),
+                ),
+            ],
+          ),
+        ];
+    }
+  }
+}

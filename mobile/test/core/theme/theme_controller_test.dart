@@ -27,10 +27,7 @@ void main() {
     expect(notificacoes, 1);
 
     final preferencias = await SharedPreferences.getInstance();
-    expect(
-      preferencias.getString(ThemeController.chavePreferencia),
-      'dark',
-    );
+    expect(preferencias.getString(ThemeController.chavePreferencia), 'dark');
   });
 
   test('carregar le a preferencia salva por uma sessao anterior', () async {

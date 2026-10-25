@@ -242,9 +242,7 @@ class _Aba extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: item.badge > 0
-          ? '${item.label}, ${item.badge} novas'
-          : item.label,
+      label: item.badge > 0 ? '${item.label}, ${item.badge} novas' : item.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

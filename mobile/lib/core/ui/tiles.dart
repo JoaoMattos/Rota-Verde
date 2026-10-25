@@ -51,6 +51,19 @@ class JTile extends StatelessWidget {
 /// Tipo de material, para escolher a cor da miniatura.
 enum JMaterialKind { plastico, papel, metal, organico, vidro }
 
+/// Fundo e cor do ícone de um tipo de material, na paleta do tema.
+({Color fundo, Color cor}) coresDoMaterial(JPalette p, JMaterialKind tipo) =>
+    switch (tipo) {
+      JMaterialKind.plastico => (fundo: p.blueBg, cor: p.blue),
+      JMaterialKind.papel => (fundo: p.warnBg, cor: p.warn),
+      JMaterialKind.metal => (fundo: p.fill, cor: p.fg2),
+      JMaterialKind.organico => (fundo: p.tintBg, cor: p.tint),
+      JMaterialKind.vidro => (
+        fundo: const Color.fromRGBO(11, 124, 138, 0.14),
+        cor: const Color(0xFF0B7C8A),
+      ),
+    };
+
 /// Miniatura de uma oferta: quadrado colorido por tipo de material, com o
 /// ícone dele. 72 pt (grande) ou 56 pt (pequena).
 class JThumb extends StatelessWidget {
@@ -67,24 +80,14 @@ class JThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.j;
-    final (fundo, cor) = switch (kind) {
-      JMaterialKind.plastico => (p.blueBg, p.blue),
-      JMaterialKind.papel => (p.warnBg, p.warn),
-      JMaterialKind.metal => (p.fill, p.fg2),
-      JMaterialKind.organico => (p.tintBg, p.tint),
-      JMaterialKind.vidro => (
-        const Color.fromRGBO(11, 124, 138, 0.14),
-        const Color(0xFF0B7C8A),
-      ),
-    };
+    final cores = coresDoMaterial(context.j, kind);
     return JTile(
       icon: icon,
       size: small ? 56 : 72,
       radius: small ? 12 : 14,
       iconSize: small ? 26 : 30,
-      background: fundo,
-      foreground: cor,
+      background: cores.fundo,
+      foreground: cores.cor,
     );
   }
 }

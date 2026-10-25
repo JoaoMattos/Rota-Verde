@@ -127,9 +127,7 @@ class _JTextFieldState extends State<JTextField> {
                       counterText: '',
                       contentPadding: const EdgeInsets.only(top: 1, bottom: 1),
                       hintText: widget.hint,
-                      hintStyle: AppTypography.bodyLarge.copyWith(
-                        color: p.fg3,
-                      ),
+                      hintStyle: AppTypography.bodyLarge.copyWith(color: p.fg3),
                     ),
                   ),
                 ),

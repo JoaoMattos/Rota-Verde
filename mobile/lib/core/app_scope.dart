@@ -19,17 +19,11 @@ import 'theme/theme_controller.dart';
 /// receber controlador por controlador, e os testes entregam um
 /// [AppServices] com cliente de mentira.
 class AppServices {
-  AppServices({
-    required this.client,
-    required this.auth,
-    required this.theme,
-  });
+  AppServices({required this.client, required this.auth, required this.theme});
 
   /// Monta a partir do controlador de login, que já carrega o cliente da API.
-  factory AppServices.from(
-    AuthController auth,
-    ThemeController theme,
-  ) => AppServices(client: auth.repository.client, auth: auth, theme: theme);
+  factory AppServices.from(AuthController auth, ThemeController theme) =>
+      AppServices(client: auth.repository.client, auth: auth, theme: theme);
 
   final ApiClient client;
   final AuthController auth;
@@ -60,6 +54,5 @@ class AppScope extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(AppScope oldWidget) =>
-      oldWidget.services != services;
+  bool updateShouldNotify(AppScope oldWidget) => oldWidget.services != services;
 }

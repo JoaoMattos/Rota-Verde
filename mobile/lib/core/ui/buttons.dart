@@ -123,10 +123,8 @@ class JButton extends StatelessWidget {
       JButtonKind.danger => (p.badBg, p.bad),
     };
     final pequeno = size == JButtonSize.small || size == JButtonSize.medium;
-    final estilo =
-        (pequeno ? AppTypography.buttonSmall : AppTypography.button).copyWith(
-          color: cor,
-        );
+    final estilo = (pequeno ? AppTypography.buttonSmall : AppTypography.button)
+        .copyWith(color: cor);
     final habilitado = onPressed != null && !loading;
 
     final conteudo = Row(

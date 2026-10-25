@@ -138,10 +138,7 @@ class JBanner extends StatelessWidget {
                       fontVariations: const [FontVariation('wght', 600)],
                     ),
                   ),
-                Text(
-                  text,
-                  style: AppTypography.footnote.copyWith(color: p.fg),
-                ),
+                Text(text, style: AppTypography.footnote.copyWith(color: p.fg)),
                 if (action != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -371,10 +368,7 @@ class JLoading extends StatelessWidget {
           const CupertinoActivityIndicator(radius: 12),
           if (label != null) ...[
             const SizedBox(height: 10),
-            Text(
-              label!,
-              style: AppTypography.bodySmall.copyWith(color: p.fg2),
-            ),
+            Text(label!, style: AppTypography.bodySmall.copyWith(color: p.fg2)),
           ],
         ],
       ),

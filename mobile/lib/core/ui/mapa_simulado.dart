@@ -33,7 +33,8 @@ class _MapaPainter extends CustomPainter {
   static const double _w = 390;
   static const double _h = 844;
 
-  Color get _terra => escuro ? const Color(0xFF26262A) : const Color(0xFFF0EDE6);
+  Color get _terra =>
+      escuro ? const Color(0xFF26262A) : const Color(0xFFF0EDE6);
   Color get _parque =>
       escuro ? const Color(0xFF23392A) : const Color(0xFFCFE6C5);
   Color get _agua => escuro ? const Color(0xFF1D3850) : const Color(0xFFAFD3EE);
@@ -71,7 +72,10 @@ class _MapaPainter extends CustomPainter {
       Rect.fromLTWH(-20, 520, 130, 100),
       Rect.fromLTWH(280, 640, 120, 120),
     ]) {
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(16)), parque);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r, const Radius.circular(16)),
+        parque,
+      );
     }
 
     // Rio.
@@ -90,8 +94,10 @@ class _MapaPainter extends CustomPainter {
 
     // Ruas: grade irregular, com contorno por baixo.
     final ruas = <List<Offset>>[
-      for (var x = 20.0; x < _w; x += 62) [Offset(x, -10), Offset(x + 14, _h + 10)],
-      for (var y = 40.0; y < _h; y += 70) [Offset(-10, y), Offset(_w + 10, y - 12)],
+      for (var x = 20.0; x < _w; x += 62)
+        [Offset(x, -10), Offset(x + 14, _h + 10)],
+      for (var y = 40.0; y < _h; y += 70)
+        [Offset(-10, y), Offset(_w + 10, y - 12)],
       [const Offset(-10, 100), const Offset(_w + 10, 210)],
       [const Offset(60, _h + 10), const Offset(330, -10)],
     ];
@@ -139,6 +145,7 @@ class _MapaPainter extends CustomPainter {
         text: TextSpan(
           text: texto,
           style: TextStyle(
+            fontFamily: 'Inter',
             color: _rotulo,
             fontSize: 10,
             fontWeight: FontWeight.w600,

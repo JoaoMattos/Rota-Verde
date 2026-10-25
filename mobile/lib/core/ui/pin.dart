@@ -53,7 +53,10 @@ class JPin extends StatelessWidget {
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: [
               if (selected)
-                BoxShadow(color: p.tint.withValues(alpha: 0.22), spreadRadius: 7),
+                BoxShadow(
+                  color: p.tint.withValues(alpha: 0.22),
+                  spreadRadius: 7,
+                ),
               const BoxShadow(
                 color: Color(0x59000000),
                 blurRadius: 9,

@@ -29,9 +29,7 @@ Future<void> cargarFontes() async {
       if (arquivo.isNotEmpty) {
         final icones = FontLoader('MaterialIcons')
           ..addFont(
-            Future.value(
-              ByteData.sublistView(arquivo.first.readAsBytesSync()),
-            ),
+            Future.value(ByteData.sublistView(arquivo.first.readAsBytesSync())),
           );
         await icones.load();
       }

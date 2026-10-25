@@ -314,20 +314,23 @@ void main() {
     expect(controller.state.message, contains('administrador'));
   });
 
-  test('cadastro sem nenhum papel é recusado antes de chamar o servidor', () async {
-    configure((request) => throw StateError('Não pode chegar ao servidor'));
-    await controller.register(
-      name: 'Ana',
-      email: 'ana@example.test',
-      password: 'Senha123!',
-      roles: const [],
-      address: 'Rua A',
-      postalCode: '01001000',
-      number: '1',
-      userType: 'Empresa',
-    );
-    expect(controller.state.status, AuthStatus.error);
-  });
+  test(
+    'cadastro sem nenhum papel é recusado antes de chamar o servidor',
+    () async {
+      configure((request) => throw StateError('Não pode chegar ao servidor'));
+      await controller.register(
+        name: 'Ana',
+        email: 'ana@example.test',
+        password: 'Senha123!',
+        roles: const [],
+        address: 'Rua A',
+        postalCode: '01001000',
+        number: '1',
+        userType: 'Empresa',
+      );
+      expect(controller.state.status, AuthStatus.error);
+    },
+  );
 
   test('troca e recuperação de senha usam os contratos existentes', () async {
     final paths = <String>[];
@@ -385,7 +388,9 @@ void main() {
     expect(find.text('Informe um e-mail válido.'), findsOneWidget);
   });
 
-  testWidgets('login com senha errada mostra o motivo e não entra', (tester) async {
+  testWidgets('login com senha errada mostra o motivo e não entra', (
+    tester,
+  ) async {
     usarTelaDeCelular(tester);
     configure((request) {
       if (request.url.path.endsWith('/auth/login')) {
@@ -479,7 +484,10 @@ void main() {
             : expirou
             ? http.Response('{}', 401)
             : request.url.path.endsWith('/users/me')
-            ? http.Response(jsonEncode(AppHarness.perfil([UserRole.gerador])), 200)
+            ? http.Response(
+                jsonEncode(AppHarness.perfil([UserRole.gerador])),
+                200,
+              )
             : http.Response(
                 jsonEncode({
                   'access_token': 'token',
@@ -491,11 +499,7 @@ void main() {
     );
     addTearDown(cliente.close);
     final autenticacao = AuthController(
-      AuthRepository(
-        api: AuthApi(cliente),
-        storage: storage,
-        client: cliente,
-      ),
+      AuthRepository(api: AuthApi(cliente), storage: storage, client: cliente),
     );
     addTearDown(autenticacao.dispose);
     await autenticacao.login(email: 'ana@example.test', password: 'Senha123!');
@@ -525,7 +529,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('recuperação informa a limitação real do servidor', (tester) async {
+  testWidgets('recuperação informa a limitação real do servidor', (
+    tester,
+  ) async {
     usarTelaDeCelular(tester);
     configure(success);
     await tester.pumpWidget(telaDe(LoginScreen(controller: controller)));
@@ -543,7 +549,9 @@ void main() {
     expect(find.text(recoveryNotice), findsOneWidget);
   });
 
-  testWidgets('recuperação: código, nova senha e volta ao login', (tester) async {
+  testWidgets('recuperação: código, nova senha e volta ao login', (
+    tester,
+  ) async {
     usarTelaDeCelular(tester);
     final chamadas = <String>[];
     configure((request) {

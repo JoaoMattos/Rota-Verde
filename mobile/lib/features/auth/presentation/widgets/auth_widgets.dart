@@ -189,10 +189,7 @@ class AuthHeader extends StatelessWidget {
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 4),
-          Text(
-            subtitle!,
-            style: AppTypography.callout.copyWith(color: p.fg2),
-          ),
+          Text(subtitle!, style: AppTypography.callout.copyWith(color: p.fg2)),
         ],
       ],
     );

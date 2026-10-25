@@ -121,7 +121,9 @@ class BoasVindasScreen extends StatelessWidget {
                             horizontal: 14,
                             vertical: 10,
                           ),
-                          leading: JTile(icon: Icons.add_photo_alternate_rounded),
+                          leading: JTile(
+                            icon: Icons.add_photo_alternate_rounded,
+                          ),
                           title: 'Cadastre o resíduo',
                           subtitle: 'Com foto e local no mapa',
                         ),

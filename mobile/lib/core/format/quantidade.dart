@@ -55,6 +55,14 @@ String? textoPorKg(int precoDoLoteCentavos, Object? quantidade) {
   return centavos == null ? null : '≈ ${brl(centavos)}/kg';
 }
 
+/// O mesmo texto, para quando o peso já é conhecido (soma dos pesos
+/// numéricos dos materiais do lote).
+String? textoPorKgComPeso(int precoDoLoteCentavos, double pesoKg) {
+  if (precoDoLoteCentavos <= 0 || pesoKg <= 0) return null;
+  final centavos = (precoDoLoteCentavos / pesoKg).round();
+  return centavos > 0 ? '≈ ${brl(centavos)}/kg' : null;
+}
+
 class _Peso {
   const _Peso(this.kg, this.inicio, this.fim);
   final double kg;

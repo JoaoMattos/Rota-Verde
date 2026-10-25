@@ -53,7 +53,9 @@ class _SuporteScreenState extends State<SuporteScreen> {
     unawaited(
       Future<void>.delayed(const Duration(milliseconds: 500), () {
         if (!mounted) return;
-        setState(() => _mensagens.add((texto: SuporteScreen.resposta, minha: false)));
+        setState(
+          () => _mensagens.add((texto: SuporteScreen.resposta, minha: false)),
+        );
       }),
     );
   }
@@ -76,7 +78,8 @@ class _SuporteScreenState extends State<SuporteScreen> {
               child: JBanner(
                 tone: JTone.info,
                 title: 'Em fase de integração',
-                text: 'O agente ainda não consulta os seus dados. Respostas de exemplo.',
+                text:
+                    'O agente ainda não consulta os seus dados. Respostas de exemplo.',
               ),
             ),
             Expanded(
@@ -120,7 +123,10 @@ class _SuporteScreenState extends State<SuporteScreen> {
                     spacing: 8,
                     children: [
                       JChip('Ver planos', icon: Icons.sell_outlined),
-                      JChip('contato@rotaverde.com', icon: Icons.mail_outline_rounded),
+                      JChip(
+                        'contato@rotaverde.com',
+                        icon: Icons.mail_outline_rounded,
+                      ),
                     ],
                   ),
                 ],
@@ -150,9 +156,13 @@ class _SuporteScreenState extends State<SuporteScreen> {
                         decoration: InputDecoration(
                           border: InputBorder.none,
                           isCollapsed: true,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                          ),
                           hintText: 'Digite sua mensagem aqui…',
-                          hintStyle: AppTypography.bodyLarge.copyWith(color: p.fg3),
+                          hintStyle: AppTypography.bodyLarge.copyWith(
+                            color: p.fg3,
+                          ),
                         ),
                       ),
                     ),

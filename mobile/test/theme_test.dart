@@ -109,7 +109,10 @@ void main() {
           final cor = estilo!.color;
           expect(cor, isNotNull, reason: '$nome ficou sem cor no tema');
 
-          for (final par in {'fundo': fundo, 'superfície': superficie}.entries) {
+          for (final par in {
+            'fundo': fundo,
+            'superfície': superficie,
+          }.entries) {
             final razao = _contraste(cor!, par.value);
             expect(
               razao,

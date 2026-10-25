@@ -70,7 +70,12 @@ void main() {
     }
 
     test('o que não é texto fica sem peso', () {
-      for (final valor in [null, 50, <String, Object>{}, ['1kg']]) {
+      for (final valor in [
+        null,
+        50,
+        <String, Object>{},
+        ['1kg'],
+      ]) {
         expect(pesoDaQuantidade(valor), isNull);
       }
     });

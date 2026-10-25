@@ -296,9 +296,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   JChip(
                     rotulo,
                     selected: _papeis.contains(papel),
-                    icon: _papeis.contains(papel)
-                        ? Icons.check_rounded
-                        : null,
+                    icon: _papeis.contains(papel) ? Icons.check_rounded : null,
                     onTap: () => setState(() {
                       _papeis.contains(papel)
                           ? _papeis.remove(papel)
@@ -471,9 +469,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _abrirTermos() => unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const TermosScreen()),
-    ),
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const TermosScreen())),
   );
 }
 

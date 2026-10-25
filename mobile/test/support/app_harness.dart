@@ -9,7 +9,9 @@ import 'package:http/testing.dart';
 import 'package:rota_verde/core/api/api_client.dart';
 import 'package:rota_verde/core/api/endpoints/auth_api.dart';
 import 'package:rota_verde/core/api/models/user.dart';
+import 'package:rota_verde/core/app_scope.dart';
 import 'package:rota_verde/core/storage/secure_storage_service.dart';
+import 'package:rota_verde/core/theme/app_theme.dart';
 import 'package:rota_verde/core/theme/theme_controller.dart';
 import 'package:rota_verde/features/auth/data/auth_repository.dart';
 import 'package:rota_verde/features/auth/presentation/controllers/auth_controller.dart';
@@ -36,6 +38,9 @@ class AppHarness {
     'nomeCompleto': nome,
     'email': 'ana@example.test',
     'roles': roles.map((r) => r.name).toList(),
+    // Campinas: o endereço do cadastro, ponto de referência das distâncias.
+    'latitude': -22.9056,
+    'longitude': -47.0608,
   };
 
   /// Cria o harness. [roles] é o papel da conta que entra (ou `null` para um
@@ -92,6 +97,17 @@ class AppHarness {
     themeController: theme,
     authController: auth,
     abaBuilder: abaBuilder,
+  );
+
+  /// Uma tela solta dentro do tema e do escopo do aplicativo, sem a pilha de
+  /// entrada nem a casca. Para testar ou capturar uma tela isolada.
+  Widget appCom(Widget tela) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.lightTheme,
+    darkTheme: AppTheme.darkTheme,
+    builder: (context, child) =>
+        AppScope(services: AppServices.from(auth, theme), child: child!),
+    home: tela,
   );
 
   void dispose() {

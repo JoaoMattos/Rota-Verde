@@ -39,7 +39,10 @@ class _ContadorState extends State<_Contador> {
   Widget build(BuildContext context) => Center(
     child: GestureDetector(
       onTap: () => setState(() => _n++),
-      child: Text('${widget.nome}: $_n', key: ValueKey('contador-${widget.nome}')),
+      child: Text(
+        '${widget.nome}: $_n',
+        key: ValueKey('contador-${widget.nome}'),
+      ),
     ),
   );
 }
@@ -156,7 +159,13 @@ void main() {
       await tester.pumpWidget(h.app());
       await tester.pumpAndSettle();
 
-      expect(_rotulos(tester), ['Torre', 'Pedidos', 'Contas', 'Dinheiro', 'Mais']);
+      expect(_rotulos(tester), [
+        'Torre',
+        'Pedidos',
+        'Contas',
+        'Dinheiro',
+        'Mais',
+      ]);
     });
 
     testWidgets('cooperativa sem outros papéis abre só mapa e mensagens', (
@@ -171,16 +180,16 @@ void main() {
       expect(_rotulos(tester), ['Mapa', 'Mensagens', 'Mais']);
     });
 
-    testWidgets('cada aba guarda o seu estado ao trocar de aba', (tester) async {
+    testWidgets('cada aba guarda o seu estado ao trocar de aba', (
+      tester,
+    ) async {
       usarTelaDeCelular(tester);
       final h = await AppHarness.criar(
         roles: [UserRole.gerador, UserRole.comprador],
       );
       addTearDown(h.dispose);
       await tester.pumpWidget(
-        h.app(
-          abaBuilder: (context, aba) => _Contador(aba.name),
-        ),
+        h.app(abaBuilder: (context, aba, usuario) => _Contador(aba.name)),
       );
       await tester.pumpAndSettle();
 
@@ -198,19 +207,20 @@ void main() {
       expect(find.text('mapa: 2'), findsOneWidget);
     });
 
-    testWidgets('o botão voltar do sistema volta à aba anterior', (tester) async {
+    testWidgets('o botão voltar do sistema volta à aba anterior', (
+      tester,
+    ) async {
       usarTelaDeCelular(tester);
       final h = await AppHarness.criar(roles: [UserRole.gerador]);
       addTearDown(h.dispose);
-      await tester.pumpWidget(h.app(abaBuilder: (c, aba) => _Contador(aba.name)));
+      await tester.pumpWidget(
+        h.app(abaBuilder: (c, aba, u) => _Contador(aba.name)),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Vender'));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<JTabBar>(find.byType(JTabBar)).index,
-        1,
-      );
+      expect(tester.widget<JTabBar>(find.byType(JTabBar)).index, 1);
 
       final context = tester.element(find.byType(JTabBar));
       final voltou = await Navigator.maybePop<void>(context);
@@ -220,46 +230,61 @@ void main() {
       expect(tester.widget<JTabBar>(find.byType(JTabBar)).index, 0);
     });
 
-    testWidgets('cooperativa troca de modo em "Atuando como" e a escolha fica', (
+    testWidgets(
+      'cooperativa troca de modo em "Atuando como" e a escolha fica',
+      (tester) async {
+        usarTelaDeCelular(tester);
+        final h = await AppHarness.criar(
+          roles: [
+            UserRole.cooperativa,
+            UserRole.comprador,
+            UserRole.transportadora,
+          ],
+        );
+        addTearDown(h.dispose);
+        await tester.pumpWidget(h.app());
+        await tester.pumpAndSettle();
+
+        // Abre como empresa: o servidor concedeu comprador e transportadora.
+        expect(_rotulos(tester), ['Mapa', 'Comprar', 'Mensagens', 'Mais']);
+
+        await tester.tap(find.text('Mais'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Atuando como'));
+        await tester.pumpAndSettle();
+        expect(find.text('Fretes, rotas e entregas'), findsOneWidget);
+        await tester.tap(find.text('Transportadora').last);
+        await tester.pumpAndSettle();
+
+        expect(_rotulos(tester), [
+          'Mapa',
+          'Fretes',
+          'Rota',
+          'Mensagens',
+          'Mais',
+        ]);
+        // Trocar de modo reinicia a aba e o histórico.
+        expect(tester.widget<JTabBar>(find.byType(JTabBar)).index, 0);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('navegacao.modo_ativo.1'), 'transportadora');
+
+        // Reabre o app do zero: a casca nova lê a escolha salva.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(h.app());
+        await tester.pumpAndSettle();
+        expect(_rotulos(tester), [
+          'Mapa',
+          'Fretes',
+          'Rota',
+          'Mensagens',
+          'Mais',
+        ]);
+      },
+    );
+
+    testWidgets('modo salvo que a conta não tem mais é ignorado', (
       tester,
     ) async {
-      usarTelaDeCelular(tester);
-      final h = await AppHarness.criar(
-        roles: [
-          UserRole.cooperativa,
-          UserRole.comprador,
-          UserRole.transportadora,
-        ],
-      );
-      addTearDown(h.dispose);
-      await tester.pumpWidget(h.app());
-      await tester.pumpAndSettle();
-
-      // Abre como empresa: o servidor concedeu comprador e transportadora.
-      expect(_rotulos(tester), ['Mapa', 'Comprar', 'Mensagens', 'Mais']);
-
-      await tester.tap(find.text('Mais'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Atuando como'));
-      await tester.pumpAndSettle();
-      expect(find.text('Fretes, rotas e entregas'), findsOneWidget);
-      await tester.tap(find.text('Transportadora').last);
-      await tester.pumpAndSettle();
-
-      expect(_rotulos(tester), ['Mapa', 'Fretes', 'Rota', 'Mensagens', 'Mais']);
-      // Trocar de modo reinicia a aba e o histórico.
-      expect(tester.widget<JTabBar>(find.byType(JTabBar)).index, 0);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('navegacao.modo_ativo.1'), 'transportadora');
-
-      // Reabre o app do zero: a casca nova lê a escolha salva.
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(h.app());
-      await tester.pumpAndSettle();
-      expect(_rotulos(tester), ['Mapa', 'Fretes', 'Rota', 'Mensagens', 'Mais']);
-    });
-
-    testWidgets('modo salvo que a conta não tem mais é ignorado', (tester) async {
       usarTelaDeCelular(tester);
       final h = await AppHarness.criar(roles: [UserRole.comprador]);
       addTearDown(h.dispose);
@@ -284,11 +309,12 @@ void main() {
       final usuario = h.auth.state.user!;
       Widget casca(List<UserRole> papeis) => MaterialApp(
         theme: AppTheme.lightTheme,
-        builder: (context, child) => AppScope(services: servicos, child: child!),
+        builder: (context, child) =>
+            AppScope(services: servicos, child: child!),
         home: AppShell(
           user: usuario,
           roles: papeis,
-          abaBuilder: (context, aba) => _Contador(aba.name),
+          abaBuilder: (context, aba, usuario) => _Contador(aba.name),
         ),
       );
 
@@ -326,7 +352,9 @@ void main() {
       expect(find.text('Resíduo vira negócio'), findsOneWidget);
     });
 
-    testWidgets('o tema se escolhe em Configurações e vale na hora', (tester) async {
+    testWidgets('o tema se escolhe em Configurações e vale na hora', (
+      tester,
+    ) async {
       usarTelaDeCelular(tester);
       final h = await AppHarness.criar(roles: [UserRole.gerador]);
       addTearDown(h.dispose);

@@ -37,12 +37,13 @@ class MaisScreen extends StatelessWidget {
     );
   }
 
-  Widget _emBreve(String titulo, IconData icone, String tarefa) => EmBreveScreen(
-    titulo: titulo,
-    icone: icone,
-    tarefa: tarefa,
-    voltar: 'Mais',
-  );
+  Widget _emBreve(String titulo, IconData icone, String tarefa) =>
+      EmBreveScreen(
+        titulo: titulo,
+        icone: icone,
+        tarefa: tarefa,
+        voltar: 'Mais',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +193,11 @@ class MaisScreen extends StatelessWidget {
                   'Ajuda e suporte',
                   Icons.support_agent_rounded,
                   _IconeCor.azulPetroleo,
-                  _emBreve('Ajuda e suporte', Icons.support_agent_rounded, '#61'),
+                  _emBreve(
+                    'Ajuda e suporte',
+                    Icons.support_agent_rounded,
+                    '#61',
+                  ),
                 ),
                 _linha(
                   context,

@@ -66,7 +66,8 @@ class PlanosScreen extends StatelessWidget {
                   _Plano(
                     destaque: true,
                     titulo: 'Empresas e geradoras',
-                    subtitulo: 'Estabelecimentos, grandes geradores e condomínios',
+                    subtitulo:
+                        'Estabelecimentos, grandes geradores e condomínios',
                     selo: const JPill('Mais popular'),
                     preco: 'R\$ 99',
                     itens: const [

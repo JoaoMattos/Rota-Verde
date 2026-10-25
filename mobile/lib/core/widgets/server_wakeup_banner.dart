@@ -35,7 +35,8 @@ class ServerWakeupBanner extends StatelessWidget {
                   children: [
                     Text(
                       'Acordando o servidor. A primeira conexão pode demorar um pouco.',
-                      semanticsLabel: 'Acordando o servidor. Aguarde a conexão.',
+                      semanticsLabel:
+                          'Acordando o servidor. Aguarde a conexão.',
                       style: AppTypography.bodyMedium.copyWith(color: p.fg),
                     ),
                     const SizedBox(height: 8),

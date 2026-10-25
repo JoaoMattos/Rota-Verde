@@ -10,6 +10,7 @@ import '../../../core/app_scope.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
 import '../../../core/ui/nav.dart';
+import '../../mapa/presentation/mapa_screen.dart';
 import '../../navigation/controllers/navigation_controller.dart';
 import '../models/modos.dart';
 import '../screens/em_breve_screen.dart';
@@ -22,7 +23,8 @@ const double kEspacoDaBarraDeAbas = 86;
 /// Monta a tela de uma aba. O padrão mostra "em construção" para o que ainda
 /// não foi feito; cada módulo entrega a sua e troca a linha correspondente em
 /// [telaPadraoDaAba].
-typedef AbaBuilder = Widget Function(BuildContext context, AbaId aba);
+typedef AbaBuilder =
+    Widget Function(BuildContext context, AbaId aba, User usuario);
 
 /// O layout único do aplicativo autenticado: a tela da aba ativa (todas vivas
 /// num `IndexedStack`, para cada uma guardar o seu estado) e, por cima, a barra
@@ -175,7 +177,7 @@ class _AppShellState extends State<AppShell> {
                                 modos: _modos,
                                 onTrocarModo: _trocar,
                               )
-                            : widget.abaBuilder(context, aba.id),
+                            : widget.abaBuilder(context, aba.id, widget.user),
                     ],
                   ),
                 ),
@@ -206,7 +208,8 @@ class _AppShellState extends State<AppShell> {
 }
 
 /// A tela de cada aba enquanto o módulo dela não foi construído.
-Widget telaPadraoDaAba(BuildContext context, AbaId aba) {
+Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) {
+  if (aba == AbaId.mapa) return MapaScreen(usuario: usuario);
   final (titulo, icone, tarefa) = switch (aba) {
     AbaId.mapa => ('Mapa', Icons.map_rounded, '#64'),
     AbaId.comprar => ('Comprar', Icons.shopping_bag_rounded, '#66'),
