@@ -6,6 +6,7 @@ import '../theme/app_typography.dart';
 import '../theme/j_palette.dart';
 import 'buttons.dart';
 import 'glass.dart';
+import 'tiles.dart';
 
 /// Barra de navegação de 44 pt: "voltar" à esquerda (com o nome da tela de
 /// onde veio), título no centro, ações à direita.
@@ -363,6 +364,63 @@ class JSheetSurface extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Cabeçalho de uma folha: título grande, subtítulo de uma linha e o botão de
+/// fechar. [tag] vai ao lado do título (a tarja SIMULADO do pagamento).
+class JSheetHeader extends StatelessWidget {
+  const JSheetHeader({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onClose,
+    this.tag,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onClose;
+  final Widget? tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: AppTypography.displayMedium.copyWith(color: p.fg),
+                    ),
+                  ),
+                  if (tag != null) tag!,
+                ],
+              ),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodyMedium.copyWith(color: p.fg2),
+              ),
+            ],
+          ),
+        ),
+        JCircleButton(
+          icon: Icons.close_rounded,
+          tooltip: 'Fechar',
+          foreground: p.fg2,
+          onTap: onClose,
+        ),
+      ],
     );
   }
 }

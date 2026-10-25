@@ -20,6 +20,11 @@ enum JTone { ok, warn, bad, info, neutral }
   JTone.neutral => (fundo: p.fill, texto: p.fg2),
 };
 
+/// Fundo suave e cor do texto/ícone de um [JTone], na paleta do tema. Para
+/// quadrinhos e faixas que acompanham um selo.
+({Color fundo, Color texto}) coresDoTom(JPalette p, JTone tom) =>
+    _cores(p, tom);
+
 /// Selo de estado (22 pt de altura): "Disponível", "Negociando", "Agendada".
 class JPill extends StatelessWidget {
   const JPill(this.text, {super.key, this.tone = JTone.ok, this.icon});

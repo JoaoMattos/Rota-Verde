@@ -11,6 +11,9 @@ enum EtapaDaCompra {
   /// Reservando a oferta no servidor (a coleta vira "negociando").
   reservando,
 
+  /// Compra já reservada (retomada por Minhas compras): só carrega os horários.
+  carregandoHorarios,
+
   /// Escolhendo data, horário e como o material chega.
   escolhendoData,
 
@@ -129,6 +132,15 @@ class CompraController extends ChangeNotifier {
       );
       return;
     }
+    await carregarJanelas();
+  }
+
+  /// Retoma uma compra que já está reservada para a pessoa: não reserva de
+  /// novo, só carrega os horários. Se a reserva de 30 minutos já passou, o
+  /// servidor recusa a data e a mensagem aparece na tela.
+  Future<void> retomar() async {
+    _reservada = true;
+    _set(EtapaDaCompra.carregandoHorarios);
     await carregarJanelas();
   }
 

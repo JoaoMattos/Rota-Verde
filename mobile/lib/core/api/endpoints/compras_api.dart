@@ -24,6 +24,19 @@ class ComprasApi {
     },
   );
 
+  /// Depois do aceite do vendedor: como o material chega. A resposta traz o
+  /// `resumoFinanceiro` e o `valorAPagar` já calculados pelo servidor (o app
+  /// só mostra). Escolher a mesma modalidade de novo é permitido e devolve o
+  /// mesmo resumo.
+  Future<dynamic> definirLogistica(int coletaId, String tipoLogistica) =>
+      _client.patch(
+        'compras/$coletaId/logistica',
+        body: {'tipoLogistica': tipoLogistica},
+      );
+
+  /// As propostas que a pessoa enviou (`{ data: [...] }`).
+  Future<dynamic> minhasPropostas() => _client.get('compras/minhas-propostas');
+
   /// Desfaz a compra enquanto o vendedor não aceitou: a oferta volta ao mapa.
   Future<dynamic> desistir(int coletaId) =>
       _client.patch('compras/$coletaId/desistir');

@@ -10,11 +10,13 @@ import '../../../core/app_scope.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
 import '../../../core/ui/nav.dart';
+import '../../compra/presentation/minhas_compras_screen.dart';
 import '../../mapa/presentation/mapa_screen.dart';
 import '../../navigation/controllers/navigation_controller.dart';
 import '../models/modos.dart';
 import '../screens/em_breve_screen.dart';
 import '../screens/mais_screen.dart';
+import 'navegacao_do_shell.dart';
 
 /// Altura que a barra de abas flutuante ocupa sobre o conteúdo (62 de barra e
 /// a folga de baixo).
@@ -165,20 +167,26 @@ class _AppShellState extends State<AppShell> {
                       bottom: mq.padding.bottom + kEspacoDaBarraDeAbas,
                     ),
                   ),
-                  child: IndexedStack(
-                    key: ValueKey((widget.user.id, modo)),
-                    index: indice,
-                    children: [
-                      for (final aba in abas)
-                        aba.id == AbaId.mais
-                            ? MaisScreen(
-                                user: widget.user,
-                                modo: modo,
-                                modos: _modos,
-                                onTrocarModo: _trocar,
-                              )
-                            : widget.abaBuilder(context, aba.id, widget.user),
-                    ],
+                  child: NavegacaoDoShell(
+                    irPara: (id) {
+                      final i = abas.indexWhere((a) => a.id == id);
+                      if (i >= 0) _nav.selectTab(i);
+                    },
+                    child: IndexedStack(
+                      key: ValueKey((widget.user.id, modo)),
+                      index: indice,
+                      children: [
+                        for (final aba in abas)
+                          aba.id == AbaId.mais
+                              ? MaisScreen(
+                                  user: widget.user,
+                                  modo: modo,
+                                  modos: _modos,
+                                  onTrocarModo: _trocar,
+                                )
+                              : widget.abaBuilder(context, aba.id, widget.user),
+                      ],
+                    ),
                   ),
                 ),
                 Positioned(
@@ -210,6 +218,7 @@ class _AppShellState extends State<AppShell> {
 /// A tela de cada aba enquanto o módulo dela não foi construído.
 Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) {
   if (aba == AbaId.mapa) return MapaScreen(usuario: usuario);
+  if (aba == AbaId.comprar) return MinhasComprasScreen(usuario: usuario);
   final (titulo, icone, tarefa) = switch (aba) {
     AbaId.mapa => ('Mapa', Icons.map_rounded, '#64'),
     AbaId.comprar => ('Comprar', Icons.shopping_bag_rounded, '#66'),

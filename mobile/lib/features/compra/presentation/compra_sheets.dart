@@ -16,18 +16,23 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/fields.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
-import '../../../core/ui/tiles.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/janela.dart';
 import 'compra_controller.dart';
+import 'modalidade_textos.dart';
 
 /// Abre a compra pelo preço anunciado (telas 4.3 a 4.6 e 4.17).
 ///
 /// Devolve `true` se algo mudou no servidor (a oferta foi reservada, enviada
 /// ao vendedor ou devolvida ao mapa), para quem chamou recarregar as ofertas.
+///
+/// Com [retomar], a oferta já está reservada para a pessoa (ela saiu no meio
+/// da compra e voltou por Minhas compras): não reserva de novo, só carrega os
+/// horários.
 Future<bool> mostrarCompra(
   BuildContext context, {
   required Oferta oferta,
+  bool retomar = false,
 }) async {
   final servicos = AppScope.of(context);
   final controller = CompraController(
@@ -35,7 +40,7 @@ Future<bool> mostrarCompra(
     compras: servicos.compras,
     coletas: servicos.coletas,
   );
-  unawaited(controller.iniciar());
+  unawaited(retomar ? controller.retomar() : controller.iniciar());
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -126,16 +131,16 @@ class _CompraFluxoState extends State<_CompraFluxo> {
             builder: (context, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Cabecalho(
-                  titulo: switch (c.etapa) {
+                JSheetHeader(
+                  title: switch (c.etapa) {
                     EtapaDaCompra.aguardandoVendedor => 'Data enviada',
                     EtapaDaCompra.erro => 'Não foi possível comprar',
                     _ => 'Data e horário',
                   },
-                  subtitulo:
+                  subtitle:
                       '${c.oferta.titulo}'
                       '${c.oferta.precoCentavos == null ? '' : ' · ${brl(c.oferta.precoCentavos!)}'}',
-                  aoFechar: () => unawaited(_sair()),
+                  onClose: () => unawaited(_sair()),
                 ),
                 Expanded(child: _corpo(context, p)),
               ],
@@ -150,6 +155,8 @@ class _CompraFluxoState extends State<_CompraFluxo> {
     switch (c.etapa) {
       case EtapaDaCompra.reservando:
         return const JLoading(label: 'Reservando a oferta…');
+      case EtapaDaCompra.carregandoHorarios:
+        return const JLoading(label: 'Carregando os horários…');
       case EtapaDaCompra.enviando:
         return const JLoading(label: 'Enviando ao vendedor…');
       case EtapaDaCompra.desistindo:
@@ -263,8 +270,8 @@ class _CompraFluxoState extends State<_CompraFluxo> {
                     const JSheetHeading('Como o material chega'),
                     for (final m in c.janelaEscolhida!.modalidades) ...[
                       JOptionCard(
-                        title: _tituloDaModalidade(m),
-                        subtitle: _detalheDaModalidade(m, c.oferta),
+                        title: tituloDaModalidade(m),
+                        subtitle: detalheDaModalidade(m, c.oferta),
                         selected: c.modalidade == m,
                         onTap: () => c.escolherModalidade(m),
                       ),
@@ -274,7 +281,7 @@ class _CompraFluxoState extends State<_CompraFluxo> {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        '${_tituloDaModalidade(c.janelaEscolhida!.modalidadeUnica!)}: '
+                        '${tituloDaModalidade(c.janelaEscolhida!.modalidadeUnica!)}: '
                         'é a única forma de entrega desta janela.',
                         style: AppTypography.bodySmall.copyWith(color: p.fg2),
                       ),
@@ -310,65 +317,6 @@ class _CompraFluxoState extends State<_CompraFluxo> {
               ),
             ],
           ),
-        ),
-      ],
-    );
-  }
-}
-
-String _tituloDaModalidade(Modalidade m) => switch (m) {
-  Modalidade.retirada => 'Você retira no local',
-  Modalidade.entregaGerador => 'O vendedor entrega',
-  Modalidade.terceirizada => 'Transportadora',
-};
-
-String _detalheDaModalidade(Modalidade m, Oferta o) {
-  if (m == Modalidade.retirada) return 'Sem frete.';
-  final frete = o.freteCentavos;
-  return frete == null
-      ? 'O frete entra no total.'
-      : 'O frete de ${brl(frete)} entra no total.';
-}
-
-class _Cabecalho extends StatelessWidget {
-  const _Cabecalho({
-    required this.titulo,
-    required this.subtitulo,
-    required this.aoFechar,
-  });
-
-  final String titulo;
-  final String subtitulo;
-  final VoidCallback aoFechar;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.j;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                titulo,
-                style: AppTypography.displayMedium.copyWith(color: p.fg),
-              ),
-              Text(
-                subtitulo,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodyMedium.copyWith(color: p.fg2),
-              ),
-            ],
-          ),
-        ),
-        JCircleButton(
-          icon: Icons.close_rounded,
-          tooltip: 'Fechar',
-          foreground: p.fg2,
-          onTap: aoFechar,
         ),
       ],
     );
@@ -697,10 +645,10 @@ class _PropostaSheetState extends State<_PropostaSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Cabecalho(
-                titulo: 'Enviar proposta',
-                subtitulo: widget.oferta.titulo,
-                aoFechar: () => Navigator.of(context).pop(false),
+              JSheetHeader(
+                title: 'Enviar proposta',
+                subtitle: widget.oferta.titulo,
+                onClose: () => Navigator.of(context).pop(false),
               ),
               Flexible(
                 child: SingleChildScrollView(

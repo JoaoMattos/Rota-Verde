@@ -92,6 +92,12 @@ class Oferta {
     this.expiraEm,
     this.criadoEm,
     this.compradorId,
+    this.agendadaPara,
+    this.tipoLogistica,
+    this.finalizadaEm,
+    this.canceladaEm,
+    this.motivoCancelamento,
+    this.atualizadoEm,
   });
 
   final int id;
@@ -125,6 +131,17 @@ class Oferta {
   /// Quem já reservou a oferta (comprou pelo preço anunciado ou teve a
   /// proposta aceita), ou nulo enquanto ela está livre.
   final int? compradorId;
+
+  /// Data e hora da coleta que o comprador escolheu (a compra fica "aguardando
+  /// o vendedor" enquanto o vendedor não aceita).
+  final DateTime? agendadaPara;
+
+  /// Como o material sai, depois de escolhido.
+  final Modalidade? tipoLogistica;
+  final DateTime? finalizadaEm;
+  final DateTime? canceladaEm;
+  final String? motivoCancelamento;
+  final DateTime? atualizadoEm;
 
   /// Dá para comprar ou propor: ainda não tem comprador e está no mapa. Como na
   /// web, propostas em aberto não fecham negócio; só um comprador definido.
@@ -234,6 +251,12 @@ class Oferta {
       expiraEm: _data(json['expiraEm']),
       criadoEm: _data(json['criadoEm']),
       compradorId: json['compradorId'] as int?,
+      agendadaPara: _data(json['agendadaPara']),
+      tipoLogistica: Modalidade.doCodigo(json['tipoLogistica'] as String?),
+      finalizadaEm: _data(json['finalizadaEm']),
+      canceladaEm: _data(json['canceladaEm']),
+      motivoCancelamento: json['motivoCancelamento'] as String?,
+      atualizadoEm: _data(json['atualizadoEm']),
     );
   }
 }
