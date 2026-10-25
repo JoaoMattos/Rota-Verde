@@ -1,54 +1,34 @@
 import 'package:flutter/material.dart';
+
 import '../config/env.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_radius.dart';
-import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
+import '../theme/j_palette.dart';
 
 /// O selo de ambiente no canto da barra.
 ///
-/// Amarelo fora de produção, verde em produção — e com as cores trocadas
-/// conforme o tema, porque `yellow-100` sobre fundo escuro é exatamente o
-/// tipo de mancha clara que o tema escuro existe para evitar.
+/// Âmbar fora de produção, verde em produção. As cores vêm da paleta do tema,
+/// então trocam sozinhas entre claro e escuro.
 class EnvironmentBadge extends StatelessWidget {
   const EnvironmentBadge({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final escuro = tema.brightness == Brightness.dark;
+    final p = context.j;
     final chamaAtencao = !AppConfig.isPrd;
-
-    final Color fundo;
-    final Color borda;
-    final Color texto;
-
-    if (chamaAtencao) {
-      fundo = escuro
-          ? AppColors.warningBackgroundDark
-          : AppColors.warningBackground;
-      borda = AppColors.warning;
-      texto = escuro ? AppColors.warningTextDark : AppColors.warningText;
-    } else {
-      fundo = escuro
-          ? AppColors.primaryDarkContainer
-          : AppColors.primaryBackground;
-      borda = AppColors.primary;
-      texto = escuro ? AppColors.primaryLight : AppColors.primaryDark;
-    }
+    final fundo = chamaAtencao ? p.warnBg : p.tintBg;
+    final cor = chamaAtencao ? p.warn : p.tint;
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 9),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: fundo,
-        borderRadius: AppRadius.full,
-        border: Border.all(color: borda),
+        borderRadius: BorderRadius.circular(11),
       ),
       child: Text(
         AppConfig.environmentTag,
-        style: tema.textTheme.labelSmall?.copyWith(color: texto),
+        style: AppTypography.pill.copyWith(color: cor),
       ),
     );
   }

@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/api/api_exceptions.dart';
+import '../../../core/api/models/user.dart';
+import '../../../core/app_scope.dart';
+import '../../../core/theme/j_palette.dart';
+import '../../../core/ui/buttons.dart';
+import '../../../core/ui/nav.dart';
+import '../../navigation/controllers/navigation_controller.dart';
+import '../models/modos.dart';
+import '../screens/em_breve_screen.dart';
+import '../screens/mais_screen.dart';
+
+/// Altura que a barra de abas flutuante ocupa sobre o conteúdo (62 de barra e
+/// a folga de baixo).
+const double kEspacoDaBarraDeAbas = 86;
+
+/// Monta a tela de uma aba. O padrão mostra "em construção" para o que ainda
+/// não foi feito; cada módulo entrega a sua e troca a linha correspondente em
+/// [telaPadraoDaAba].
+typedef AbaBuilder = Widget Function(BuildContext context, AbaId aba);
+
+/// O layout único do aplicativo autenticado: a tela da aba ativa (todas vivas
+/// num `IndexedStack`, para cada uma guardar o seu estado) e, por cima, a barra
+/// de abas flutuante em vidro, com as abas do modo ativo.
+///
+/// Vários modos (empresa e transportadora) só existem para quem tem os dois
+/// papéis; a escolha fica guardada por usuário, e uma escolha antiga que a conta
+/// não tem mais é ignorada: o servidor é quem manda nos papéis.
+class AppShell extends StatefulWidget {
+  const AppShell({
+    super.key,
+    required this.user,
+    required this.roles,
+    this.abaBuilder = telaPadraoDaAba,
+  });
+
+  final User user;
+  final List<UserRole> roles;
+  final AbaBuilder abaBuilder;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  late final NavigationController _nav = NavigationController();
+  List<Modo> _modos = const [];
+  Modo? _modo;
+  String? _erro;
+
+  String get _chave => 'navegacao.modo_ativo.${widget.user.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    _resolver();
+    unawaited(_restaurar());
+  }
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user.id != widget.user.id ||
+        !listEquals(oldWidget.roles, widget.roles)) {
+      if (oldWidget.user.id != widget.user.id) _modo = null;
+      _resolver();
+      _nav.reset();
+      if (oldWidget.user.id != widget.user.id) unawaited(_restaurar());
+    }
+  }
+
+  void _resolver() {
+    _erro = null;
+    _modos = modosDaConta(widget.roles);
+    if (widget.roles.isEmpty || _modos.isEmpty) {
+      _erro = widget.roles.isEmpty
+          ? UnknownRoleException('ausente').message
+          : 'Esta conta não tem um papel que o aplicativo reconheça.';
+      return;
+    }
+    if (!_modos.contains(_modo)) _modo = _modos.first;
+  }
+
+  Future<void> _restaurar() async {
+    final usuario = widget.user.id;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final salvo = prefs.getString(_chave);
+      if (!mounted || usuario != widget.user.id || salvo == null) return;
+      final modo = _modos.where((m) => m.name == salvo).firstOrNull;
+      if (modo == null || modo == _modo) return;
+      setState(() {
+        _modo = modo;
+        _nav.reset();
+      });
+    } on Exception {
+      // Preferência é conforto, não requisito: sem ela vale o modo padrão.
+    }
+  }
+
+  Future<void> _salvar(Modo modo) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_chave, modo.name);
+    } on Exception {
+      // Idem: a troca continua valendo nesta sessão.
+    }
+  }
+
+  void _trocar(Modo modo) {
+    if (!_modos.contains(modo) || modo == _modo) return;
+    setState(() {
+      _modo = modo;
+      _nav.reset();
+    });
+    unawaited(_salvar(modo));
+  }
+
+  @override
+  void dispose() {
+    _nav.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_erro != null) {
+      return _ErroDePapel(
+        mensagem: _erro!,
+        onSair: () => AppScope.of(context).auth.logout(),
+      );
+    }
+    final modo = _modo!;
+    final abas = abasDoModo(modo, widget.roles);
+    final p = context.j;
+
+    return ListenableBuilder(
+      listenable: _nav,
+      builder: (context, _) {
+        final indice = _nav.currentIndex.clamp(0, abas.length - 1);
+        final mq = MediaQuery.of(context);
+        return PopScope(
+          canPop: !_nav.canGoBack,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) return;
+            _nav.goBack();
+          },
+          child: Scaffold(
+            backgroundColor: p.bg,
+            body: Stack(
+              children: [
+                // A barra de abas flutua sobre o conteúdo; cada aba recebe o
+                // espaço dela como margem de baixo, para a lista rolar até o
+                // fim sem ficar escondida.
+                MediaQuery(
+                  data: mq.copyWith(
+                    padding: mq.padding.copyWith(
+                      bottom: mq.padding.bottom + kEspacoDaBarraDeAbas,
+                    ),
+                  ),
+                  child: IndexedStack(
+                    key: ValueKey((widget.user.id, modo)),
+                    index: indice,
+                    children: [
+                      for (final aba in abas)
+                        aba.id == AbaId.mais
+                            ? MaisScreen(
+                                user: widget.user,
+                                modo: modo,
+                                modos: _modos,
+                                onTrocarModo: _trocar,
+                              )
+                            : widget.abaBuilder(context, aba.id),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: JTabBar(
+                    items: [
+                      for (final aba in abas)
+                        JTabItem(
+                          label: aba.label,
+                          icon: aba.icon,
+                          selectedIcon: aba.selectedIcon,
+                        ),
+                    ],
+                    index: indice,
+                    onChanged: _nav.selectTab,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A tela de cada aba enquanto o módulo dela não foi construído.
+Widget telaPadraoDaAba(BuildContext context, AbaId aba) {
+  final (titulo, icone, tarefa) = switch (aba) {
+    AbaId.mapa => ('Mapa', Icons.map_rounded, '#64'),
+    AbaId.comprar => ('Comprar', Icons.shopping_bag_rounded, '#66'),
+    AbaId.vender => ('Vender', Icons.sell_rounded, '#65'),
+    AbaId.fretes => ('Fretes', Icons.local_shipping_rounded, '#69'),
+    AbaId.rota => ('Rota', Icons.route_rounded, '#69'),
+    AbaId.mensagens => ('Mensagens', Icons.forum_rounded, '#70'),
+    AbaId.torre => ('Torre', Icons.radar_rounded, 'ADM-02'),
+    AbaId.pedidos => ('Pedidos', Icons.receipt_long_rounded, 'ADM-03'),
+    AbaId.contas => ('Contas', Icons.groups_rounded, 'ADM-04'),
+    AbaId.dinheiro => ('Dinheiro', Icons.payments_rounded, 'ADM-05'),
+    AbaId.mais => ('Mais', Icons.more_horiz_rounded, ''),
+  };
+  return EmBreveScreen(titulo: titulo, icone: icone, tarefa: tarefa);
+}
+
+/// Tela cheia para uma conta cujo papel o aplicativo não reconhece. Deve ser
+/// visível, não uma tela em branco.
+class _ErroDePapel extends StatelessWidget {
+  const _ErroDePapel({required this.mensagem, required this.onSair});
+
+  final String mensagem;
+  final Future<void> Function() onSair;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.error_outline_rounded, size: 48, color: p.bad),
+                const SizedBox(height: 16),
+                Text(
+                  mensagem,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 24),
+                JButton(
+                  'Sair',
+                  onPressed: () => unawaited(onSair()),
+                  block: false,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

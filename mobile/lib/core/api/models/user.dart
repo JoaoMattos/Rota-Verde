@@ -6,13 +6,18 @@ enum UserRole {
   gerador,
   comprador,
   transportadora,
-  cooperativa;
+  cooperativa,
+
+  /// Administrador da plataforma. A API só o concede pelo script
+  /// `admin:criar` ou pelo painel de administração; o cadastro nunca o dá.
+  admin;
 
   String get label => switch (this) {
     gerador => 'Gerador',
     comprador => 'Comprador',
     transportadora => 'Transportadora',
     cooperativa => 'Cooperativa',
+    admin => 'Administrador',
   };
 
   static UserRole fromString(String role) {
