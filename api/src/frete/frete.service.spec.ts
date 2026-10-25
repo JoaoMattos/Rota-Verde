@@ -196,6 +196,132 @@ describe('sugerir — vários materiais', () => {
   });
 });
 
+describe('sugerir — peso escrito na quantidade aproximada (bug nº 16)', () => {
+  it('o caso relatado: papelão sem peso e "1kg" na quantidade usa 1 kg, sem aviso', () => {
+    // Antes: 100 kg assumidos, R$ 70,00 e o aviso de peso faltando.
+    const r = servico.sugerir({
+      materiais: [{ categoria: 'papelao' }],
+      quantidadeEstimada: '1kg',
+    });
+
+    expect(r.memoria.pesoTotalKg).toBe(1);
+    expect(r.memoria.pesoDaQuantidadeKg).toBe(1);
+    expect(r.estimouPeso).toBe(false);
+    expect(r.aviso).toBeUndefined();
+    expect(r.memoria.fatoresConsiderados).toEqual([
+      { categoria: 'papelao', fator: 1.0, pesoKg: 1, pesoEstimado: false },
+    ]);
+
+    // 62,50 + (0,08 × 1 × 1,0) = 62,58, que arredonda para 65,00.
+    expect(r.memoria.bruto).toBe(62.58);
+    expect(r.valorSugerido).toBe(65.0);
+    expect(r.memoria.itens[2].detalhe).toContain('1 kg (da quantidade aproximada)');
+  });
+
+  it('o peso por material vale mais que a quantidade aproximada', () => {
+    const r = servico.sugerir({
+      materiais: [{ categoria: 'papel', quantidadeEstimadaKg: 200 }],
+      quantidadeEstimada: '1 tonelada',
+    });
+
+    expect(r.memoria.pesoTotalKg).toBe(200);
+    // Lido e devolvido, mas fora da conta: ninguém ficou sem peso.
+    expect(r.memoria.pesoDaQuantidadeKg).toBe(1000);
+    expect(r.memoria.itens[2].detalhe).not.toContain('quantidade aproximada');
+    expect(r.valorSugerido).toBe(80.0);
+  });
+
+  it('quem ficou sem peso divide o que sobra do total da quantidade', () => {
+    const r = servico.sugerir({
+      materiais: [
+        { categoria: 'papel', quantidadeEstimadaKg: 10 },
+        { categoria: 'vidro' },
+      ],
+      quantidadeEstimada: 'Aprox. 30 kg',
+    });
+
+    expect(r.memoria.pesoTotalKg).toBe(30);
+    expect(r.estimouPeso).toBe(false);
+    expect(r.memoria.fatoresConsiderados).toEqual([
+      { categoria: 'papel', fator: 1.0, pesoKg: 10, pesoEstimado: false },
+      { categoria: 'vidro', fator: 1.3, pesoKg: 20, pesoEstimado: false },
+    ]);
+    // 62,50 + (0,08 × 30 × 1,3) = 65,62, que arredonda para 65,00.
+    expect(r.memoria.bruto).toBe(65.62);
+    expect(r.valorSugerido).toBe(65.0);
+  });
+
+  it('dois sem peso dividem o total por igual', () => {
+    const r = servico.sugerir({
+      materiais: [{ categoria: 'papel' }, { categoria: 'vidro' }],
+      quantidadeEstimada: '1,5 t',
+    });
+
+    expect(r.memoria.pesoTotalKg).toBe(1500);
+    expect(r.memoria.fatoresConsiderados.map((f) => f.pesoKg)).toEqual([750, 750]);
+    // 62,50 + (0,08 × 1.500 × 1,3) = 218,50, que arredonda para 220,00.
+    expect(r.valorSugerido).toBe(220.0);
+  });
+
+  it('quantidade menor que a soma informada não encolhe o que foi informado', () => {
+    const r = servico.sugerir({
+      materiais: [
+        { categoria: 'papel', quantidadeEstimadaKg: 50 },
+        { categoria: 'vidro' },
+      ],
+      quantidadeEstimada: '10 kg',
+    });
+
+    expect(r.memoria.pesoTotalKg).toBe(50);
+    expect(r.estimouPeso).toBe(false);
+    expect(r.memoria.fatoresConsiderados[1].pesoKg).toBe(0);
+  });
+
+  it('quantidade sem peso mantém os 100 kg e o aviso diz por que o texto não serviu', () => {
+    const r = servico.sugerir({
+      materiais: [{ categoria: 'papelao' }],
+      quantidadeEstimada: '2 sacolas',
+    });
+
+    expect(r.memoria.pesoTotalKg).toBe(100);
+    expect(r.memoria.pesoDaQuantidadeKg).toBeNull();
+    expect(r.estimouPeso).toBe(true);
+    expect(r.aviso).toContain('1 material está sem peso informado');
+    expect(r.aviso).toContain('(“2 sacolas”) não traz o peso');
+    expect(r.aviso).toContain('100 kg para ele');
+    expect(r.aviso).toContain('escreva a quantidade em quilos');
+    expect(r.valorSugerido).toBe(70.0);
+  });
+
+  it('o aviso corta quantidade longa', () => {
+    const longa = 'material separado em várias caixas grandes no galpão dos fundos';
+    const r = servico.sugerir({
+      materiais: [{ categoria: 'papel' }],
+      quantidadeEstimada: longa,
+    });
+
+    expect(r.aviso).toContain(`“${longa.slice(0, 40)}…”`);
+    expect(r.aviso).not.toContain(longa);
+  });
+
+  it('sem quantidade, o aviso fala de cada material sem peso', () => {
+    const r = servico.sugerir({
+      materiais: [{ categoria: 'papel' }, { categoria: 'vidro' }],
+    });
+
+    expect(r.aviso).toContain('2 materiais estão sem peso informado');
+    expect(r.aviso).toContain('100 kg para cada um deles');
+    expect(r.aviso).not.toContain('quantidade aproximada (');
+  });
+
+  it('lista vazia com quantidade usa a quantidade', () => {
+    const r = servico.sugerir({ materiais: [], quantidadeEstimada: '20 kg' });
+
+    expect(r.memoria.pesoTotalKg).toBe(20);
+    expect(r.estimouPeso).toBe(false);
+  });
+});
+
 describe('aplicarPisoEMultiplo — piso e arredondamento', () => {
   it('arredonda para o múltiplo de R$ 5,00 mais próximo, para baixo e para cima', () => {
     expect(aplicarPisoEMultiplo(7050)).toBe(7000); // 70,50 -> 70,00
@@ -304,8 +430,12 @@ describe('sugerir — a memória de cálculo', () => {
 describe('sugerir — é função pura', () => {
   it('não altera a entrada e repete o mesmo resultado', () => {
     const entrada = {
-      materiais: [{ categoria: 'vidro', quantidadeEstimadaKg: 50 }],
+      materiais: [
+        { categoria: 'vidro', quantidadeEstimadaKg: 50 },
+        { categoria: 'papel' },
+      ],
       cepOrigem: '30140-071',
+      quantidadeEstimada: 'Aprox. 80 kg',
     };
     const copia = JSON.parse(JSON.stringify(entrada));
 

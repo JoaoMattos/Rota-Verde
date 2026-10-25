@@ -16,7 +16,8 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
     const [selectedMaterials, setSelectedMaterials] = useState(new Set());
     // Peso por material, em kg, indexado pela descrição do material — que é a
     // chave que a lista de seleção manipula. Sem peso informado a sugestão de
-    // frete cai no valor padrão do servidor, e o vendedor precisa saber disso.
+    // frete usa o peso escrito na quantidade aproximada e, se nem lá houver,
+    // o valor padrão do servidor — e o vendedor precisa saber disso.
     const [pesosMateriais, setPesosMateriais] = useState({});
     const [quantidade, setQuantidade] = useState('');
     const [observacoes, setObservacoes] = useState('');
@@ -100,8 +101,8 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         fakeApi.getMaterialTypes().then(setMaterialTypes);
     }, []);
 
-    // Campo de peso vazio significa "não sei", não zero: o servidor tem um peso
-    // padrão para esse caso e avisa na tela que estimou.
+    // Campo de peso vazio significa "não sei", não zero: o servidor tenta a
+    // quantidade aproximada, depois o peso padrão, e avisa na tela se estimou.
     const pesoEmKg = (material) => {
         const bruto = pesosMateriais[material];
         if (bruto === undefined || bruto === null || String(bruto).trim() === '') return undefined;
@@ -131,12 +132,20 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         return digitos.length === 8 ? digitos : undefined;
     };
 
+    // A quantidade aproximada vai como texto: quem escreve "1kg" ali e deixa o
+    // peso por material em branco já disse o peso, e o servidor lê dela. Ele
+    // aceita até 100 caracteres, o tamanho da coluna.
+    const quantidadeParaSugestao = () => {
+        const texto = String(quantidade || '').trim();
+        return texto ? texto.slice(0, 100) : undefined;
+    };
+
     const buscarSugestaoFrete = async () => {
         if (selectedMaterials.size === 0) return;
         setBuscandoFrete(true);
         setErroFrete('');
         try {
-            const resposta = await fakeApi.sugerirFrete(montarMateriais(), cepParaSugestao());
+            const resposta = await fakeApi.sugerirFrete(montarMateriais(), cepParaSugestao(), quantidadeParaSugestao());
             setSugestaoFrete(resposta || null);
         } catch (e) {
             setSugestaoFrete(null);
@@ -379,8 +388,8 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                         <div>
                             <label className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">Peso por material (kg) — opcional</label>
                             <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
-                                Sem o peso o sistema calcula o frete por um valor padrão. Preencher
-                                aqui deixa a sugestão da próxima etapa mais perto do real.
+                                Em branco, o frete usa o peso escrito na quantidade aproximada
+                                (ex.: 50 kg) e, se ela não disser o peso, um valor padrão.
                             </p>
                             <div className="space-y-2">
                                 {Array.from(selectedMaterials).map(material => (
@@ -547,9 +556,9 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                                     )}
 
                                     {estimouPeso && (
-                                        <p className="mt-3 text-xs text-amber-800 bg-amber-50 dark:bg-amber-950 border border-amber-200 rounded p-2">
+                                        <p className="mt-3 text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-700 rounded p-2">
                                             {sugestaoFrete.aviso || 'Nenhum peso foi informado nos materiais e o sistema assumiu um peso padrão.'}
-                                            {' '}Volte à etapa de informações para preencher o peso por material.
+                                            {' '}Os dois campos ficam na etapa de informações: use Voltar.
                                         </p>
                                     )}
                                 </div>

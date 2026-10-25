@@ -8,6 +8,7 @@ import {
   IsPositive,
   IsString,
   Matches,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -80,4 +81,16 @@ export class SugestaoFreteDto {
   })
   @Aparar()
   cepOrigem?: string;
+
+  /**
+   * O texto de "Quantidade aproximada" do cadastro, como o vendedor escreveu
+   * ("Aprox. 50kg", "2 sacolas"). Quando traz peso em quilos, toneladas ou
+   * gramas, pesa os materiais que ficaram sem peso próprio, em vez do padrão.
+   * Mesmo limite da coluna `coleta.quantidade_estimada`.
+   */
+  @IsOptional()
+  @IsString({ message: 'quantidadeEstimada deve ser texto' })
+  @MaxLength(100)
+  @Aparar()
+  quantidadeEstimada?: string;
 }

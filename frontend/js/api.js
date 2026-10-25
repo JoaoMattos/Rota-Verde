@@ -481,12 +481,13 @@ const fakeApi = {
     // ==================== FRETE ====================
     // A fórmula da sugestão mora só no servidor. O front pergunta e mostra;
     // recalcular aqui criaria uma segunda verdade livre para divergir da que
-    // fica gravada em frete_sugerido.
-    sugerirFrete: async (materiais, cepOrigem) => {
+    // fica gravada em frete_sugerido. A quantidade aproximada vai como o
+    // vendedor escreveu: é o servidor que lê o peso nela ("1kg", "1,5 t").
+    sugerirFrete: async (materiais, cepOrigem, quantidadeEstimada) => {
         const response = await fetch(`${API_BASE_URL}/frete/sugestao`, {
             method: 'POST',
             headers: getAuthHeaders(),
-            body: JSON.stringify({ materiais, cepOrigem })
+            body: JSON.stringify({ materiais, cepOrigem, quantidadeEstimada })
         });
         return await handleResponse(response);
     },
