@@ -17,7 +17,7 @@ import '../../../core/ui/material_visual.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/pin.dart';
 import '../../../core/ui/tiles.dart';
-import '../../shell/screens/em_breve_screen.dart';
+import '../../compra/presentation/compra_sheets.dart';
 import '../data/oferta.dart';
 import '../data/ofertas_repository.dart';
 import 'mapa_controller.dart';
@@ -84,25 +84,26 @@ class _MapaScreenState extends State<MapaScreen> {
       oferta: o,
       usuario: widget.usuario,
       distanciaKm: _c!.distanciaDe(o),
-      aoComprar: (o) => _emBreve('Comprar', Icons.shopping_bag_rounded, '#66'),
-      aoPropor: (o) => _emBreve('Enviar proposta', Icons.sell_rounded, '#66'),
+      aoComprar: (o) => unawaited(_comprar(o)),
+      aoPropor: (o) => unawaited(_propor(o)),
     );
     if (mounted) setState(() => _selecionado = null);
   }
 
-  void _emBreve(String titulo, IconData icone, String tarefa) {
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => EmBreveScreen(
-            titulo: titulo,
-            icone: icone,
-            tarefa: tarefa,
-            voltar: 'Mapa',
-          ),
-        ),
-      ),
+  /// Compra pelo preço anunciado; depois, recarrega as ofertas, porque a
+  /// compra muda o estado da oferta no servidor.
+  Future<void> _comprar(Oferta o) async {
+    final mudou = await mostrarCompra(context, oferta: o);
+    if (mudou && mounted) await _c!.carregar();
+  }
+
+  Future<void> _propor(Oferta o) async {
+    final enviou = await mostrarProposta(
+      context,
+      oferta: o,
+      usuario: widget.usuario,
     );
+    if (enviou && mounted) await _c!.carregar();
   }
 
   Future<void> _abrirGrupo(GrupoNoMapa g) async {

@@ -101,12 +101,17 @@ class AppHarness {
 
   /// Uma tela solta dentro do tema e do escopo do aplicativo, sem a pilha de
   /// entrada nem a casca. Para testar ou capturar uma tela isolada.
-  Widget appCom(Widget tela) => MaterialApp(
+  ///
+  /// [servicos] troca os serviços (por exemplo, para falar com um
+  /// `ServidorDeMentira` que registra as chamadas).
+  Widget appCom(Widget tela, {AppServices? servicos}) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: AppTheme.lightTheme,
     darkTheme: AppTheme.darkTheme,
-    builder: (context, child) =>
-        AppScope(services: AppServices.from(auth, theme), child: child!),
+    builder: (context, child) => AppScope(
+      services: servicos ?? AppServices.from(auth, theme),
+      child: child!,
+    ),
     home: tela,
   );
 

@@ -104,7 +104,8 @@ void main() {
     ) async {
       await abrir(tester, [pead, pebd, soProposta]);
       expect(find.text('3 ofertas no mapa'), findsOneWidget);
-      expect(find.text('Boa tarde, Ana'), findsAny);
+      // A saudação muda com a hora do dia (bom dia, boa tarde, boa noite).
+      expect(find.textContaining(', Ana'), findsOneWidget);
     });
 
     testWidgets('sem ofertas, a lista diz o que acontece', (tester) async {

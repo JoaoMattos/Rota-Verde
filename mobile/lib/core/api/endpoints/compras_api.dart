@@ -5,6 +5,29 @@ class ComprasApi {
   const ComprasApi(this._client);
   final ApiClient _client;
 
+  /// Compra pelo preço anunciado: a coleta passa a `negociando`, com o
+  /// comprador gravado e o prazo de 30 minutos para escolher a data.
+  Future<dynamic> aceitarPrecoFixo(int coletaId) =>
+      _client.post('compras/$coletaId/aceitar');
+
+  /// Escolhe a janela de data e hora e, junto, como o material sai. O vendedor
+  /// tem 48 h para aceitar a compra.
+  Future<dynamic> agendar(
+    int coletaId, {
+    required int disponibilidadeId,
+    String? tipoLogistica,
+  }) => _client.post(
+    'compras/$coletaId/agendar',
+    body: {
+      'disponibilidadeId': disponibilidadeId,
+      if (tipoLogistica != null) 'tipoLogistica': tipoLogistica,
+    },
+  );
+
+  /// Desfaz a compra enquanto o vendedor não aceitou: a oferta volta ao mapa.
+  Future<dynamic> desistir(int coletaId) =>
+      _client.patch('compras/$coletaId/desistir');
+
   /// [valorProposto] em centavos; nenhuma taxa é calculada no mobile.
   Future<dynamic> criarProposta(
     int coletaId, {

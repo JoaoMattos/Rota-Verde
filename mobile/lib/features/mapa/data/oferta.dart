@@ -91,6 +91,7 @@ class Oferta {
     this.avatarUrl,
     this.expiraEm,
     this.criadoEm,
+    this.compradorId,
   });
 
   final int id;
@@ -120,6 +121,14 @@ class Oferta {
   final String? avatarUrl;
   final DateTime? expiraEm;
   final DateTime? criadoEm;
+
+  /// Quem já reservou a oferta (comprou pelo preço anunciado ou teve a
+  /// proposta aceita), ou nulo enquanto ela está livre.
+  final int? compradorId;
+
+  /// Dá para comprar ou propor: ainda não tem comprador e está no mapa. Como na
+  /// web, propostas em aberto não fecham negócio; só um comprador definido.
+  bool get disponivelParaCompra => compradorId == null && noMapa;
 
   bool get negociando => status == 'negociando';
 
@@ -224,6 +233,7 @@ class Oferta {
       avatarUrl: gerador?['avatarUrl'] as String?,
       expiraEm: _data(json['expiraEm']),
       criadoEm: _data(json['criadoEm']),
+      compradorId: json['compradorId'] as int?,
     );
   }
 }

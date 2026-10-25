@@ -251,6 +251,12 @@ class _Acoes extends StatelessWidget {
         text: 'Este anúncio é seu e está visível para compradores.',
       );
     }
+    if (!oferta.disponivelParaCompra) {
+      return const JBanner(
+        tone: JTone.neutral,
+        text: 'Esta oferta já está em negociação com outro comprador.',
+      );
+    }
     if (!card._podeComprar) {
       return const JBanner(
         tone: JTone.neutral,

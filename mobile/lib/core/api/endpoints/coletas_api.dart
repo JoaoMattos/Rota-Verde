@@ -21,6 +21,10 @@ class ColetasApi {
   );
   Future<dynamic> getColetaById(int id) => _client.get('coletas/$id');
 
+  /// Janelas de data e hora ainda livres (`{ data: [...] }`).
+  Future<dynamic> getDisponibilidades(int coletaId) =>
+      _client.get('coletas/$coletaId/disponibilidades');
+
   /// Valores monetários do corpo devem ser inteiros em centavos.
   Future<dynamic> createColeta(Map<String, dynamic> data) =>
       _client.post('coletas', body: data);
