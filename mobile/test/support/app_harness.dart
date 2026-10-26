@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -124,8 +125,21 @@ class AppHarness {
 
 /// Dá à tela de teste o tamanho de um iPhone (390 × 844 pt), para os layouts
 /// serem medidos na largura para a qual foram desenhados.
+///
+/// Só para **gravar as imagens das lojas**, `CAPTURAS_TELA=430x932` (largura ×
+/// altura, em pt) troca o tamanho: 430 × 932 dá os 1290 × 2796 px que a App
+/// Store pede para o iPhone 6,9", e 360 × 720 dá os 1080 × 2160 px (proporção
+/// 2:1) que a Google Play aceita. Sem a variável nada muda.
 void usarTelaDeCelular(WidgetTester tester, {double largura = 390}) {
-  tester.view.physicalSize = Size(largura * 3, 844 * 3);
+  var altura = 844.0;
+  final tela = RegExp(
+    r'^(\d+)x(\d+)$',
+  ).firstMatch(Platform.environment['CAPTURAS_TELA'] ?? '');
+  if (tela != null) {
+    largura = double.parse(tela.group(1)!);
+    altura = double.parse(tela.group(2)!);
+  }
+  tester.view.physicalSize = Size(largura * 3, altura * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);

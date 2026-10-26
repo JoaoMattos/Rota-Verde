@@ -145,6 +145,18 @@ herdadas com tudo comentado: cada uma corresponde a um defeito que este
 projeto já cometeu. `unawaited_futures` e
 `use_build_context_synchronously` são **erro**, não aviso.
 
+## Publicar nas lojas e entregar à banca
+
+Assinatura de release, ícone, tela de abertura, manifesto de privacidade do
+iOS, fichas das lojas, política de privacidade (rascunho), notas para o
+revisor, capturas de tela e o que só o dono das contas pode fazer estão em
+[`docs/lojas/`](docs/lojas/README.md) e em [`store/`](store). Um teste
+(`test/loja/contrato_da_loja_test.dart`) falha se as permissões, os textos de
+permissão, o manifesto de privacidade ou as imagens saírem de acordo com as
+fichas. O app mostra a tela de **atualização obrigatória** quando o `GET
+/health` informa `app.versaoMinima` maior que a versão instalada, e a exclusão
+de conta quando informa `recursos.exclusaoDeConta`.
+
 ## Papéis e primeira conexão
 
 Contas com vários papéis usam o seletor **Atuando como**. A barra inferior

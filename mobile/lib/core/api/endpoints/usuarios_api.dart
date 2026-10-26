@@ -14,4 +14,13 @@ class UsuariosApi {
   /// Devolve a conta atualizada.
   Future<dynamic> atualizarPerfil(Map<String, Object?> dados) =>
       _client.patch('users/me', body: dados);
+
+  /// Exclui a conta de quem está logado (`DELETE /users/me`, corpo `{senha}`).
+  /// A rota pede a senha de novo para que uma sessão esquecida aberta não apague
+  /// a conta. **Senha errada tem de voltar como 403, nunca 401**: o app lê 401
+  /// como sessão vencida e desloga. O app só chama isto quando o servidor anuncia
+  /// `recursos.exclusaoDeConta` no `GET /health`.
+  Future<void> excluirConta(String senha) async {
+    await _client.request('DELETE', 'users/me', body: {'senha': senha});
+  }
 }

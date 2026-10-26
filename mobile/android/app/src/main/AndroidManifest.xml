@@ -37,15 +37,28 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
+    <!--
+        SEM BACKUP AUTOMATICO (`allowBackup="false"`). O Android copiaria para a
+        nuvem do Google, e restauraria num aparelho novo, os dados do aplicativo:
+        a sessao guardada com seguranca (que la nao abre: o app falha ao
+        restaurar) e a fila de acoes sem sinal, que pode levar a foto de um
+        recebimento. Quem troca de aparelho entra de novo; nada disso viaja.
+
+        Retrato: o desenho e de celular em pe (nenhuma tela foi pensada para o
+        celular deitado), e e o que as lojas testam.
+    -->
     <application
         android:label="Rota Verde"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
+            android:screenOrientation="portrait"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"

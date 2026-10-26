@@ -168,5 +168,132 @@ void main() {
       expect(conexao.semConexao, isTrue);
       conexao.parar();
     });
+
+    test('a exclusão de conta só vale quando o servidor a anuncia', () async {
+      expect(conexao.servidorExcluiConta, isFalse);
+
+      servidor.json('GET health', {'status': 'ok'});
+      await conexao.sondar();
+      expect(conexao.servidorExcluiConta, isFalse);
+
+      servidor.json('GET health', {
+        'recursos': {'exclusaoDeConta': true},
+      });
+      await conexao.sondar();
+      expect(conexao.servidorExcluiConta, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool('recursos.exclusaoDeConta|https://example.test/api'),
+        isTrue,
+      );
+    });
+  });
+
+  group('versão mínima do aplicativo', () {
+    ConexaoController comVersao(String versao) {
+      final cliente = servidor.cliente();
+      final c = ConexaoController(
+        client: cliente,
+        intervaloDaSonda: const Duration(days: 1),
+        versaoDoApp: versao,
+      );
+      cliente.aoFalharRede = c.registrarFalhaDeRede;
+      addTearDown(() {
+        c.dispose();
+        cliente.close();
+      });
+      return c;
+    }
+
+    void minima(Object? versao) => servidor.json('GET health', {
+      'status': 'ok',
+      'app': {'versaoMinima': versao},
+    });
+
+    test('versão do app abaixo da mínima pede a atualização', () async {
+      minima('1.2.0');
+      final c = comVersao('1.1.9');
+      expect(c.atualizacaoNecessaria, isFalse, reason: 'antes de saber');
+
+      await c.sondar();
+
+      expect(c.versaoMinimaDoApp, '1.2.0');
+      expect(c.atualizacaoNecessaria, isTrue);
+    });
+
+    test('igual ou acima da mínima segue normal', () async {
+      minima('1.2.0');
+      for (final v in ['1.2.0', '1.2.1', '1.10.0', '2.0.0', '1.2.0+45']) {
+        final c = comVersao(v);
+        await c.sondar();
+        expect(c.atualizacaoNecessaria, isFalse, reason: v);
+      }
+    });
+
+    test('compara número a número, não como texto', () async {
+      minima('1.10.0');
+      final c = comVersao('1.9.0');
+      await c.sondar();
+      expect(c.atualizacaoNecessaria, isTrue);
+    });
+
+    test('servidor que não informa a mínima nunca trava o app', () async {
+      servidor.json('GET health', {'status': 'ok'});
+      final c = comVersao('0.0.1');
+      await c.sondar();
+      expect(c.versaoMinimaDoApp, isNull);
+      expect(c.atualizacaoNecessaria, isFalse);
+    });
+
+    test('mínima que não é versão é ignorada', () async {
+      for (final lixo in ['abc', '', '1..2', 7, null, '1.x']) {
+        minima(lixo);
+        final c = comVersao('0.0.1');
+        await c.sondar();
+        expect(c.versaoMinimaDoApp, isNull, reason: '$lixo');
+        expect(c.atualizacaoNecessaria, isFalse, reason: '$lixo');
+      }
+    });
+
+    test('a mínima some do health e o aviso some junto', () async {
+      minima('9.0.0');
+      final c = comVersao('1.0.0');
+      await c.sondar();
+      expect(c.atualizacaoNecessaria, isTrue);
+
+      servidor.json('GET health', {'status': 'ok'});
+      await c.sondar();
+      expect(c.atualizacaoNecessaria, isFalse);
+    });
+
+    test('a última mínima lida vale sem conexão, ao reabrir o app', () async {
+      SharedPreferences.setMockInitialValues({
+        'app.versaoMinima|https://example.test/api': '3.0.0',
+      });
+      servidor.rota(
+        'GET health',
+        (_) => throw http.ClientException('sem rede'),
+      );
+      final c = comVersao('1.0.0');
+
+      await c.iniciar();
+      await pumpEventQueue();
+
+      expect(c.semConexao, isTrue);
+      expect(c.atualizacaoNecessaria, isTrue);
+      c.parar();
+    });
+
+    test('avisa os ouvintes quando a mínima muda', () async {
+      minima('2.0.0');
+      final c = comVersao('1.0.0');
+      var n = 0;
+      c.addListener(() => n++);
+
+      await c.sondar();
+      expect(n, 1);
+      await c.sondar();
+      expect(n, 1, reason: 'nada mudou');
+    });
   });
 }

@@ -1,0 +1,15 @@
+# Modelo do arquivo android/key.properties (que NÃO vai para o git).
+#
+# Copie este arquivo para `key.properties`, preencha e guarde a chave e as senhas
+# em lugar seguro (gerenciador de senhas): quem perde a chave de envio precisa
+# pedir ao suporte da Google Play para trocá-la.
+#
+# Como criar a chave (uma vez só; a senha é digitada por você, no terminal):
+#   keytool -genkeypair -v -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 ^
+#           -keystore C:\caminho\seguro\rotaverde-envio.jks -alias rotaverde
+#
+# Passo a passo completo em mobile/docs/lojas/README.md.
+storeFile=C:\\caminho\\seguro\\rotaverde-envio.jks
+storePassword=
+keyAlias=rotaverde
+keyPassword=

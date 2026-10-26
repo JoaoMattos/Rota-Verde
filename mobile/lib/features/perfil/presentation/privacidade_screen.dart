@@ -9,15 +9,16 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../auth/presentation/screens/termos_screen.dart';
+import 'excluir_conta_screen.dart';
 
 /// Privacidade (tela 11.8): quais dados o aplicativo guarda e para quê, com o
-/// mesmo texto da web, e o caminho para os termos.
+/// mesmo texto da web, o caminho para os termos e **excluir a conta**
+/// ([ExcluirContaScreen]).
 ///
-/// **Exportar e apagar os meus dados não existem**: dependem do registro de
-/// consentimentos (LGPD), que ainda não foi implementado. A tela diz isso como
-/// "previsto", sem botão que não faz nada. Os Termos de Uso e a Política de
-/// Privacidade completos também não foram publicados; a tela de termos diz
-/// isso.
+/// **Exportar os meus dados não existe**: depende do registro de consentimentos
+/// (LGPD), que ainda não foi implementado. A tela diz isso como "previsto", sem
+/// botão que não faz nada. Os Termos de Uso e a Política de Privacidade
+/// completos também não foram publicados; a tela de termos diz isso.
 class PrivacidadeScreen extends StatelessWidget {
   const PrivacidadeScreen({super.key});
 
@@ -27,6 +28,12 @@ class PrivacidadeScreen extends StatelessWidget {
     Navigator.of(
       context,
     ).push<void>(MaterialPageRoute(builder: (_) => const TermosScreen())),
+  );
+
+  void _excluirConta(BuildContext context) => unawaited(
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const ExcluirContaScreen())),
   );
 
   Future<void> _copiarContato(BuildContext context) async {
@@ -93,6 +100,17 @@ class PrivacidadeScreen extends StatelessWidget {
                 ),
               ],
             ),
+            JGroup(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              children: [
+                JRow(
+                  title: 'Excluir minha conta',
+                  destructive: true,
+                  chevron: true,
+                  onTap: () => _excluirConta(context),
+                ),
+              ],
+            ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: JBanner(
@@ -100,7 +118,7 @@ class PrivacidadeScreen extends StatelessWidget {
                 icon: Icons.science_rounded,
                 title: 'Previsto',
                 text:
-                    'Exportar e apagar os meus dados. Depende do registro de '
+                    'Exportar os meus dados. Depende do registro de '
                     'consentimentos (LGPD), ainda não implementado.',
               ),
             ),

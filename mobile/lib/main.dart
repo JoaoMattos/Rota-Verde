@@ -14,6 +14,7 @@ import 'features/auth/data/auth_repository.dart';
 import 'features/auth/presentation/controllers/auth_controller.dart';
 import 'features/auth/presentation/screens/auth_gate.dart';
 import 'features/shell/widgets/app_shell.dart';
+import 'features/shell/widgets/atualizacao_obrigatoria.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,6 +70,14 @@ class _RotaVerdeAppState extends State<RotaVerdeApp> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    // Confere o servidor já na abertura (versão mínima do app, recursos), antes
+    // mesmo do login: uma versão velha demais não pode nem entrar.
+    unawaited(_servicos.conexao.iniciar());
+  }
+
+  @override
   Widget build(BuildContext context) {
     // `ListenableBuilder` reconstrói só o `MaterialApp` quando o tema muda —
     // é o que faz a troca aparecer na hora, sem reiniciar o aplicativo.
@@ -88,8 +97,10 @@ class _RotaVerdeAppState extends State<RotaVerdeApp> {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          builder: (context, child) =>
-              AppScope(services: _servicos, child: child!),
+          builder: (context, child) => AppScope(
+            services: _servicos,
+            child: AtualizacaoObrigatoria(child: child!),
+          ),
           home: AuthGate(
             controller: widget.authController,
             abaBuilder: widget.abaBuilder,

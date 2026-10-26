@@ -125,7 +125,7 @@ class BoasVindasScreen extends StatelessWidget {
                             icon: Icons.add_photo_alternate_rounded,
                           ),
                           title: 'Cadastre o resíduo',
-                          subtitle: 'Com foto e local no mapa',
+                          subtitle: 'Com endereço, material e preço do lote',
                         ),
                         JRow(
                           padding: EdgeInsets.symmetric(

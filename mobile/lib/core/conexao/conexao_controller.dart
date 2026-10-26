@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
+import '../config/env.dart';
+import '../format/versao.dart';
 
 /// Se o app consegue falar com o servidor, e o que o servidor sabe fazer.
 ///
@@ -14,27 +16,38 @@ import '../api/api_client.dart';
 /// erro 4xx ([registrarContato]). Sem conexão, o controlador sonda `GET
 /// /health` de tempos em tempos e volta ao normal na primeira resposta.
 ///
-/// Também guarda o único recurso do servidor de que a fila depende: a chave de
-/// idempotência ([servidorAceitaChaveUnica]), que o `GET /health` anuncia em
-/// `recursos.idempotencia`. O último valor lido fica no aparelho, para saber a
-/// resposta mesmo **sem** conexão.
+/// O `GET /health` também diz **o que o servidor sabe fazer** (`recursos`) e a
+/// **versão mínima do aplicativo** que ele aceita (`app.versaoMinima`). O app só
+/// liga o que depende de uma parte do servidor quando o servidor anuncia essa
+/// parte: a chave de idempotência (`recursos.idempotencia`, de que a fila de
+/// mensagens depende) e a exclusão de conta (`recursos.exclusaoDeConta`). O
+/// último valor lido fica no aparelho, para saber a resposta mesmo **sem**
+/// conexão.
 class ConexaoController extends ChangeNotifier {
   ConexaoController({
     required this._client,
     this.intervaloDaSonda = const Duration(seconds: 10),
+    this.versaoDoApp = AppConfig.versao,
     DateTime Function()? agora,
   }) : _agora = agora ?? DateTime.now;
+
+  /// Os recursos do servidor que o app conhece (`recursos` do `GET /health`).
+  static const recursosConhecidos = ['idempotencia', 'exclusaoDeConta'];
 
   final ApiClient _client;
 
   /// De quanto em quanto tempo sonda o servidor enquanto está sem conexão.
   final Duration intervaloDaSonda;
+
+  /// A versão deste aplicativo (a que a tela "Sobre o app" mostra).
+  final String versaoDoApp;
   final DateTime Function() _agora;
 
   bool _semConexao = false;
   DateTime? _semConexaoDesde;
   DateTime? _ultimoContato;
-  bool? _chaveUnica;
+  final Map<String, bool> _recursos = {};
+  String? _versaoMinima;
   Timer? _sonda;
   bool _sondando = false;
   bool _ativa = false;
@@ -53,14 +66,36 @@ class ConexaoController extends ChangeNotifier {
   /// A última vez que o servidor respondeu qualquer coisa.
   DateTime? get ultimoContato => _ultimoContato;
 
+  /// Se o servidor anunciou este recurso: `true` ou `false`, ou `null`
+  /// enquanto nunca soube.
+  bool? recurso(String nome) => _recursos[nome];
+
   /// O servidor reconhece o código único por ação (`Idempotency-Key`). `null`
   /// enquanto nunca soube; só com `true` o app enfileira o que duplicaria se
   /// fosse reenviado (a mensagem).
-  bool? get servidorAceitaChaveUnica => _chaveUnica;
+  bool? get servidorAceitaChaveUnica => _recursos['idempotencia'];
 
-  bool get podeEnfileirarMensagem => _chaveUnica == true;
+  bool get podeEnfileirarMensagem => servidorAceitaChaveUnica == true;
 
-  String get _chaveGuardada => 'recursos.idempotencia|${_client.baseUrl}';
+  /// O servidor tem a rota de exclusão de conta (`DELETE /users/me`). Sem ela
+  /// a tela explica e leva ao e-mail, em vez de um botão que não funciona.
+  bool get servidorExcluiConta => _recursos['exclusaoDeConta'] == true;
+
+  /// A menor versão do aplicativo que o servidor aceita, ou `null` se ele não
+  /// informou nenhuma (hoje não informa).
+  String? get versaoMinimaDoApp => _versaoMinima;
+
+  /// Esta versão do app é mais velha que a mínima que o servidor aceita: o app
+  /// para e pede a atualização. Só vale com uma versão mínima **válida**.
+  bool get atualizacaoNecessaria {
+    final minima = _versaoMinima;
+    if (minima == null) return false;
+    final c = compararVersoes(versaoDoApp, minima);
+    return c != null && c < 0;
+  }
+
+  String _chave(String nome) => 'recursos.$nome|${_client.baseUrl}';
+  String get _chaveDaVersaoMinima => 'app.versaoMinima|${_client.baseUrl}';
 
   void _avisar() {
     if (!_descartado) notifyListeners();
@@ -70,16 +105,24 @@ class ConexaoController extends ChangeNotifier {
   /// Só depois disto o controlador sonda o servidor sozinho: uma tela solta
   /// (ou um teste) que o consulta não ganha um relógio que ninguém desliga.
   Future<void> iniciar() async {
+    if (_ativa) return;
     _ativa = true;
     if (_semConexao) {
       _sonda ??= Timer.periodic(intervaloDaSonda, (_) => unawaited(sondar()));
     }
     try {
       final prefs = await SharedPreferences.getInstance();
-      _chaveUnica ??= prefs.getBool(_chaveGuardada);
+      for (final nome in recursosConhecidos) {
+        final guardado = prefs.getBool(_chave(nome));
+        if (guardado != null) _recursos.putIfAbsent(nome, () => guardado);
+      }
+      final minima = prefs.getString(_chaveDaVersaoMinima);
+      if (minima != null && partesDaVersao(minima) != null) {
+        _versaoMinima ??= minima;
+      }
       _avisar();
     } on Object {
-      // Sem a preferência vale "não sei": a mensagem não entra na fila.
+      // Sem a preferência vale "não sei": nada que dependa do servidor liga.
     }
     unawaited(sondar());
   }
@@ -110,18 +153,14 @@ class ConexaoController extends ChangeNotifier {
     aoVoltar?.call();
   }
 
-  /// Consulta `GET /health`: confere se o servidor responde e o que ele sabe
-  /// fazer. Nunca lança.
+  /// Consulta `GET /health`: confere se o servidor responde, o que ele sabe
+  /// fazer e a versão mínima do app. Nunca lança.
   Future<void> sondar() async {
     if (_sondando || _descartado) return;
     _sondando = true;
     try {
       final r = await _client.get('health', decodeMoney: false);
-      if (r is Map) {
-        final recursos = r['recursos'];
-        final aceita = recursos is Map && recursos['idempotencia'] == true;
-        await _guardarChaveUnica(aceita);
-      }
+      if (r is Map) await _guardar(r);
     } on Object {
       // Sem resposta, o [ApiClient] já registrou a falha de rede.
     } finally {
@@ -129,14 +168,42 @@ class ConexaoController extends ChangeNotifier {
     }
   }
 
-  Future<void> _guardarChaveUnica(bool aceita) async {
-    if (_chaveUnica != aceita) {
-      _chaveUnica = aceita;
-      _avisar();
+  Future<void> _guardar(Map<dynamic, dynamic> health) async {
+    final recursos = health['recursos'];
+    final novos = <String, bool>{
+      for (final nome in recursosConhecidos)
+        nome: recursos is Map && recursos[nome] == true,
+    };
+    // A versão mínima só vale se for uma versão: lixo no health não trava o app.
+    final app = health['app'];
+    final bruta = app is Map ? app['versaoMinima'] : null;
+    final minima = bruta is String && partesDaVersao(bruta) != null
+        ? bruta.trim()
+        : null;
+
+    var mudou = false;
+    for (final e in novos.entries) {
+      if (_recursos[e.key] != e.value) {
+        _recursos[e.key] = e.value;
+        mudou = true;
+      }
     }
+    if (_versaoMinima != minima) {
+      _versaoMinima = minima;
+      mudou = true;
+    }
+    if (mudou) _avisar();
+
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_chaveGuardada, aceita);
+      for (final e in novos.entries) {
+        await prefs.setBool(_chave(e.key), e.value);
+      }
+      if (minima == null) {
+        await prefs.remove(_chaveDaVersaoMinima);
+      } else {
+        await prefs.setString(_chaveDaVersaoMinima, minima);
+      }
     } on Object {
       // Guardar é conforto: o valor de agora já vale.
     }

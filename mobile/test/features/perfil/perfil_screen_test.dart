@@ -541,10 +541,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Previsto'), findsOneWidget);
-      expect(
-        find.textContaining('Exportar e apagar os meus dados'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Exportar os meus dados'), findsOneWidget);
+
+      await tocar(tester, find.text('Excluir minha conta'));
+      expect(find.text('Excluir conta'), findsOneWidget);
+      await tocar(tester, find.text('Privacidade'));
 
       await tocar(tester, find.text('Dúvida sobre seus dados?'));
       expect(area, ['contato@rotaverde.com.br']);
