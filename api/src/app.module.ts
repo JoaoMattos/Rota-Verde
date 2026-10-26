@@ -21,6 +21,7 @@ import { MetricasModule } from './metricas/metricas.module';
 import { AdminModule } from './admin/admin.module';
 import { PedidosModule } from './pedidos/pedidos.module';
 import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
+import { IdempotenciaModule } from './idempotencia/idempotencia.module';
 
 @Module({
   imports: [
@@ -64,6 +65,10 @@ import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
     // POST /logs/navegador: o front relata os erros que acontecem no
     // navegador. Mesmo risco: só este arquivo o importa.
     LogsNavegadorModule,
+    // A chave de idempotência (`Idempotency-Key`) da fila de ações do
+    // aplicativo: global, e anunciada pelo GET /health. Esquecê-la não quebra
+    // a compilação; o aplicativo só deixa de enfileirar mensagens.
+    IdempotenciaModule,
   ],
   // O AppController veio do scaffold do Nest e nunca foi registrado, o que
   // deixava a API sem nenhuma rota que revelasse versão ou estado.

@@ -27,6 +27,8 @@ import { AdminEventosService } from './admin/admin-eventos.service';
 import { RegistroRequisicoesService } from './metricas/registro-requisicoes.service';
 import { RegistroNavegadorService } from './metricas/registro-navegador.service';
 import { LogsNavegadorController } from './logs-navegador/logs-navegador.controller';
+import { IdempotenciaService } from './idempotencia/idempotencia.service';
+import { AppController } from './app.controller';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -78,6 +80,14 @@ describe('AppModule — o grafo de injeção sobe', () => {
     // rotas de /preferencias da API — e a tela de Configurações não teria de
     // onde ler nem onde gravar — sem quebrar compilação nenhuma.
     expect(mod.get(PreferenciasService)).toBeDefined();
+    // Issue #77: a chave de idempotência da fila do aplicativo. Esquecer o
+    // módulo não quebra nada, mas o GET /health deixa de anunciar o recurso e
+    // o aplicativo para de enfileirar mensagens. O health tem de consultar a
+    // MESMA instância que o interceptor global usa (o APP_INTERCEPTOR não se
+    // pega pela classe, então a identidade vale pelo serviço compartilhado).
+    const idempotencia = mod.get(IdempotenciaService);
+    expect(idempotencia).toBeDefined();
+    expect((mod.get(AppController) as any).idempotencia).toBe(idempotencia);
 
     await mod.close();
   });

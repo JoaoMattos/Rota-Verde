@@ -1312,3 +1312,42 @@ model PedidoEvento {
   @@index([pedidoId, criadoEm], map: "idx_pedido_evento_pedido")
   @@map("pedido_evento")
 }
+
+// =============================================================
+// CHAVE DE IDEMPOTÊNCIA (issue #77, fila de ações do aplicativo)
+//
+// O aplicativo reenvia, quando a conexão volta, o que a pessoa fez sem sinal.
+// Se a conexão cair depois de o servidor executar e antes de a resposta
+// chegar, o reenvio repetiria a operação (uma mensagem em dobro). Cada ação da
+// fila leva um código único no cabeçalho `Idempotency-Key`: a primeira
+// execução grava a resposta aqui, e qualquer repetição recebe essa mesma
+// resposta, sem executar de novo.
+//
+// A chave é POR USUÁRIO (unique usuario + chave) e vale com a mesma
+// requisição (método, caminho e impressão do corpo). Vence em 24 horas. Uma
+// reserva `em_andamento` mais velha que 5 minutos é de uma requisição que
+// morreu e é refeita. Resposta grande demais não é guardada inteira.
+//
+// SEM relação com `usuario`, como o log de requisições: não há o que
+// preservar nem o que cascatear, e a limpeza é por vencimento.
+// =============================================================
+
+model ChaveIdempotencia {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int      @map("usuario_id")
+  chave     String   @db.VarChar(64)
+  metodo    String   @db.VarChar(10)
+  caminho   String   @db.VarChar(500)
+  /// SHA-256 do corpo da requisição: chave reaproveitada com outro corpo é erro
+  corpoHash String   @map("corpo_hash") @db.Char(64)
+  /// em_andamento | concluida
+  estado    String   @db.VarChar(20)
+  status    Int?     @db.SmallInt
+  resposta  String?  @db.LongText
+  criadoEm  DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+  expiraEm  DateTime @map("expira_em") @db.DateTime(0)
+
+  @@unique([usuarioId, chave], map: "uq_idempotencia_usuario_chave")
+  @@index([expiraEm], map: "idx_idempotencia_expira")
+  @@map("chave_idempotencia")
+}

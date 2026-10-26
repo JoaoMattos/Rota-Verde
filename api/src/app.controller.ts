@@ -2,6 +2,7 @@ import { Controller, Get, Param } from '@nestjs/common';
 import { AppService } from './app.service';
 import { PrismaService } from './prisma/prisma.service';
 import { GeocodingService } from './geocoding/geocoding.service';
+import { IdempotenciaService } from './idempotencia/idempotencia.service';
 
 @Controller()
 export class AppController {
@@ -9,6 +10,7 @@ export class AppController {
     private readonly appService: AppService,
     private readonly prisma: PrismaService,
     private readonly geocoding: GeocodingService,
+    private readonly idempotencia: IdempotenciaService,
   ) {}
 
   @Get()
@@ -28,6 +30,10 @@ export class AppController {
       result.status = 'degraded';
       result.database = 'error';
     }
+    // O que o servidor sabe fazer, para o aplicativo decidir o que oferece sem
+    // sinal: `idempotencia` só é verdadeiro quando a tabela existe (migração
+    // rodada). Sem ela o aplicativo não enfileira o que duplicaria.
+    result.recursos = { idempotencia: await this.idempotencia.disponivel() };
     return result;
   }
 
