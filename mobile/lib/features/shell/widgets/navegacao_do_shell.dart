@@ -18,10 +18,16 @@ class NavegacaoDoShell extends InheritedWidget {
     required super.child,
     this.definirSelo = _semSelo,
     this.abaAtiva,
+    this.temAba = _temQualquerAba,
   });
 
   /// Seleciona a aba [aba] do modo ativo, se ela existir nele.
   final void Function(AbaId aba) irPara;
+
+  /// A aba [aba] existe no modo ativo (a transportadora não tem Comprar, por
+  /// exemplo). Quem vai mandar a pessoa para uma aba confere antes, para não
+  /// fechar uma tela e não levar a lugar nenhum.
+  final bool Function(AbaId aba) temAba;
 
   /// Mostra [quantidade] no selo da aba [aba]; zero esconde o selo.
   final void Function(AbaId aba, int quantidade) definirSelo;
@@ -34,6 +40,8 @@ class NavegacaoDoShell extends InheritedWidget {
   bool estaAtiva(AbaId aba) => abaAtiva == null || abaAtiva == aba;
 
   static void _semSelo(AbaId aba, int quantidade) {}
+
+  static bool _temQualquerAba(AbaId aba) => true;
 
   static NavegacaoDoShell? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<NavegacaoDoShell>();

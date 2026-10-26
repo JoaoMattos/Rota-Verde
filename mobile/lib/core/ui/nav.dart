@@ -281,21 +281,26 @@ class _Aba extends StatelessWidget {
                   left: 28,
                   child: Align(
                     alignment: Alignment.topCenter,
+                    // `Container(alignment:)` abriria o selo até a largura toda
+                    // da aba; o Center com `widthFactor` o mantém do tamanho
+                    // do número.
                     child: Container(
                       constraints: const BoxConstraints(minWidth: 17),
                       height: 17,
                       padding: const EdgeInsets.symmetric(horizontal: 5),
-                      alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: p.bad,
                         borderRadius: BorderRadius.circular(9),
                       ),
-                      child: Text(
-                        item.badge > 99 ? '99+' : '${item.badge}',
-                        style: AppTypography.pill.copyWith(
-                          color: Colors.white,
-                          fontSize: 11,
-                          height: 1,
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          item.badge > 99 ? '99+' : '${item.badge}',
+                          style: AppTypography.pill.copyWith(
+                            color: Colors.white,
+                            fontSize: 11,
+                            height: 1,
+                          ),
                         ),
                       ),
                     ),

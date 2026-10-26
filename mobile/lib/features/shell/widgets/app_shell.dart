@@ -9,6 +9,7 @@ import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
+import '../../../core/ui/feedback.dart';
 import '../../../core/ui/nav.dart';
 import '../../admin/presentation/contas_screen.dart';
 import '../../admin/presentation/dinheiro_screen.dart';
@@ -18,6 +19,11 @@ import '../../compra/presentation/minhas_compras_screen.dart';
 import '../../mapa/presentation/mapa_screen.dart';
 import '../../mensagens/presentation/mensagens_screen.dart';
 import '../../navigation/controllers/navigation_controller.dart';
+import '../../notificacoes/data/aviso.dart';
+import '../../notificacoes/presentation/assunto_do_aviso.dart';
+import '../../notificacoes/presentation/avisos_controller.dart';
+import '../../notificacoes/presentation/estilo_do_aviso.dart';
+import '../../notificacoes/presentation/notificacoes_screen.dart';
 import '../../transporte/presentation/fretes_screen.dart';
 import '../../transporte/presentation/rota_screen.dart';
 import '../../vender/presentation/vender_screen.dart';
@@ -59,7 +65,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final NavigationController _nav = NavigationController();
   List<Modo> _modos = const [];
   Modo? _modo;
@@ -67,6 +73,10 @@ class _AppShellState extends State<AppShell> {
 
   /// Selos de pendências que as abas publicam (o de Comprar, por exemplo).
   final Map<AbaId, int> _selos = {};
+
+  /// A central de notificações da pessoa: consulta o servidor com o aplicativo à
+  /// frente, mostra o banner de aviso novo e o número da aba Mais.
+  AvisosController? _avisos;
 
   void _definirSelo(AbaId aba, int quantidade) {
     if ((_selos[aba] ?? 0) == quantidade || !mounted) return;
@@ -78,8 +88,15 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _resolver();
     unawaited(_restaurar());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _avisos ??= _criarAvisos();
   }
 
   @override
@@ -90,11 +107,88 @@ class _AppShellState extends State<AppShell> {
       if (oldWidget.user.id != widget.user.id) {
         _modo = null;
         _selos.clear();
+        // Os avisos eram de outra pessoa.
+        _avisos?.dispose();
+        _avisos = _criarAvisos();
       }
       _resolver();
       _nav.reset();
       if (oldWidget.user.id != widget.user.id) unawaited(_restaurar());
     }
+  }
+
+  AvisosController _criarAvisos() {
+    final c = AvisosController(
+      api: AppScope.of(context).notificacoes,
+      aoChegar: _avisoNovo,
+    );
+    c.addListener(() => _definirSelo(AbaId.mais, c.naoLidas));
+    final estado = WidgetsBinding.instance.lifecycleState;
+    if (estado == null || estado == AppLifecycleState.resumed) c.retomar();
+    return c;
+  }
+
+  /// Só com o aplicativo à frente o app consulta os avisos; ao voltar, lê na
+  /// hora (e um aviso que chegou nesse meio-tempo vira banner).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _avisos?.retomar();
+    } else {
+      _avisos?.pausar();
+    }
+  }
+
+  /// Troca para a aba [id] se ela existe no modo ativo.
+  bool _irParaAba(AbaId id) {
+    final modo = _modo;
+    if (modo == null || !mounted) return false;
+    final i = abasDoModo(modo, widget.roles).indexWhere((a) => a.id == id);
+    if (i < 0) return false;
+    _nav.selectTab(i);
+    return true;
+  }
+
+  /// O banner de aviso novo (tela 10.3): desce por alguns segundos e leva ao
+  /// assunto com um toque. Vários de uma vez viram um banner só, que abre a
+  /// central.
+  void _avisoNovo(List<Aviso> novos) {
+    if (!mounted || novos.isEmpty) return;
+    final ultimo = novos.last;
+    final varios = novos.length > 1;
+    showJToast(
+      context,
+      title: varios
+          ? '${novos.length} notificações novas'
+          : (ultimo.titulo.isEmpty ? 'Nova notificação' : ultimo.titulo),
+      text: varios ? ultimo.titulo : ultimo.mensagem,
+      tone: JTone.info,
+      icon: estiloDaCategoria(context.j, ultimo.categoria).icone,
+      onTap: () {
+        if (varios) {
+          unawaited(
+            Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => NotificacoesScreen(
+                  usuario: widget.user,
+                  controller: _avisos,
+                  irParaAba: _irParaAba,
+                ),
+              ),
+            ),
+          );
+        } else {
+          unawaited(
+            abrirAssuntoDoAviso(
+              context,
+              ultimo,
+              usuario: widget.user,
+              irParaAba: _irParaAba,
+            ),
+          );
+        }
+      },
+    );
   }
 
   void _resolver() {
@@ -146,6 +240,8 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _avisos?.dispose();
     _nav.dispose();
     super.dispose();
   }
@@ -186,27 +282,35 @@ class _AppShellState extends State<AppShell> {
                       bottom: mq.padding.bottom + kEspacoDaBarraDeAbas,
                     ),
                   ),
-                  child: NavegacaoDoShell(
-                    abaAtiva: abas[indice].id,
-                    irPara: (id) {
-                      final i = abas.indexWhere((a) => a.id == id);
-                      if (i >= 0) _nav.selectTab(i);
-                    },
-                    definirSelo: _definirSelo,
-                    child: IndexedStack(
-                      key: ValueKey((widget.user.id, modo)),
-                      index: indice,
-                      children: [
-                        for (final aba in abas)
-                          aba.id == AbaId.mais
-                              ? MaisScreen(
-                                  user: widget.user,
-                                  modo: modo,
-                                  modos: _modos,
-                                  onTrocarModo: _trocar,
-                                )
-                              : widget.abaBuilder(context, aba.id, widget.user),
-                      ],
+                  child: AvisosDoShell(
+                    controller: _avisos!,
+                    child: NavegacaoDoShell(
+                      abaAtiva: abas[indice].id,
+                      irPara: (id) {
+                        final i = abas.indexWhere((a) => a.id == id);
+                        if (i >= 0) _nav.selectTab(i);
+                      },
+                      temAba: (id) => abas.any((a) => a.id == id),
+                      definirSelo: _definirSelo,
+                      child: IndexedStack(
+                        key: ValueKey((widget.user.id, modo)),
+                        index: indice,
+                        children: [
+                          for (final aba in abas)
+                            aba.id == AbaId.mais
+                                ? MaisScreen(
+                                    user: widget.user,
+                                    modo: modo,
+                                    modos: _modos,
+                                    onTrocarModo: _trocar,
+                                  )
+                                : widget.abaBuilder(
+                                    context,
+                                    aba.id,
+                                    widget.user,
+                                  ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

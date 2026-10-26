@@ -10,9 +10,10 @@ import '../../../core/ui/fields.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../auth/presentation/screens/change_password_screen.dart';
+import '../../notificacoes/presentation/preferencias_de_avisos_screen.dart';
 
-/// Configurações (módulo 11, começo): aparência e conta. As demais seções do
-/// desenho (notificações, sessões, privacidade) entram com a tarefa #73.
+/// Configurações (módulo 11, começo): aparência, avisos e conta. As demais
+/// seções do desenho (sessões, privacidade) entram com a tarefa #73.
 class ConfiguracoesScreen extends StatelessWidget {
   const ConfiguracoesScreen({
     super.key,
@@ -58,6 +59,23 @@ class ConfiguracoesScreen extends StatelessWidget {
                 'administração.',
               ),
               const SizedBox(height: 22),
+              const JSectionHeader('Avisos'),
+              JGroup(
+                children: [
+                  JRow(
+                    title: 'Notificações',
+                    subtitle: 'O que avisamos e o que não avisamos',
+                    chevron: true,
+                    onTap: () => unawaited(
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PreferenciasDeAvisosScreen(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const JSectionHeader('Conta'),
               JGroup(
                 children: [

@@ -12,8 +12,11 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../../admin/presentation/mais_admin.dart';
+import '../../notificacoes/presentation/avisos_controller.dart';
+import '../../notificacoes/presentation/notificacoes_screen.dart';
 import '../../relatorios/presentation/relatorios_screen.dart';
 import '../models/modos.dart';
+import '../widgets/navegacao_do_shell.dart';
 import 'configuracoes_screen.dart';
 import 'em_breve_screen.dart';
 
@@ -39,6 +42,24 @@ class MaisScreen extends StatelessWidget {
     );
   }
 
+  /// A central de notificações, com a lista do shell (a mesma que alimenta o
+  /// número daqui) e o caminho para as abas.
+  void _abrirNotificacoes(BuildContext context) {
+    final shell = NavegacaoDoShell.maybeOf(context);
+    _abrir(
+      context,
+      NotificacoesScreen(
+        usuario: user,
+        controller: AvisosDoShell.maybeOf(context),
+        irParaAba: (aba) {
+          if (shell == null || !shell.temAba(aba)) return false;
+          shell.irPara(aba);
+          return true;
+        },
+      ),
+    );
+  }
+
   Widget _emBreve(String titulo, IconData icone, String tarefa) =>
       EmBreveScreen(
         titulo: titulo,
@@ -55,6 +76,7 @@ class MaisScreen extends StatelessWidget {
     final papeis = user.roles.where((r) => r != UserRole.cooperativa).toList();
     final transportando = modo == Modo.transportadora;
     final admin = modo == Modo.admin;
+    final naoLidas = AvisosDoShell.maybeOf(context)?.naoLidas ?? 0;
 
     return ColoredBox(
       color: p.bg,
@@ -67,14 +89,8 @@ class MaisScreen extends StatelessWidget {
                 JCircleButton(
                   icon: Icons.notifications_none_rounded,
                   tooltip: 'Notificações',
-                  onTap: () => _abrir(
-                    context,
-                    _emBreve(
-                      'Notificações',
-                      Icons.notifications_none_rounded,
-                      '#76',
-                    ),
-                  ),
+                  badge: naoLidas > 0,
+                  onTap: () => _abrirNotificacoes(context),
                 ),
               ],
             ),
@@ -168,16 +184,17 @@ class MaisScreen extends StatelessWidget {
                     _IconeCor.roxo,
                     _emBreve('Documentos', Icons.description_rounded, '#71'),
                   ),
-                  _linha(
-                    context,
-                    'Notificações',
-                    Icons.notifications_rounded,
-                    _IconeCor.vermelho,
-                    _emBreve(
-                      'Notificações',
+                  JRow(
+                    title: 'Notificações',
+                    leading: const _IconeColorido(
                       Icons.notifications_rounded,
-                      '#76',
+                      _IconeCor.vermelho,
                     ),
+                    trailing: naoLidas > 0
+                        ? JPill('$naoLidas', tone: JTone.bad)
+                        : null,
+                    chevron: true,
+                    onTap: () => _abrirNotificacoes(context),
                   ),
                 ],
               ),

@@ -5,6 +5,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rota_verde/core/api/api_client.dart';
 
+/// Uma resposta JSON em UTF-8, para a rota que precisa decidir na hora o que
+/// responder (`ServidorDeMentira.rota`).
+http.Response jsonResposta(Object? corpo, {int status = 200}) =>
+    http.Response.bytes(
+      utf8.encode(jsonEncode(corpo)),
+      status,
+      headers: const {'content-type': 'application/json; charset=utf-8'},
+    );
+
 /// Uma chamada que o aplicativo fez ao servidor de mentira.
 class Chamada {
   const Chamada(

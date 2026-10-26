@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:rota_verde/core/api/endpoints/coletas_api.dart';
 import 'package:rota_verde/core/api/endpoints/compras_api.dart';
 import 'package:rota_verde/features/compra/presentation/minhas_compras_controller.dart'
@@ -356,9 +355,3 @@ void main() {
     });
   });
 }
-
-http.Response jsonResposta(Object? corpo) => http.Response.bytes(
-  utf8.encode(jsonEncode(corpo)),
-  200,
-  headers: const {'content-type': 'application/json; charset=utf-8'},
-);

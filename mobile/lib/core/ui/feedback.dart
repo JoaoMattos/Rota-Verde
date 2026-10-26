@@ -221,13 +221,16 @@ class JEmpty extends StatelessWidget {
   }
 }
 
-/// Aviso que desce do alto da tela por 4 segundos, em vidro.
+/// Aviso que desce do alto da tela por 4 segundos, em vidro. Com [onTap] ele
+/// vira um botão (o banner de notificação nova): tocar o leva embora e chama
+/// a função. Sem [onTap] o toque atravessa o aviso, como sempre.
 void showJToast(
   BuildContext context, {
   required String title,
   String? text,
   JTone tone = JTone.ok,
   IconData? icon,
+  VoidCallback? onTap,
 }) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
@@ -238,6 +241,7 @@ void showJToast(
       text: text,
       tone: tone,
       icon: icon,
+      aoTocar: onTap,
       onDone: () {
         if (entrada.mounted) entrada.remove();
       },
@@ -253,6 +257,7 @@ class _Toast extends StatefulWidget {
     required this.tone,
     required this.icon,
     required this.onDone,
+    this.aoTocar,
   });
 
   final String title;
@@ -260,6 +265,7 @@ class _Toast extends StatefulWidget {
   final JTone tone;
   final IconData? icon;
   final VoidCallback onDone;
+  final VoidCallback? aoTocar;
 
   @override
   State<_Toast> createState() => _ToastState();
@@ -288,6 +294,14 @@ class _ToastState extends State<_Toast> {
     super.dispose();
   }
 
+  /// Tocar leva o aviso embora na hora e só então faz o que ele pede.
+  void _tocar() {
+    _timer?.cancel();
+    setState(() => _visivel = false);
+    Timer(const Duration(milliseconds: 220), widget.onDone);
+    widget.aoTocar?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.j;
@@ -305,48 +319,56 @@ class _ToastState extends State<_Toast> {
       left: 16,
       right: 16,
       top: MediaQuery.paddingOf(context).top + 8,
-      child: IgnorePointer(
-        child: AnimatedSlide(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          offset: _visivel ? Offset.zero : const Offset(0, -1.5),
-          child: AnimatedOpacity(
+      // Sem [aoTocar] o aviso não segura toque nenhum (o IgnorePointer o
+      // repassa ao que está embaixo); com ele, a área do aviso é um botão.
+      child: GestureDetector(
+        behavior: widget.aoTocar == null
+            ? HitTestBehavior.deferToChild
+            : HitTestBehavior.opaque,
+        onTap: widget.aoTocar == null ? null : _tocar,
+        child: IgnorePointer(
+          child: AnimatedSlide(
             duration: const Duration(milliseconds: 220),
-            opacity: _visivel ? 1 : 0,
-            child: Material(
-              type: MaterialType.transparency,
-              child: GlassPanel(
-                radius: BorderRadius.circular(18),
-                padding: const EdgeInsets.all(12).copyWith(left: 14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icone, size: 24, color: c.texto),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.title,
-                            style: AppTypography.bodyMedium.copyWith(
-                              color: p.fg,
-                              fontVariations: const [
-                                FontVariation('wght', 600),
-                              ],
-                            ),
-                          ),
-                          if (widget.text != null)
+            curve: Curves.easeOut,
+            offset: _visivel ? Offset.zero : const Offset(0, -1.5),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 220),
+              opacity: _visivel ? 1 : 0,
+              child: Material(
+                type: MaterialType.transparency,
+                child: GlassPanel(
+                  radius: BorderRadius.circular(18),
+                  padding: const EdgeInsets.all(12).copyWith(left: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(icone, size: 24, color: c.texto),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              widget.text!,
-                              style: AppTypography.footnote.copyWith(
-                                color: p.fg2,
+                              widget.title,
+                              style: AppTypography.bodyMedium.copyWith(
+                                color: p.fg,
+                                fontVariations: const [
+                                  FontVariation('wght', 600),
+                                ],
                               ),
                             ),
-                        ],
+                            if (widget.text != null)
+                              Text(
+                                widget.text!,
+                                style: AppTypography.footnote.copyWith(
+                                  color: p.fg2,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
