@@ -272,18 +272,6 @@ List<FreteDaTransportadora> fretesDaResposta(Object? resposta) {
   return fretes;
 }
 
-/// O estado da coleta em palavras ("Em trânsito"), como a web o mostra.
-String rotuloDaColeta(String? status) => switch (status) {
-  'disponivel' => 'Disponível',
-  'negociando' => 'Negociando',
-  'agendada' => 'Agendada',
-  'em_transito' => 'Em trânsito',
-  'finalizada' => 'Finalizada',
-  'cancelada' => 'Cancelada',
-  final outro? => outro,
-  null => 'Sem estado',
-};
-
 /// O motivo de uma falha para a tela: a mensagem do servidor, que já é clara (a
 /// de quem não tem o perfil de transportadora diz quais perfis a rota exige), ou
 /// [padrao] quando o erro não veio dele.

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/format/brl.dart';
+import '../../../core/format/coleta.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
@@ -11,6 +12,8 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
+import '../../mensagens/data/conversa.dart';
+import '../../mensagens/presentation/conversa_screen.dart';
 import '../data/frete.dart';
 import 'fretes_controller.dart';
 import 'proposta_de_frete_sheet.dart';
@@ -118,6 +121,20 @@ class _FreteFolhaState extends State<_FreteFolha> {
     aoVer?.call();
   }
 
+  /// Depois do aceite a transportadora é parte da coleta e já pode combinar a
+  /// retirada com o vendedor.
+  void _combinarComOVendedor() => unawaited(
+    mostrarConversa(
+      context,
+      coletaId: f.coletaId,
+      usuarioId: widget.usuarioId,
+      papel: PapelNaConversa.transportadora,
+      nome: f.vendedor,
+      detalhe: f.titulo,
+      statusColeta: f.coletaStatus ?? 'agendada',
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
@@ -218,6 +235,14 @@ class _FreteFolhaState extends State<_FreteFolha> {
                 ),
                 const SizedBox(height: 8),
               ],
+              JButton(
+                'Combinar com o vendedor',
+                kind: JButtonKind.tonal,
+                size: JButtonSize.capsule,
+                icon: Icons.forum_rounded,
+                onPressed: _combinarComOVendedor,
+              ),
+              const SizedBox(height: 8),
               JButton(
                 'Fechar',
                 kind: JButtonKind.alt,

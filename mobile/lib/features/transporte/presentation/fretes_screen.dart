@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
 import '../../../core/format/brl.dart';
+import '../../../core/format/coleta.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';

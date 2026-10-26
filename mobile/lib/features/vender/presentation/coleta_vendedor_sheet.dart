@@ -16,6 +16,8 @@ import '../../../core/ui/price.dart';
 import '../../../core/ui/tiles.dart';
 import '../../compra/data/etapa_compra.dart' show coletaAgendadaTexto;
 import '../../mapa/data/oferta.dart';
+import '../../mensagens/data/conversa.dart';
+import '../../mensagens/presentation/conversa_screen.dart';
 import '../data/detalhe_da_coleta.dart';
 import '../data/etapa_venda.dart';
 import 'minhas_coletas_controller.dart';
@@ -293,6 +295,33 @@ class _ColetaFolhaState extends State<_ColetaFolha> {
                               ),
                           ],
                         ),
+                        // A conversa é da coleta: só existe com um comprador, e
+                        // deixa de valer se a compra for desfeita.
+                        if (o.compradorId != null &&
+                            etapa != EtapaDaVenda.cancelada) ...[
+                          const SizedBox(height: 10),
+                          JCells(
+                            solid: true,
+                            children: [
+                              JRow(
+                                title: 'Conversar com o comprador',
+                                subtitle: 'Combine a retirada e a entrega',
+                                chevron: true,
+                                onTap: () => unawaited(
+                                  mostrarConversa(
+                                    context,
+                                    coletaId: o.id,
+                                    usuarioId: c.usuarioId,
+                                    papel: PapelNaConversa.gerador,
+                                    nome: d?.compradorNome,
+                                    detalhe: o.titulo,
+                                    statusColeta: o.status,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         if (d != null && d.janelas.isNotEmpty) ...[
                           const JSheetHeading('Horários publicados'),
                           JCells(

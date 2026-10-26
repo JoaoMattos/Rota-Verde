@@ -12,6 +12,7 @@ import '../../../core/ui/buttons.dart';
 import '../../../core/ui/nav.dart';
 import '../../compra/presentation/minhas_compras_screen.dart';
 import '../../mapa/presentation/mapa_screen.dart';
+import '../../mensagens/presentation/mensagens_screen.dart';
 import '../../navigation/controllers/navigation_controller.dart';
 import '../../transporte/presentation/fretes_screen.dart';
 import '../../transporte/presentation/rota_screen.dart';
@@ -239,6 +240,7 @@ Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) {
   if (aba == AbaId.vender) return VenderScreen(usuario: usuario);
   if (aba == AbaId.fretes) return FretesScreen(usuario: usuario);
   if (aba == AbaId.rota) return RotaScreen(usuario: usuario);
+  if (aba == AbaId.mensagens) return MensagensScreen(usuario: usuario);
   final (titulo, icone, tarefa) = switch (aba) {
     AbaId.mapa => ('Mapa', Icons.map_rounded, '#64'),
     AbaId.comprar => ('Comprar', Icons.shopping_bag_rounded, '#66'),

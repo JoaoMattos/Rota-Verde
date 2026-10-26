@@ -13,6 +13,8 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../../compra/data/transacao.dart';
+import '../../mensagens/data/conversa.dart';
+import '../../mensagens/presentation/conversa_screen.dart';
 import '../data/frete.dart';
 import '../data/parada.dart';
 import 'rota_controller.dart';
@@ -278,7 +280,7 @@ class _ParadaFolhaState extends State<_ParadaFolha> {
                       JRow(title: 'Quantidade', value: quantidade),
                   ],
                 ),
-                ..._contato(p, d),
+                ..._contato(p, d, etapa),
                 if (d?.observacoes != null) ...[
                   const SizedBox(height: 8),
                   JCells(
@@ -304,10 +306,31 @@ class _ParadaFolhaState extends State<_ParadaFolha> {
   /// O vendedor (com telefone e e-mail, que se copiam com um toque) e o
   /// comprador. Enquanto a coleta carrega, uma linha de espera; se não carregar,
   /// o aviso de que o contato não está disponível.
-  List<Widget> _contato(JPalette p, DetalheDaParada? d) {
+  List<Widget> _contato(JPalette p, DetalheDaParada? d, EtapaDaParada etapa) {
     final copiar = Icon(Icons.copy_rounded, size: 18, color: p.fg3);
     final vendedor = d?.vendedor ?? f.vendedor;
+    // A conversa é da coleta: quem foi desligado dela (frete sem efeito, coleta
+    // cancelada) deixa de ser parte e não a abre mais.
+    final conversa =
+        etapa != EtapaDaParada.desfeita && etapa != EtapaDaParada.cancelada;
     final linhas = <Widget>[
+      if (conversa)
+        JRow(
+          title: 'Conversar com o vendedor',
+          subtitle: 'Combine a retirada',
+          chevron: true,
+          onTap: () => unawaited(
+            mostrarConversa(
+              context,
+              coletaId: f.coletaId,
+              usuarioId: c.usuarioId,
+              papel: PapelNaConversa.transportadora,
+              nome: vendedor,
+              detalhe: f.titulo,
+              statusColeta: f.coletaStatus,
+            ),
+          ),
+        ),
       if (vendedor != null)
         JRow(
           title: 'Vendedor',

@@ -114,6 +114,7 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
       oferta: o,
       cobranca: _c!.cobrancaDe(o.id),
       aoVerOMapa: NavegacaoDoShell.maybeOf(context) == null ? null : _verOMapa,
+      usuarioId: widget.usuario.id,
     );
     if (mudou && mounted) await _c!.carregar(silencioso: true);
   }

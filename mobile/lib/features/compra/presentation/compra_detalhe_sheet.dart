@@ -14,6 +14,8 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../../mapa/data/oferta.dart';
+import '../../mensagens/data/conversa.dart';
+import '../../mensagens/presentation/conversa_screen.dart';
 import '../data/etapa_compra.dart';
 import '../data/pagamento.dart';
 import 'compra_acoes.dart';
@@ -35,11 +37,15 @@ IconData iconeDaEtapa(EtapaCompra e, {bool pago = false}) => switch (e) {
 ///
 /// Devolve `true` se algo mudou no servidor (data enviada, entrega escolhida,
 /// cobrança aberta, compra desfeita), para a lista recarregar.
+///
+/// Com [usuarioId], a folha oferece a conversa com o vendedor (a conversa é da
+/// coleta, e só quem é parte dela a abre).
 Future<bool> mostrarDetalheDaCompra(
   BuildContext context, {
   required Oferta oferta,
   Pagamento? cobranca,
   VoidCallback? aoVerOMapa,
+  int? usuarioId,
 }) async {
   final mudou = await showModalBottomSheet<bool>(
     context: context,
@@ -51,6 +57,7 @@ Future<bool> mostrarDetalheDaCompra(
       oferta: oferta,
       cobrancaInicial: cobranca,
       aoVerOMapa: aoVerOMapa,
+      usuarioId: usuarioId,
     ),
   );
   return mudou ?? false;
@@ -61,11 +68,13 @@ class _DetalheFolha extends StatefulWidget {
     required this.oferta,
     required this.cobrancaInicial,
     required this.aoVerOMapa,
+    required this.usuarioId,
   });
 
   final Oferta oferta;
   final Pagamento? cobrancaInicial;
   final VoidCallback? aoVerOMapa;
+  final int? usuarioId;
 
   @override
   State<_DetalheFolha> createState() => _DetalheFolhaState();
@@ -90,6 +99,23 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
       (etapa == EtapaCompra.pagamento && _pago) ||
       etapa == EtapaCompra.aCaminho ||
       etapa == EtapaCompra.concluida;
+
+  /// A conversa é da coleta e só quem é parte dela a abre: depois que a compra
+  /// é desfeita, a pessoa deixa de ser parte.
+  bool get _podeConversar =>
+      widget.usuarioId != null && etapa != EtapaCompra.cancelada;
+
+  void _conversar() => unawaited(
+    mostrarConversa(
+      context,
+      coletaId: o.id,
+      usuarioId: widget.usuarioId!,
+      papel: PapelNaConversa.comprador,
+      nome: o.geradorNome,
+      detalhe: o.titulo,
+      statusColeta: o.status,
+    ),
+  );
 
   bool _iniciou = false;
 
@@ -285,19 +311,27 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
                           ),
                       ],
                     ),
-                    if (_temDocumentos) ...[
+                    if (_temDocumentos || _podeConversar) ...[
                       const SizedBox(height: 10),
                       JCells(
                         solid: true,
                         children: [
-                          JRow(
-                            title: 'Documentos',
-                            subtitle: 'NF-e e MTR desta compra',
-                            chevron: true,
-                            onTap: () => unawaited(
-                              mostrarDocumentos(context, oferta: o),
+                          if (_podeConversar)
+                            JRow(
+                              title: 'Conversar com o vendedor',
+                              subtitle: 'Combine a retirada e a entrega',
+                              chevron: true,
+                              onTap: _conversar,
                             ),
-                          ),
+                          if (_temDocumentos)
+                            JRow(
+                              title: 'Documentos',
+                              subtitle: 'NF-e e MTR desta compra',
+                              chevron: true,
+                              onTap: () => unawaited(
+                                mostrarDocumentos(context, oferta: o),
+                              ),
+                            ),
                         ],
                       ),
                     ],

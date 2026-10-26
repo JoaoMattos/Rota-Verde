@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/api/api_exceptions.dart';
 import 'package:rota_verde/core/api/money_codec.dart';
+import 'package:rota_verde/core/format/coleta.dart';
 import 'package:rota_verde/features/transporte/data/frete.dart';
 
 import '../../support/transporte_de_mentira.dart';
