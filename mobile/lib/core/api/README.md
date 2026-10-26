@@ -42,11 +42,18 @@ são separados das saídas numéricas. `memoryFields` só vale dentro de `memori
   coletas. PATCH `/coletas/:id/status` é uma transição de negócio diferente.
 - `getMinhasCompras`: não há listagem de compras por comprador. Listar propostas
   não inclui todas as compras e não substitui esse contrato.
-- `iniciarRota`, `finalizarRota`, `enviarPosicao`: não existem rotas de rastreamento.
+- `iniciarRota`, `finalizarRota`: não existem rotas de rastreamento de rota
+  (iniciar a viagem é `PATCH /coletas/:id/status` com `start_transit`).
 
-Esses seis métodos retornam `ApiException` explicitamente, sem inventar URLs nem
+Esses cinco métodos retornam `ApiException` explicitamente, sem inventar URLs nem
 simular sucesso. Dependem de contratos/backend futuros; o card não pode ser
 considerado integralmente funcional enquanto essas rotas não existirem.
+
+A posição da carga em trânsito tem contrato próprio, em `PosicaoApi`
+(`PUT/GET/DELETE /posicao/:coletaId`). Ele existe só no ramo
+`feat/api-posicao-da-viagem` do servidor, ainda sem tabela no banco de
+produção; sem ele o aplicativo recebe 404 e mostra que o compartilhamento não
+está disponível.
 
 `getMinhasColetas` obtém o usuário em `/users/me` e usa o filtro existente
 `gerador_id`. `marcarComoLida` marca **todas** as notificações, conforme o backend.

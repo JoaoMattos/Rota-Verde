@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:rota_verde/core/device/compartilhador.dart';
+import 'package:rota_verde/core/device/localizacao.dart';
 import 'package:rota_verde/core/device/seletor_de_foto.dart';
 
 /// Um PNG de 1 × 1 pixel: pequeno, e uma imagem de verdade (a tela a decodifica).
@@ -52,4 +54,79 @@ class CompartilhadorDeMentira implements Compartilhador {
     if (erro != null) throw erro!;
     enviados.add(ArquivoCompartilhado(bytes, nome, mime, texto));
   }
+}
+
+/// O GPS e a permissão de localização de mentira.
+///
+/// [permissao] é o que o aparelho concede hoje; [aoPedir], se informado, é o que
+/// passa a valer depois que o sistema mostrar o pedido (a pessoa aceitou ou
+/// recusou). [emitir] faz o GPS "ler" uma posição.
+class LocalizacaoDeMentira implements Localizacao {
+  LocalizacaoDeMentira({
+    this.permissao = EstadoDaPermissao.concedida,
+    this.aoPedir,
+  });
+
+  EstadoDaPermissao permissao;
+  EstadoDaPermissao? aoPedir;
+
+  /// Quantas vezes o sistema foi chamado para perguntar à pessoa.
+  int pedidos = 0;
+
+  /// Quantas vezes alguém começou a escutar o GPS, e quantas parou.
+  int escutas = 0;
+  int cancelamentos = 0;
+
+  /// Os ajustes que o aplicativo abriu.
+  final List<EstadoDaPermissao> ajustesAbertos = [];
+
+  StreamController<PosicaoDoAparelho>? _atual;
+
+  /// O GPS está sendo escutado agora.
+  bool get escutando => _atual != null && _atual!.hasListener;
+
+  @override
+  Future<EstadoDaPermissao> estado() async => permissao;
+
+  @override
+  Future<EstadoDaPermissao> pedir() async {
+    if (permissao == EstadoDaPermissao.negada && aoPedir != null) {
+      pedidos++;
+      permissao = aoPedir!;
+    }
+    return permissao;
+  }
+
+  @override
+  Stream<PosicaoDoAparelho> acompanhar() {
+    final c = _atual = StreamController<PosicaoDoAparelho>(
+      onListen: () => escutas++,
+      onCancel: () => cancelamentos++,
+    );
+    return c.stream;
+  }
+
+  @override
+  Future<void> abrirAjustes(EstadoDaPermissao estado) async =>
+      ajustesAbertos.add(estado);
+
+  /// O GPS leu uma posição.
+  void emitir(
+    double latitude,
+    double longitude,
+    DateTime quando, {
+    double? precisaoM,
+  }) {
+    _atual?.add(
+      PosicaoDoAparelho(
+        latitude: latitude,
+        longitude: longitude,
+        registradaEm: quando,
+        precisaoM: precisaoM,
+      ),
+    );
+  }
+
+  /// O GPS falhou (permissão retirada, localização desligada).
+  void falhar(Object erro) => _atual?.addError(erro);
 }

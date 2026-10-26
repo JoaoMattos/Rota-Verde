@@ -30,6 +30,12 @@
 	<string>A câmera é usada para fotografar o material recebido e comprovar a entrega.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>A galeria é usada para escolher a foto do material recebido.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>A localização é usada só quando você escolhe compartilhar a posição durante uma entrega: o comprador vê onde a carga está. Você pode parar a qualquer momento.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

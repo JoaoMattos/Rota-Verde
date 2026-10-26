@@ -17,6 +17,7 @@ import '../../mensagens/data/conversa.dart';
 import '../../mensagens/presentation/conversa_screen.dart';
 import '../data/frete.dart';
 import '../data/parada.dart';
+import 'posicao_widgets.dart';
 import 'rota_controller.dart';
 import 'transporte_widgets.dart';
 
@@ -280,6 +281,8 @@ class _ParadaFolhaState extends State<_ParadaFolha> {
                       JRow(title: 'Quantidade', value: quantidade),
                   ],
                 ),
+                if (etapa == EtapaDaParada.emTransito)
+                  SecaoDaPosicaoNaViagem(coletaId: f.coletaId),
                 ..._contato(p, d, etapa),
                 if (d?.observacoes != null) ...[
                   const SizedBox(height: 8),

@@ -10,6 +10,33 @@
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!--
+        LOCALIZACAO (tarefa #75): so a transportadora, e so enquanto ela
+        escolhe compartilhar a posicao durante uma viagem. As duas juntas, em
+        um pedido so: no Android 12 em diante a pessoa pode conceder so a
+        aproximada, e pedir a precisa sozinha nao serviria.
+
+        NAO se declara ACCESS_BACKGROUND_LOCATION de proposito. O
+        compartilhamento comeca com o aplicativo aberto e continua em segundo
+        plano por um servico em primeiro plano, que o plugin geolocator
+        declara e mostra como notificacao fixa: isso dispensa a permissao "o
+        tempo todo", que a Google Play examina com rigor e que pediria mais da
+        pessoa do que a tarefa precisa.
+
+        As duas permissoes de servico em primeiro plano ficam AQUI porque o
+        manifesto do plugin (geolocator_android 5.2.1) so declara o servico,
+        nao as permissoes: no Android 14 em diante, iniciar um servico de
+        localizacao sem FOREGROUND_SERVICE_LOCATION lanca SecurityException.
+        POST_NOTIFICATIONS e o que deixa o Android 13 em diante mostrar o aviso
+        fixo (o sistema pergunta quando o servico cria o canal); sem ela o
+        servico funciona, mas o aviso nao aparece.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <application
         android:label="Rota Verde"
         android:name="${applicationName}"

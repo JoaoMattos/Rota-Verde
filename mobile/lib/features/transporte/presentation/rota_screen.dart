@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
+import '../../../core/device/gerente_de_posicao.dart';
 import '../../../core/format/brl.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
@@ -304,7 +305,27 @@ class _CartaoDaParada extends StatelessWidget {
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerLeft,
-                child: JPill(etapa.rotulo, tone: etapa.tom),
+                child: ListenableBuilder(
+                  listenable: AppScope.of(context).gerenteDePosicao,
+                  builder: (context, _) {
+                    final g = AppScope.of(context).gerenteDePosicao;
+                    final situacao = g.situacaoDe(f.coletaId);
+                    return Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        JPill(etapa.rotulo, tone: etapa.tom),
+                        // Só diz que a posição está ligada quando o servidor
+                        // já recebeu a primeira.
+                        if (situacao == SituacaoDoEnvio.enviando)
+                          const JPill(
+                            'Posição ligada',
+                            icon: Icons.near_me_rounded,
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
               const SizedBox(height: 6),
               LinhaDoCartao(

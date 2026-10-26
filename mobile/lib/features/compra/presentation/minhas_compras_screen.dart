@@ -115,8 +115,17 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
       cobranca: _c!.cobrancaDe(o.id),
       aoVerOMapa: NavegacaoDoShell.maybeOf(context) == null ? null : _verOMapa,
       usuarioId: widget.usuario.id,
+      ondeEstou: _ondeEstou(widget.usuario),
     );
     if (mudou && mounted) await _c!.carregar(silencioso: true);
+  }
+
+  /// O endereço do cadastro do comprador, que é o destino do frete.
+  ({double latitude, double longitude})? _ondeEstou(User u) {
+    final lat = u.latitude;
+    final lng = u.longitude;
+    if (lat == null || lng == null) return null;
+    return (latitude: lat, longitude: lng);
   }
 
   Future<void> _novaRodada(Proposta p) async {

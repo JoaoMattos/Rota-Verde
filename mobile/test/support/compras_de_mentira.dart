@@ -87,6 +87,7 @@ Future<void> abrirMinhasCompras(
   Compartilhador? compartilhador,
   void Function(AbaId aba)? irPara,
   void Function(AbaId aba, int quantidade)? definirSelo,
+  User usuario = usuarioComprador,
 }) async {
   if (coletas != null) servidor.json('GET coletas', {'data': coletas});
   usarTelaDeCelular(tester);
@@ -106,11 +107,8 @@ Future<void> abrirMinhasCompras(
       NavegacaoDoShell(
         irPara: irPara ?? (_) {},
         definirSelo: definirSelo ?? (_, _) {},
-        child: const Scaffold(
-          body: MinhasComprasScreen(
-            usuario: usuarioComprador,
-            atualizarACada: null,
-          ),
+        child: Scaffold(
+          body: MinhasComprasScreen(usuario: usuario, atualizarACada: null),
         ),
       ),
       servicos: servicos,

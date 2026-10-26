@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
+import '../../../core/device/gerente_de_posicao.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/theme/tema_da_conta.dart';
 import '../../../core/ui/buttons.dart';
@@ -79,6 +80,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// frente, mostra o banner de aviso novo e o número da aba Mais.
   AvisosController? _avisos;
 
+  /// A posição compartilhada numa viagem vale para esta conta nesta casca: se a
+  /// casca vai embora, ou a conta troca, o envio para (sair pelo botão já o
+  /// desligou antes de o token acabar).
+  GerenteDePosicao? _posicao;
+
   void _definirSelo(AbaId aba, int quantidade) {
     if ((_selos[aba] ?? 0) == quantidade || !mounted) return;
     setState(() => _selos[aba] = quantidade);
@@ -97,6 +103,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _posicao = AppScope.of(context).gerenteDePosicao;
     if (_avisos == null) {
       _avisos = _criarAvisos();
       _reconciliarTema();
@@ -124,7 +131,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (oldWidget.user.id != widget.user.id) {
         _modo = null;
         _selos.clear();
-        // Os avisos eram de outra pessoa.
+        // Os avisos eram de outra pessoa, e a posição que ela compartilhava
+        // também.
+        unawaited(_posicao?.pararTudo() ?? Future<void>.value());
         _avisos?.dispose();
         _avisos = _criarAvisos();
         _reconciliarTema();
@@ -259,6 +268,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_posicao?.pararTudo() ?? Future<void>.value());
     _avisos?.dispose();
     _nav.dispose();
     super.dispose();

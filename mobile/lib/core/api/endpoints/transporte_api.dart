@@ -42,11 +42,6 @@ class TransporteApi {
 
   Future<dynamic> iniciarRota(int coletaId) => _unavailable();
   Future<dynamic> finalizarRota(int coletaId) => _unavailable();
-  Future<dynamic> enviarPosicao(
-    int coletaId, {
-    required double latitude,
-    required double longitude,
-  }) => _unavailable();
 
   Future<dynamic> _unavailable() => Future.error(
     const ApiException(

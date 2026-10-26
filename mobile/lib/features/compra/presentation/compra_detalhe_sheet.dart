@@ -16,6 +16,8 @@ import '../../../core/ui/tiles.dart';
 import '../../mapa/data/oferta.dart';
 import '../../mensagens/data/conversa.dart';
 import '../../mensagens/presentation/conversa_screen.dart';
+import '../../transporte/presentation/posicao_da_carga_controller.dart';
+import '../../transporte/presentation/posicao_widgets.dart';
 import '../data/etapa_compra.dart';
 import '../data/pagamento.dart';
 import 'compra_acoes.dart';
@@ -46,6 +48,7 @@ Future<bool> mostrarDetalheDaCompra(
   Pagamento? cobranca,
   VoidCallback? aoVerOMapa,
   int? usuarioId,
+  ({double latitude, double longitude})? ondeEstou,
 }) async {
   final mudou = await showModalBottomSheet<bool>(
     context: context,
@@ -58,6 +61,7 @@ Future<bool> mostrarDetalheDaCompra(
       cobrancaInicial: cobranca,
       aoVerOMapa: aoVerOMapa,
       usuarioId: usuarioId,
+      ondeEstou: ondeEstou,
     ),
   );
   return mudou ?? false;
@@ -69,12 +73,14 @@ class _DetalheFolha extends StatefulWidget {
     required this.cobrancaInicial,
     required this.aoVerOMapa,
     required this.usuarioId,
+    required this.ondeEstou,
   });
 
   final Oferta oferta;
   final Pagamento? cobrancaInicial;
   final VoidCallback? aoVerOMapa;
   final int? usuarioId;
+  final ({double latitude, double longitude})? ondeEstou;
 
   @override
   State<_DetalheFolha> createState() => _DetalheFolhaState();
@@ -119,10 +125,21 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
 
   bool _iniciou = false;
 
+  /// Onde a carga está, consultado enquanto a folha estiver aberta. Só existe
+  /// com a carga em trânsito por uma transportadora: nos outros jeitos de a
+  /// carga chegar ninguém compartilha posição.
+  PosicaoDaCargaController? _posicao;
+
   @override
   void initState() {
     super.initState();
     _cobranca = widget.cobrancaInicial;
+  }
+
+  @override
+  void dispose() {
+    _posicao?.dispose();
+    super.dispose();
   }
 
   /// O escopo só pode ser lido depois do `initState`: a consulta da cobrança
@@ -132,6 +149,13 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
     super.didChangeDependencies();
     if (_iniciou) return;
     _iniciou = true;
+    if (etapa == EtapaCompra.aCaminho &&
+        o.tipoLogistica == Modalidade.terceirizada) {
+      _posicao = PosicaoDaCargaController(
+        api: AppScope.of(context).posicao,
+        coletaId: o.id,
+      )..iniciar();
+    }
     if (etapa == EtapaCompra.pagamento ||
         etapa == EtapaCompra.aCaminho ||
         etapa == EtapaCompra.concluida) {
@@ -278,6 +302,13 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
                     if (_erro != null) ...[
                       const SizedBox(height: 10),
                       JBanner(tone: JTone.bad, text: _erro!),
+                    ],
+                    if (_posicao != null) ...[
+                      const JSheetHeading('Onde está a carga'),
+                      CartaoDaPosicaoDaCarga(
+                        controller: _posicao!,
+                        ondeEstou: widget.ondeEstou,
+                      ),
                     ],
                     const SizedBox(height: 14),
                     _LinhaDoTempo(etapa: e, pago: _pago, oferta: o),

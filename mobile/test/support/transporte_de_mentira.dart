@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
+import 'package:rota_verde/core/device/localizacao.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
 import 'package:rota_verde/features/shell/widgets/navegacao_do_shell.dart';
 import 'package:rota_verde/features/transporte/presentation/fretes_screen.dart';
 import 'package:rota_verde/features/transporte/presentation/rota_screen.dart';
 
 import 'app_harness.dart';
+import 'dispositivos.dart';
 import 'servidor_de_mentira.dart';
 import 'vendas_de_mentira.dart' show cepDeMentira;
 
@@ -176,6 +178,7 @@ Future<void> abrirRota(
   List<Map<String, dynamic>>? propostas,
   void Function(AbaId aba)? irPara,
   void Function(AbaId aba, int quantidade)? definirSelo,
+  Localizacao? localizacao,
 }) async {
   if (propostas != null) {
     servidor.json('GET transporte/minhas-propostas', {'data': propostas});
@@ -185,6 +188,7 @@ Future<void> abrirRota(
     servidor,
     irPara: irPara,
     definirSelo: definirSelo,
+    localizacao: localizacao,
     tela: RotaScreen(
       usuario: usuarioTransportadora,
       atualizarACada: null,
@@ -200,12 +204,22 @@ Future<void> _montar(
   required Widget tela,
   void Function(AbaId aba)? irPara,
   void Function(AbaId aba, int quantidade)? definirSelo,
+  Localizacao? localizacao,
 }) async {
   usarTelaDeCelular(tester);
   final h = await AppHarness.criar(entrar: false);
   addTearDown(h.dispose);
   final cliente = servidor.cliente();
   addTearDown(cliente.close);
+  final servicos = AppServices(
+    client: cliente,
+    auth: h.auth,
+    theme: h.theme,
+    cep: cepDeMentira(),
+    // Nenhum teste de tela toca o GPS de verdade.
+    localizacao: localizacao ?? LocalizacaoDeMentira(),
+  );
+  addTearDown(servicos.gerenteDePosicao.dispose);
   await tester.pumpWidget(
     h.appCom(
       NavegacaoDoShell(
@@ -213,12 +227,7 @@ Future<void> _montar(
         definirSelo: definirSelo ?? (_, _) {},
         child: Scaffold(body: tela),
       ),
-      servicos: AppServices(
-        client: cliente,
-        auth: h.auth,
-        theme: h.theme,
-        cep: cepDeMentira(),
-      ),
+      servicos: servicos,
     ),
   );
   await tester.pumpAndSettle();

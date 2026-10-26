@@ -151,8 +151,18 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// O que precisa acontecer **antes** de a sessão acabar, com o token ainda
+  /// valendo (desligar a posição compartilhada, por exemplo). Nunca atrasa nem
+  /// impede a saída: erros são ignorados.
+  Future<void> Function()? antesDeSair;
+
   Future<void> logout() async {
     ++_generation;
+    try {
+      await antesDeSair?.call();
+    } catch (_) {
+      // Sair da conta não depende disso.
+    }
     try {
       await repository.logout();
     } catch (_) {
