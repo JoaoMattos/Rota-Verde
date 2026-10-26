@@ -132,6 +132,25 @@ class AuthController extends ChangeNotifier {
       razaoSocial: razaoSocial,
     ),
   );
+
+  /// Troca a conta da sessão pela que o servidor acabou de devolver depois de
+  /// uma edição (nome, endereço), para o nome do aplicativo todo mudar junto.
+  /// Só vale para a mesma conta que está logada; os papéis também vêm do
+  /// servidor, então a casca se ajusta sozinha se eles mudaram.
+  Future<void> atualizarUsuario(User user) async {
+    final atual = _state.user;
+    if (_state.status != AuthStatus.authenticated || atual?.id != user.id) {
+      return;
+    }
+    _set(AuthState.authenticated(user));
+    try {
+      await repository.guardarUsuario(user);
+    } catch (_) {
+      // O que está na memória já vale; o que o aparelho guarda se corrige no
+      // próximo login.
+    }
+  }
+
   Future<void> logout() async {
     ++_generation;
     try {

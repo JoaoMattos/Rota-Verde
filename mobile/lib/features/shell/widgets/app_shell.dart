@@ -8,6 +8,7 @@ import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
 import '../../../core/theme/j_palette.dart';
+import '../../../core/theme/tema_da_conta.dart';
 import '../../../core/ui/buttons.dart';
 import '../../../core/ui/feedback.dart';
 import '../../../core/ui/nav.dart';
@@ -96,7 +97,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _avisos ??= _criarAvisos();
+    if (_avisos == null) {
+      _avisos = _criarAvisos();
+      _reconciliarTema();
+    }
+  }
+
+  /// Acerta o tema deste aparelho com o da conta (o servidor vence; ver
+  /// [TemaDaConta]). Roda uma vez por conta que entra e nunca lança.
+  void _reconciliarTema() {
+    final s = AppScope.of(context);
+    unawaited(
+      TemaDaConta(
+        theme: s.theme,
+        api: s.preferencias,
+        usuarioId: widget.user.id,
+      ).reconciliar(),
+    );
   }
 
   @override
@@ -110,6 +127,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         // Os avisos eram de outra pessoa.
         _avisos?.dispose();
         _avisos = _criarAvisos();
+        _reconciliarTema();
       }
       _resolver();
       _nav.reset();

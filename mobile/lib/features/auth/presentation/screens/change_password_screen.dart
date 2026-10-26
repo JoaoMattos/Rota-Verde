@@ -26,8 +26,10 @@ class ChangePasswordScreen extends StatefulWidget {
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _atual = TextEditingController();
   final _nova = TextEditingController();
+  final _confirmacao = TextEditingController();
   String? _erroAtual;
   String? _erroNova;
+  String? _erroConfirmacao;
   String? _mensagem;
   bool _ocupado = false;
 
@@ -35,6 +37,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   void dispose() {
     _atual.dispose();
     _nova.dispose();
+    _confirmacao.dispose();
     super.dispose();
   }
 
@@ -44,9 +47,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     setState(() {
       _erroAtual = AuthValidators.requiredField(_atual.text);
       _erroNova = regras.valida ? null : regras.faltando;
+      // A web também pede a confirmação; o servidor não tem como conferir, e
+      // uma senha digitada errada duas vezes seria uma conta trancada.
+      _erroConfirmacao = _confirmacao.text == _nova.text
+          ? null
+          : 'A confirmação não é igual à nova senha.';
       _mensagem = null;
     });
-    if (_erroAtual != null || _erroNova != null) return;
+    if (_erroAtual != null || _erroNova != null || _erroConfirmacao != null) {
+      return;
+    }
     setState(() => _ocupado = true);
     try {
       await widget.controller.repository.changePassword(
@@ -92,8 +102,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         controller: _nova,
                         error: _erroNova,
                         autofillHints: const [AutofillHints.newPassword],
-                        textInputAction: TextInputAction.done,
+                        textInputAction: TextInputAction.next,
                         onChanged: (_) => setState(() {}),
+                      ),
+                      SenhaField(
+                        label: 'Confirmar nova senha',
+                        controller: _confirmacao,
+                        error: _erroConfirmacao,
+                        autofillHints: const [AutofillHints.newPassword],
+                        textInputAction: TextInputAction.done,
                         onSubmitted: (_) => unawaited(_salvar()),
                       ),
                     ],

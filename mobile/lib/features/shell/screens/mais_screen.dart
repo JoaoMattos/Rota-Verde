@@ -12,8 +12,11 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../../admin/presentation/mais_admin.dart';
+import '../../auth/presentation/screens/suporte_screen.dart';
+import '../../auth/presentation/screens/termos_screen.dart';
 import '../../notificacoes/presentation/avisos_controller.dart';
 import '../../notificacoes/presentation/notificacoes_screen.dart';
+import '../../perfil/presentation/perfil_screen.dart';
 import '../../relatorios/presentation/relatorios_screen.dart';
 import '../models/modos.dart';
 import '../widgets/navegacao_do_shell.dart';
@@ -108,10 +111,7 @@ class MaisScreen extends StatelessWidget {
                   title: user.nomeCompleto,
                   subtitle: user.email,
                   chevron: true,
-                  onTap: () => _abrir(
-                    context,
-                    _emBreve('Perfil', Icons.person_outline_rounded, '#73'),
-                  ),
+                  onTap: () => _abrir(context, PerfilScreen(usuario: user)),
                 ),
                 if (modos.length > 1)
                   JRow(
@@ -213,18 +213,14 @@ class MaisScreen extends StatelessWidget {
                   'Ajuda e suporte',
                   Icons.support_agent_rounded,
                   _IconeCor.azulPetroleo,
-                  _emBreve(
-                    'Ajuda e suporte',
-                    Icons.support_agent_rounded,
-                    '#61',
-                  ),
+                  const SuporteScreen(),
                 ),
                 _linha(
                   context,
                   'Termos e privacidade',
                   Icons.policy_rounded,
                   _IconeCor.cinza,
-                  _emBreve('Termos e privacidade', Icons.policy_rounded, '#73'),
+                  const TermosScreen(),
                 ),
               ],
             ),
@@ -245,7 +241,8 @@ class MaisScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
               child: Text(
-                'Rota Verde 1.0.0 · ambiente ${AppConfig.environmentTag}',
+                'Rota Verde ${AppConfig.versao} · ambiente '
+                '${AppConfig.environmentTag}',
                 textAlign: TextAlign.center,
                 style: AppTypography.bodySmall.copyWith(color: p.fg2),
               ),

@@ -1,0 +1,112 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/j_palette.dart';
+import '../../../core/ui/feedback.dart';
+import '../../../core/ui/lists.dart';
+import '../../../core/ui/nav.dart';
+import '../../auth/presentation/screens/termos_screen.dart';
+
+/// Privacidade (tela 11.8): quais dados o aplicativo guarda e para quê, com o
+/// mesmo texto da web, e o caminho para os termos.
+///
+/// **Exportar e apagar os meus dados não existem**: dependem do registro de
+/// consentimentos (LGPD), que ainda não foi implementado. A tela diz isso como
+/// "previsto", sem botão que não faz nada. Os Termos de Uso e a Política de
+/// Privacidade completos também não foram publicados; a tela de termos diz
+/// isso.
+class PrivacidadeScreen extends StatelessWidget {
+  const PrivacidadeScreen({super.key});
+
+  static const contato = 'contato@rotaverde.com.br';
+
+  void _termos(BuildContext context) => unawaited(
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const TermosScreen())),
+  );
+
+  Future<void> _copiarContato(BuildContext context) async {
+    await Clipboard.setData(const ClipboardData(text: contato));
+    if (context.mounted) showJToast(context, title: 'E-mail copiado');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
+          ),
+          children: [
+            const JNavBar(back: 'Configurações'),
+            const JLargeTitle(
+              'Privacidade',
+              subtitle: 'Quais dados guardamos.',
+            ),
+            JGroup(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    textoDosDadosGuardados,
+                    style: AppTypography.bodyMedium.copyWith(color: p.fg2),
+                  ),
+                ),
+              ],
+            ),
+            JGroup(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              children: [
+                JRow(
+                  title: 'Termos de Uso',
+                  chevron: true,
+                  onTap: () => _termos(context),
+                ),
+                JRow(
+                  title: 'Política de Privacidade',
+                  chevron: true,
+                  onTap: () => _termos(context),
+                ),
+              ],
+            ),
+            JGroup(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              children: [
+                JRow(
+                  title: 'Dúvida sobre seus dados?',
+                  subtitle: contato,
+                  trailing: Icon(
+                    Icons.content_copy_rounded,
+                    size: 20,
+                    color: p.tint,
+                  ),
+                  onTap: () => unawaited(_copiarContato(context)),
+                ),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: JBanner(
+                tone: JTone.info,
+                icon: Icons.science_rounded,
+                title: 'Previsto',
+                text:
+                    'Exportar e apagar os meus dados. Depende do registro de '
+                    'consentimentos (LGPD), ainda não implementado.',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

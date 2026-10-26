@@ -40,6 +40,8 @@ class User {
     this.endereco,
     this.cep,
     this.numero,
+    this.cidade,
+    this.estado,
     this.latitude,
     this.longitude,
     this.sobre,
@@ -60,6 +62,8 @@ class User {
   final String? endereco;
   final String? cep;
   final String? numero;
+  final String? cidade;
+  final String? estado;
   final double? latitude;
   final double? longitude;
   final String? sobre;
@@ -94,6 +98,8 @@ class User {
       endereco: json['endereco'] as String?,
       cep: json['cep'] as String?,
       numero: json['numero'] as String?,
+      cidade: json['cidade'] as String?,
+      estado: json['estado'] as String?,
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       sobre: json['sobre'] as String?,
@@ -123,6 +129,8 @@ class User {
     'endereco': endereco,
     'cep': cep,
     'numero': numero,
+    'cidade': cidade,
+    'estado': estado,
     'latitude': latitude,
     'longitude': longitude,
     'sobre': sobre,

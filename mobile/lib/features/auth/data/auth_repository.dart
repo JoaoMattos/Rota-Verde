@@ -102,6 +102,17 @@ class AuthRepository {
     }
   }
 
+  /// Guarda no aparelho a conta que acabou de ser editada (nome e endereço),
+  /// para a próxima abertura do aplicativo já mostrar os dados novos. Só vale
+  /// se a sessão não mudou desde [generation] (um logout no meio descarta).
+  Future<void> guardarUsuario(User user) {
+    final generation = _generation;
+    return _serialize(() async {
+      _checkGeneration(generation);
+      await storage.saveUser(user);
+    });
+  }
+
   void _checkGeneration(int generation) {
     if (generation != _generation) {
       throw const UnauthorizedException('Sessão encerrada.');

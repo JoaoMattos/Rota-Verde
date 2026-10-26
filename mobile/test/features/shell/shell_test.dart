@@ -445,12 +445,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Configurações'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Aparência'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Escuro'));
       await tester.pumpAndSettle();
 
       expect(h.theme.themeMode, ThemeMode.dark);
-      // O título da seção vem em caixa alta, como nas listas do iOS.
-      final contexto = tester.element(find.text('APARÊNCIA'));
+      final contexto = tester.element(
+        find.text('Como o Rota Verde aparece para você.'),
+      );
       expect(Theme.of(contexto).brightness, Brightness.dark);
     });
   });

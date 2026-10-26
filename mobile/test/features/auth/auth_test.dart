@@ -514,6 +514,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Configurações'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Conta'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Alterar senha'));
     await tester.pumpAndSettle();
     expect(find.text('Senha atual'), findsOneWidget);

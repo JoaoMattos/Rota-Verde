@@ -114,6 +114,14 @@ class AppConfig {
     _envBruto,
   );
 
+  /// A versão do aplicativo que as telas mostram (Mais, Sobre o app). Segue o
+  /// `version` do `pubspec.yaml`; um build de loja a define com
+  /// `--dart-define=APP_VERSION=1.0.0`, junto com `--build-name`.
+  static const String versao = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.0.0',
+  );
+
   /// Força a leitura do `--dart-define` no início do processo.
   ///
   /// `currentEnvironment` é `static final`, ou seja, preguiçoso: sem esta

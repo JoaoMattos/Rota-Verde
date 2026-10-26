@@ -40,10 +40,22 @@ class AuthGate extends StatelessWidget {
               if (!authenticated) {
                 return BoasVindasScreen(controller: controller);
               }
-              return AppShell(
-                user: state.user!,
-                roles: state.roles,
-                abaBuilder: abaBuilder ?? telaPadraoDaAba,
+              // O Navigator guarda esta rota: sem reler o controlador aqui, a
+              // casca ficaria para sempre com a conta (e os papéis) do momento
+              // em que a rota nasceu, e uma edição de perfil, ou um papel que
+              // o servidor trocou, nunca chegaria a ela.
+              return ListenableBuilder(
+                listenable: controller,
+                builder: (context, _) {
+                  final atual = controller.state;
+                  final usuario = atual.user;
+                  if (usuario == null) return const SizedBox.shrink();
+                  return AppShell(
+                    user: usuario,
+                    roles: atual.roles,
+                    abaBuilder: abaBuilder ?? telaPadraoDaAba,
+                  );
+                },
               );
             },
           ),

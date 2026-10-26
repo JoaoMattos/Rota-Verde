@@ -13,6 +13,7 @@ import 'api/endpoints/notificacoes_api.dart';
 import 'api/endpoints/pagamentos_api.dart';
 import 'api/endpoints/preferencias_api.dart';
 import 'api/endpoints/transporte_api.dart';
+import 'api/endpoints/usuarios_api.dart';
 import 'cep/cep_service.dart';
 import 'device/compartilhador.dart';
 import 'device/seletor_de_foto.dart';
@@ -62,6 +63,7 @@ class AppServices {
   late final PagamentosApi pagamentos = PagamentosApi(client);
   late final PreferenciasApi preferencias = PreferenciasApi(client);
   late final TransporteApi transporte = TransporteApi(client);
+  late final UsuariosApi usuarios = UsuariosApi(client);
 }
 
 /// Entrega o [AppServices] à árvore de widgets.
