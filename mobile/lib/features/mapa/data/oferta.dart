@@ -53,6 +53,7 @@ class OfertaMaterial {
     required this.categoria,
     required this.descricao,
     this.pesoKg,
+    this.pesoRealKg,
   });
 
   final MaterialCat categoria;
@@ -61,10 +62,14 @@ class OfertaMaterial {
   /// "Peso por material", opcional, numérico.
   final double? pesoKg;
 
+  /// O peso medido no recebimento, quando alguém o registrou.
+  final double? pesoRealKg;
+
   factory OfertaMaterial.fromJson(Map<String, dynamic> json) => OfertaMaterial(
     categoria: MaterialCat.doCodigo(json['categoria'] as String?),
     descricao: (json['descricao'] as String?)?.trim() ?? '',
     pesoKg: _numero(json['quantidadeEstimadaKg']),
+    pesoRealKg: _numero(json['quantidadeRealKg']),
   );
 }
 
@@ -93,6 +98,7 @@ class Oferta {
     this.expiraEm,
     this.criadoEm,
     this.compradorId,
+    this.transportadoraId,
     this.agendadaPara,
     this.tipoLogistica,
     this.finalizadaEm,
@@ -132,6 +138,10 @@ class Oferta {
   /// Quem já reservou a oferta (comprou pelo preço anunciado ou teve a
   /// proposta aceita), ou nulo enquanto ela está livre.
   final int? compradorId;
+
+  /// Quem leva a carga, quando a modalidade é a de transportadora e alguém
+  /// aceitou o frete.
+  final int? transportadoraId;
 
   /// Data e hora da coleta que o comprador escolheu (a compra fica "aguardando
   /// o vendedor" enquanto o vendedor não aceita).
@@ -240,6 +250,7 @@ class Oferta {
       expiraEm: _data(json['expiraEm']),
       criadoEm: _data(json['criadoEm']),
       compradorId: json['compradorId'] as int?,
+      transportadoraId: json['transportadoraId'] as int?,
       agendadaPara: _data(json['agendadaPara']),
       tipoLogistica: Modalidade.doCodigo(json['tipoLogistica'] as String?),
       finalizadaEm: _data(json['finalizadaEm']),

@@ -12,6 +12,7 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../../admin/presentation/mais_admin.dart';
+import '../../relatorios/presentation/relatorios_screen.dart';
 import '../models/modos.dart';
 import 'configuracoes_screen.dart';
 import 'em_breve_screen.dart';
@@ -158,7 +159,7 @@ class MaisScreen extends StatelessWidget {
                     'Relatórios',
                     Icons.bar_chart_rounded,
                     _IconeCor.laranja,
-                    _emBreve('Relatórios', Icons.bar_chart_rounded, '#72'),
+                    RelatoriosScreen(usuario: user),
                   ),
                   _linha(
                     context,
