@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
+import '../../../core/fila/acao_na_fila.dart';
 import '../../../core/format/brl.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
@@ -438,7 +439,43 @@ class _CartaoDeCompra extends StatelessWidget {
               ),
               if (acao != null) ...[
                 const SizedBox(height: 12),
-                JButton(acao, size: JButtonSize.medium, onPressed: aoAgir),
+                // A confirmação do recebimento pode estar guardada na fila
+                // (o botão diz isso e abre o detalhe), e pagar precisa do
+                // servidor: sem conexão, o botão fica desligado e diz por quê.
+                ListenableBuilder(
+                  listenable: Listenable.merge([
+                    AppScope.of(context).fila,
+                    AppScope.of(context).conexao,
+                  ]),
+                  builder: (context, _) {
+                    final servicos = AppScope.of(context);
+                    final naFila =
+                        etapa == EtapaCompra.aCaminho &&
+                        servicos.fila.temPendente(
+                          oferta.id,
+                          TipoDeAcao.confirmarRecebimento,
+                        );
+                    final semConexao =
+                        etapa == EtapaCompra.pagamento &&
+                        servicos.conexao.semConexao;
+                    return JButton(
+                      semConexao
+                          ? 'Pagar precisa de conexão'
+                          : naFila
+                          ? 'Confirmação na fila'
+                          : acao,
+                      size: JButtonSize.medium,
+                      icon: semConexao
+                          ? Icons.cloud_off_rounded
+                          : naFila
+                          ? Icons.cloud_upload_rounded
+                          : null,
+                      onPressed: semConexao
+                          ? null
+                          : (naFila ? aoAbrir : aoAgir),
+                    );
+                  },
+                ),
               ],
             ],
           ),

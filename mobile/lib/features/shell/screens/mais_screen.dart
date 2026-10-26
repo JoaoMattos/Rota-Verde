@@ -7,6 +7,7 @@ import '../../../core/app_scope.dart';
 import '../../../core/config/env.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
+import '../../../core/ui/confirmacao.dart';
 import '../../../core/ui/feedback.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
@@ -14,6 +15,7 @@ import '../../../core/ui/tiles.dart';
 import '../../admin/presentation/mais_admin.dart';
 import '../../auth/presentation/screens/suporte_screen.dart';
 import '../../auth/presentation/screens/termos_screen.dart';
+import '../../fila/presentation/fila_screen.dart';
 import '../../notificacoes/presentation/avisos_controller.dart';
 import '../../notificacoes/presentation/notificacoes_screen.dart';
 import '../../perfil/presentation/perfil_screen.dart';
@@ -61,6 +63,29 @@ class MaisScreen extends StatelessWidget {
         },
       ),
     );
+  }
+
+  /// Sair da conta. Com ação na fila (esperando ou que falhou), **avisa antes**:
+  /// a fila é desta conta, e sair a descarta.
+  Future<void> _sair(BuildContext context, AppServices servicos) async {
+    final n = servicos.fila.acoes.length;
+    if (n > 0) {
+      final sair = await confirmarEmFolha(
+        context,
+        titulo: 'Sair e descartar a fila?',
+        texto: n == 1
+            ? 'Há 1 ação que ainda não foi enviada ao servidor. Se você '
+                  'sair agora, ela será descartada e não poderá ser '
+                  'recuperada.'
+            : 'Há $n ações que ainda não foram enviadas ao servidor. Se '
+                  'você sair agora, elas serão descartadas e não poderão ser '
+                  'recuperadas.',
+        confirmar: 'Sair e descartar',
+        continuar: 'Continuar no app',
+      );
+      if (!sair || !context.mounted) return;
+    }
+    await servicos.auth.logout();
   }
 
   Widget _emBreve(String titulo, IconData icone, String tarefa) =>
@@ -196,6 +221,32 @@ class MaisScreen extends StatelessWidget {
                     chevron: true,
                     onTap: () => _abrirNotificacoes(context),
                   ),
+                  ListenableBuilder(
+                    listenable: servicos.fila,
+                    builder: (context, _) {
+                      final espera = servicos.fila.quantasPendentes;
+                      final falhas = servicos.fila.falhas.length;
+                      return JRow(
+                        title: 'Fila de ações',
+                        subtitle: falhas > 0
+                            ? '$falhas ${falhas == 1 ? 'falhou' : 'falharam'}'
+                            : espera > 0
+                            ? '$espera esperando a conexão'
+                            : 'Nada esperando',
+                        leading: const _IconeColorido(
+                          Icons.cloud_upload_rounded,
+                          _IconeCor.azulPetroleo,
+                        ),
+                        trailing: falhas > 0
+                            ? JPill('$falhas', tone: JTone.bad)
+                            : espera > 0
+                            ? JPill('$espera', tone: JTone.warn)
+                            : null,
+                        chevron: true,
+                        onTap: () => _abrir(context, const FilaScreen()),
+                      );
+                    },
+                  ),
                 ],
               ),
             JGroup(
@@ -234,7 +285,7 @@ class MaisScreen extends StatelessWidget {
                     horizontal: 16,
                     vertical: 11,
                   ),
-                  onTap: () => unawaited(servicos.auth.logout()),
+                  onTap: () => unawaited(_sair(context, servicos)),
                 ),
               ],
             ),

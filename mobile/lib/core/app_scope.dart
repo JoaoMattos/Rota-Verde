@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../features/auth/presentation/controllers/auth_controller.dart';
@@ -16,10 +18,13 @@ import 'api/endpoints/preferencias_api.dart';
 import 'api/endpoints/transporte_api.dart';
 import 'api/endpoints/usuarios_api.dart';
 import 'cep/cep_service.dart';
+import 'conexao/conexao_controller.dart';
 import 'device/compartilhador.dart';
 import 'device/gerente_de_posicao.dart';
 import 'device/localizacao.dart';
 import 'device/seletor_de_foto.dart';
+import 'fila/armazenamento_da_fila.dart';
+import 'fila/fila_de_acoes.dart';
 import 'theme/theme_controller.dart';
 
 /// Tudo o que as telas precisam para falar com o servidor e com o aparelho,
@@ -35,13 +40,24 @@ class AppServices {
     Compartilhador? compartilhador,
     CepService? cep,
     Localizacao? localizacao,
+    ArmazenamentoDaFila? armazenamentoDaFila,
   }) : seletorDeFoto = seletorDeFoto ?? SeletorDeFotoDoAparelho(),
        compartilhador = compartilhador ?? const CompartilhadorDoSistema(),
        cep = cep ?? CepService(),
-       localizacao = localizacao ?? const LocalizacaoDoAparelho() {
+       localizacao = localizacao ?? const LocalizacaoDoAparelho(),
+       armazenamentoDaFila = armazenamentoDaFila ?? ArmazenamentoEmArquivo() {
     // Sair da conta desliga a posição **antes** de o token ir embora: com ele
-    // o servidor ainda aceita apagar a última posição guardada.
-    auth.antesDeSair = gerenteDePosicao.pararTudo;
+    // o servidor ainda aceita apagar a última posição guardada. E descarta a
+    // fila de ações, que é desta conta (a tela de Mais avisa antes).
+    auth.antesDeSair = () async {
+      await gerenteDePosicao.pararTudo();
+      await fila.descartarTudo();
+    };
+    // O cliente conta se o servidor está ao alcance; quando ele volta, a fila
+    // envia o que esperava.
+    client.aoFalharRede = conexao.registrarFalhaDeRede;
+    client.aoResponder = conexao.registrarContato;
+    conexao.aoVoltar = () => unawaited(fila.enviarAgora());
   }
 
   /// Monta a partir do controlador de login, que já carrega o cliente da API.
@@ -65,6 +81,9 @@ class AppServices {
   /// viagem).
   final Localizacao localizacao;
 
+  /// Onde a fila de ações guarda o que espera a conexão (um arquivo por conta).
+  final ArmazenamentoDaFila armazenamentoDaFila;
+
   late final AdminApi admin = AdminApi(client);
   late final ColetasApi coletas = ColetasApi(client);
   late final ComprasApi compras = ComprasApi(client);
@@ -84,6 +103,17 @@ class AppServices {
   late final GerenteDePosicao gerenteDePosicao = GerenteDePosicao(
     localizacao: localizacao,
     api: posicao,
+  );
+
+  /// Se o servidor está ao alcance e o que ele sabe fazer (é por aqui que o
+  /// app sabe que pode enfileirar mensagens).
+  late final ConexaoController conexao = ConexaoController(client: client);
+
+  /// As ações feitas sem sinal, esperando para ir ao servidor.
+  late final FilaDeAcoes fila = FilaDeAcoes(
+    client: client,
+    armazenamento: armazenamentoDaFila,
+    conexao: conexao,
   );
 }
 

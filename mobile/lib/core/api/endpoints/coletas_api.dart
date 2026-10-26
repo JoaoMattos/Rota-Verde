@@ -29,11 +29,20 @@ class ColetasApi {
   /// valem `start_transit` (o vendedor põe a carga na rua, depois do pagamento
   /// em custódia) e `cancel` (anúncio sem comprador): o resto é do fluxo de
   /// compra.
-  Future<dynamic> alterarStatus(int id, String action, {String? motivo}) =>
-      _client.patch(
-        'coletas/$id/status',
-        body: {'action': action, if (motivo != null) 'motivo': motivo},
-      );
+  ///
+  /// [chaveUnica] é o código da ação (`Idempotency-Key`), o mesmo que a fila
+  /// usará se a conexão cair no meio.
+  Future<dynamic> alterarStatus(
+    int id,
+    String action, {
+    String? motivo,
+    String? chaveUnica,
+  }) => _client.request(
+    'PATCH',
+    'coletas/$id/status',
+    body: {'action': action, if (motivo != null) 'motivo': motivo},
+    headers: chaveUnica == null ? null : {'Idempotency-Key': chaveUnica},
+  );
 
   /// Valores monetários do corpo devem ser inteiros em centavos.
   Future<dynamic> createColeta(Map<String, dynamic> data) =>

@@ -30,16 +30,21 @@ class MensagensApi {
   Future<dynamic> anexo(int mensagemId) =>
       _client.get('mensagens/anexo/$mensagemId');
 
-  /// Envia texto, imagem ou os dois (um dos dois é obrigatório).
+  /// Envia texto, imagem ou os dois (um dos dois é obrigatório). [chaveUnica]
+  /// é o código da ação (`Idempotency-Key`): um reenvio com o mesmo código não
+  /// duplica a mensagem no servidor.
   Future<dynamic> enviarMensagem(
     int coletaId, {
     String? texto,
     Map<String, dynamic>? anexo,
-  }) => _client.post(
+    String? chaveUnica,
+  }) => _client.request(
+    'POST',
     'mensagens/$coletaId',
     body: {
       if (texto != null) 'texto': texto,
       if (anexo != null) 'anexo': anexo,
     },
+    headers: chaveUnica == null ? null : {'Idempotency-Key': chaveUnica},
   );
 }

@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/endpoints/mensagens_api.dart';
 import '../../../core/device/seletor_de_foto.dart';
+import '../../../core/fila/acao_na_fila.dart';
+import '../../../core/fila/fila_de_acoes.dart';
 import '../../compra/presentation/minhas_compras_controller.dart'
     show EstadoDaLista;
 import '../data/mensagem.dart';
@@ -48,13 +50,38 @@ class ConversaController extends ChangeNotifier {
     required this.coletaId,
     required this.usuarioId,
     required this._api,
+    this._fila,
+    this._podeEnfileirar,
+    this.rotuloDaFila = '',
     this.intervaloMinimo = const Duration(seconds: 5),
     this.intervaloMaximo = const Duration(seconds: 30),
-  }) : _intervalo = intervaloMinimo;
+  }) : _intervalo = intervaloMinimo {
+    final fila = _fila;
+    if (fila != null) {
+      fila.addListener(_avisar);
+      // Uma mensagem da fila chegou ao servidor: busca já, para a mensagem
+      // aparecer no lugar do balão "na fila" sem esperar o próximo ciclo.
+      _concluidasNaFila = fila.concluidas.listen((a) {
+        if (a.coletaId == coletaId && a.tipo == TipoDeAcao.mensagem) {
+          unawaited(buscarNovas());
+        }
+      });
+    }
+  }
 
   final int coletaId;
   final int usuarioId;
   final MensagensApi _api;
+  final FilaDeAcoes? _fila;
+
+  /// Diz se o servidor reconhece o código único por ação: **só então** uma
+  /// mensagem entra na fila. Sem ele, um reenvio depois de a conexão cair no
+  /// meio duplicaria a mensagem.
+  final bool Function()? _podeEnfileirar;
+
+  /// Quem escreve para quem, na linha da fila ("Plasmar Embalagens").
+  final String rotuloDaFila;
+  StreamSubscription<AcaoNaFila>? _concluidasNaFila;
   final Duration intervaloMinimo;
   final Duration intervaloMaximo;
 
@@ -334,11 +361,20 @@ class ConversaController extends ChangeNotifier {
     _enviando = true;
     _erroDeEnvio = null;
     _avisar();
+    // Com o servidor reconhecendo o código único, ele vai já nesta primeira
+    // tentativa: se a resposta se perder, a fila reenvia com o mesmo código e a
+    // mensagem não se duplica. Sem esse reconhecimento a mensagem nem entra na
+    // fila (ver [_guardarNaFila]).
+    final fila = _fila;
+    final codigo = fila != null && (_podeEnfileirar?.call() ?? false)
+        ? fila.novoCodigo()
+        : null;
     try {
       final r = await _api.enviarMensagem(
         coletaId,
         texto: t.isEmpty ? null : t,
         anexo: anexo?.paraEnvio(),
+        chaveUnica: codigo,
       );
       if (r is! Map) throw const ApiException('Resposta inesperada do envio.');
       final nova = Mensagem.fromJson(r.cast<String, dynamic>());
@@ -358,6 +394,23 @@ class ConversaController extends ChangeNotifier {
       _avisar();
       _agendar();
       return true;
+    } on NetworkException catch (e) {
+      if (_descartado) return false;
+      final guardada = await _guardarNaFila(t, anexo, codigo);
+      if (_descartado) return false;
+      if (guardada) {
+        // Devolve `true`: a mensagem saiu da caixa de texto e está na conversa,
+        // como "na fila", até o servidor receber.
+        _pendente = null;
+        _erroDoAnexo = null;
+        _enviando = false;
+        _avisar();
+        return true;
+      }
+      _erroDeEnvio ??= e.message;
+      _enviando = false;
+      _avisar();
+      return false;
     } on Object catch (e) {
       if (_descartado) return false;
       _erroDeEnvio = e is ApiException
@@ -365,6 +418,52 @@ class ConversaController extends ChangeNotifier {
           : 'Não foi possível enviar a mensagem.';
       _enviando = false;
       _avisar();
+      return false;
+    }
+  }
+
+  /// As mensagens desta conversa que estão na fila (esperando a conexão, sendo
+  /// enviadas ou recusadas), da mais antiga para a mais nova.
+  List<AcaoNaFila> get naFila =>
+      _fila?.daColeta(coletaId, tipo: TipoDeAcao.mensagem) ?? const [];
+
+  /// Guarda a mensagem na fila. `false` se o servidor não aceita o código único
+  /// (a mensagem não entra, e o erro de rede é mostrado) ou se não coube no
+  /// aparelho.
+  Future<bool> _guardarNaFila(
+    String texto,
+    AnexoDaMensagem? anexo,
+    String? codigo,
+  ) async {
+    final fila = _fila;
+    // Sem código (o servidor não reconhece a chave única quando a mensagem
+    // saiu), a mensagem não entra: um reenvio poderia duplicá-la.
+    if (fila == null || codigo == null) return false;
+    final resumo = texto.isEmpty
+        ? 'imagem'
+        : (texto.length > 40 ? '${texto.substring(0, 40)}…' : texto);
+    try {
+      await fila.enfileirar(
+        tipo: TipoDeAcao.mensagem,
+        coletaId: coletaId,
+        titulo: 'Mensagem',
+        detalhe: [
+          if (rotuloDaFila.isNotEmpty) rotuloDaFila,
+          if (texto.isNotEmpty && anexo != null) '“$resumo” com imagem',
+          if (texto.isNotEmpty && anexo == null) '“$resumo”',
+          if (texto.isEmpty) resumo,
+        ].join(' · '),
+        metodo: 'POST',
+        caminho: 'mensagens/$coletaId',
+        corpo: {
+          if (texto.isNotEmpty) 'texto': texto,
+          if (anexo != null) 'anexo': anexo.paraEnvio(),
+        },
+        codigo: codigo,
+      );
+      return true;
+    } on FilaIndisponivel catch (e) {
+      _erroDeEnvio = e.mensagem;
       return false;
     }
   }
@@ -388,6 +487,8 @@ class ConversaController extends ChangeNotifier {
   void dispose() {
     _descartado = true;
     _timer?.cancel();
+    _fila?.removeListener(_avisar);
+    unawaited(_concluidasNaFila?.cancel());
     super.dispose();
   }
 }

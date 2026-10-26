@@ -111,7 +111,19 @@ class _ParadaFolhaState extends State<_ParadaFolha> {
     );
     if (!sim || !mounted) return;
     final ok = await c.iniciarViagem(widget.parada);
-    if (!mounted || !ok) return;
+    if (!mounted) return;
+    if (c.guardadaNaFila) {
+      // Nada começou de fato: o início só foi guardado. O aviso não diz o
+      // contrário.
+      showJToast(
+        context,
+        title: 'Início guardado na fila',
+        text: 'A viagem só começa quando ele chegar ao servidor.',
+        tone: JTone.warn,
+      );
+      return;
+    }
+    if (!ok) return;
     showJToast(
       context,
       title: 'Viagem iniciada',
@@ -404,13 +416,46 @@ class _ParadaFolhaState extends State<_ParadaFolha> {
       ),
       _ => null,
     };
+    if (etapa == EtapaDaParada.pronta && c.inicioNaFila(widget.parada)) {
+      return const [
+        SizedBox(height: 10),
+        JBanner(
+          tone: JTone.warn,
+          icon: Icons.cloud_upload_rounded,
+          title: 'Início na fila',
+          text:
+              'O início da viagem está guardado neste aparelho e é enviado '
+              'quando a conexão voltar. A viagem só começa quando ele chegar '
+              'ao servidor.',
+        ),
+      ];
+    }
+    final recusa = etapa == EtapaDaParada.pronta
+        ? c.recusaDaFila(widget.parada)
+        : null;
+    if (recusa != null) {
+      return [
+        const SizedBox(height: 10),
+        JBanner(
+          tone: JTone.bad,
+          title: 'O início guardado foi recusado',
+          text: recusa,
+        ),
+      ];
+    }
     if (aviso == null) return const [];
     return [const SizedBox(height: 10), aviso];
   }
 
   Widget _acoes(EtapaDaParada etapa, bool agindo) {
     final ocupado = c.agindoEm != null;
+    final naFila = c.inicioNaFila(widget.parada);
     final Widget? botao = switch (etapa) {
+      EtapaDaParada.pronta when naFila => const JButton(
+        'Início na fila',
+        size: JButtonSize.capsule,
+        icon: Icons.cloud_upload_rounded,
+      ),
       EtapaDaParada.pronta => JButton(
         'Iniciar viagem',
         size: JButtonSize.capsule,

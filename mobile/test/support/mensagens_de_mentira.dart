@@ -6,6 +6,7 @@ import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
 import 'package:rota_verde/core/device/compartilhador.dart';
 import 'package:rota_verde/core/device/seletor_de_foto.dart';
+import 'package:rota_verde/core/fila/armazenamento_da_fila.dart';
 import 'package:rota_verde/features/mensagens/data/conversa.dart';
 import 'package:rota_verde/features/mensagens/presentation/conversa_screen.dart';
 import 'package:rota_verde/features/mensagens/presentation/mensagens_screen.dart';
@@ -14,6 +15,7 @@ import 'package:rota_verde/features/shell/widgets/navegacao_do_shell.dart';
 
 import 'app_harness.dart';
 import 'dispositivos.dart';
+import 'fila_de_mentira.dart';
 import 'servidor_de_mentira.dart';
 import 'vendas_de_mentira.dart' show cepDeMentira;
 
@@ -210,6 +212,7 @@ Future<void> abrirConversaDeTeste(
   String? statusColeta = 'agendada',
   SeletorDeFoto? seletor,
   Compartilhador? compartilhador,
+  ArmazenamentoDaFila? armazenamento,
   Duration intervaloMinimo = const Duration(seconds: 5),
   Duration intervaloMaximo = const Duration(seconds: 30),
 }) async {
@@ -218,6 +221,7 @@ Future<void> abrirConversaDeTeste(
     servidor,
     seletor: seletor,
     compartilhador: compartilhador,
+    armazenamento: armazenamento,
     tela: ConversaScreen(
       coletaId: coletaId,
       usuarioId: usuarioDoChat.id,
@@ -243,6 +247,7 @@ Future<void> _montar(
   Widget Function(Widget filho)? envolver,
   SeletorDeFoto? seletor,
   Compartilhador? compartilhador,
+  ArmazenamentoDaFila? armazenamento,
 }) async {
   usarTelaDeCelular(tester);
   final h = await AppHarness.criar(entrar: false);
@@ -259,6 +264,8 @@ Future<void> _montar(
         seletorDeFoto: seletor,
         compartilhador: compartilhador,
         cep: cepDeMentira(),
+        // A fila nunca grava no disco de verdade nos testes.
+        armazenamentoDaFila: armazenamento ?? ArmazenamentoEmMemoria(),
       ),
     ),
   );

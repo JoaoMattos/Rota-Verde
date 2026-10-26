@@ -97,17 +97,23 @@ class ComprasApi {
       'Listagem de minhas compras ainda não está disponível no backend.',
     ),
   );
+
+  /// [chaveUnica] é o código da ação (`Idempotency-Key`), o mesmo que a fila
+  /// usará se a conexão cair no meio.
   Future<dynamic> finalizarCompra(
     int coletaId, {
     double? quantidadeRealKg,
     String? observacoes,
     List<String>? fotos,
-  }) => _client.patch(
+    String? chaveUnica,
+  }) => _client.request(
+    'PATCH',
     'compras/$coletaId/finalizar-entrega',
     body: {
       if (quantidadeRealKg != null) 'quantidadeRealKg': quantidadeRealKg,
       if (observacoes != null) 'observacoes': observacoes,
       if (fotos != null) 'fotos': fotos,
     },
+    headers: chaveUnica == null ? null : {'Idempotency-Key': chaveUnica},
   );
 }

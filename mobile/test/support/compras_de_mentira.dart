@@ -4,11 +4,13 @@ import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
 import 'package:rota_verde/core/device/compartilhador.dart';
 import 'package:rota_verde/core/device/seletor_de_foto.dart';
+import 'package:rota_verde/core/fila/armazenamento_da_fila.dart';
 import 'package:rota_verde/features/compra/presentation/minhas_compras_screen.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
 import 'package:rota_verde/features/shell/widgets/navegacao_do_shell.dart';
 
 import 'app_harness.dart';
+import 'fila_de_mentira.dart';
 import 'ofertas.dart';
 import 'servidor_de_mentira.dart';
 
@@ -88,6 +90,7 @@ Future<void> abrirMinhasCompras(
   void Function(AbaId aba)? irPara,
   void Function(AbaId aba, int quantidade)? definirSelo,
   User usuario = usuarioComprador,
+  ArmazenamentoDaFila? armazenamento,
 }) async {
   if (coletas != null) servidor.json('GET coletas', {'data': coletas});
   usarTelaDeCelular(tester);
@@ -101,6 +104,8 @@ Future<void> abrirMinhasCompras(
     theme: h.theme,
     seletorDeFoto: seletor,
     compartilhador: compartilhador,
+    // A fila nunca grava no disco de verdade nos testes.
+    armazenamentoDaFila: armazenamento ?? ArmazenamentoEmMemoria(),
   );
   await tester.pumpWidget(
     h.appCom(

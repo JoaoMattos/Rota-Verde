@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/endpoints/coletas_api.dart';
 import '../../../core/api/endpoints/compras_api.dart';
 import '../../../core/api/endpoints/pagamentos_api.dart';
 import '../../../core/api/endpoints/transporte_api.dart';
+import '../../../core/fila/acao_na_fila.dart';
+import '../../../core/fila/fila_de_acoes.dart';
 import '../../compra/data/pagamento.dart';
 import '../../compra/data/transacao.dart';
 import '../../compra/presentation/minhas_compras_controller.dart'
@@ -27,15 +32,31 @@ class RotaController extends ChangeNotifier {
     required this._coletas,
     required this._compras,
     required this._pagamentos,
+    this._fila,
     DateTime Function()? agora,
-  }) : _agora = agora ?? DateTime.now;
+  }) : _agora = agora ?? DateTime.now {
+    final fila = _fila;
+    if (fila != null) {
+      fila.addListener(_avisar);
+      // O início da viagem que estava na fila chegou ao servidor: a lista muda
+      // de "pronta para sair" para "a caminho".
+      _concluidasNaFila = fila.concluidas.listen((a) {
+        if (a.tipo == TipoDeAcao.iniciarViagem) {
+          unawaited(carregar(silencioso: true));
+        }
+      });
+    }
+  }
 
   final int usuarioId;
   final TransporteApi _transporte;
   final ColetasApi _coletas;
   final ComprasApi _compras;
   final PagamentosApi _pagamentos;
+  final FilaDeAcoes? _fila;
   final DateTime Function() _agora;
+  StreamSubscription<AcaoNaFila>? _concluidasNaFila;
+  bool _guardada = false;
 
   EstadoDaLista _estado = EstadoDaLista.carregando;
   String? _erro;
@@ -208,16 +229,51 @@ class RotaController extends ChangeNotifier {
   /// confirmar o recebimento. O servidor só deixa com o valor em custódia.
   /// Devolve `true` se deu certo; se falhar, o motivo fica em [erroDeAcao] e a
   /// lista é relida (o vendedor pode ter começado antes).
+  ///
+  /// Sem resposta do servidor, o início **vai para a fila** (e devolve `false`,
+  /// com [guardadaNaFila] verdadeiro): a viagem só começa de fato quando ele
+  /// chega ao servidor.
   Future<bool> iniciarViagem(ParadaDaRota p) async {
     if (_agindoEm != null) return false;
     _agindoEm = p.id;
     _erroDeAcao = null;
+    _guardada = false;
     _avisar();
+    // O código da ação vai já nesta primeira tentativa (ver a fila).
+    final codigo = _fila?.novoCodigo();
     try {
-      await _coletas.alterarStatus(p.coletaId, 'start_transit');
+      await _coletas.alterarStatus(
+        p.coletaId,
+        'start_transit',
+        chaveUnica: codigo,
+      );
       _agindoEm = null;
       await carregar(silencioso: true);
       return true;
+    } on NetworkException catch (e) {
+      final fila = _fila;
+      if (fila == null) {
+        _erroDeAcao = e.message;
+      } else {
+        try {
+          await fila.enfileirar(
+            tipo: TipoDeAcao.iniciarViagem,
+            coletaId: p.coletaId,
+            titulo: 'Iniciar viagem',
+            detalhe: p.frete.titulo,
+            metodo: 'PATCH',
+            caminho: 'coletas/${p.coletaId}/status',
+            corpo: {'action': 'start_transit'},
+            codigo: codigo,
+          );
+          _guardada = true;
+        } on FilaIndisponivel catch (indisponivel) {
+          _erroDeAcao = '${e.message} ${indisponivel.mensagem}';
+        }
+      }
+      _agindoEm = null;
+      _avisar();
+      return false;
     } on Object catch (e) {
       _erroDeAcao = mensagemDeTransporte(
         e,
@@ -237,9 +293,26 @@ class RotaController extends ChangeNotifier {
     _avisar();
   }
 
+  /// O último "iniciar viagem" não chegou ao servidor e ficou na fila.
+  bool get guardadaNaFila => _guardada;
+
+  /// O início desta viagem está na fila, esperando a conexão.
+  bool inicioNaFila(ParadaDaRota p) =>
+      _fila?.temPendente(p.coletaId, TipoDeAcao.iniciarViagem) ?? false;
+
+  /// O servidor recusou o início que estava na fila: o motivo, ou `null`.
+  String? recusaDaFila(ParadaDaRota p) {
+    final falhas = _fila
+        ?.daColeta(p.coletaId, tipo: TipoDeAcao.iniciarViagem)
+        .where((a) => a.estado == EstadoDaAcao.falhou);
+    return falhas == null || falhas.isEmpty ? null : falhas.first.motivo;
+  }
+
   @override
   void dispose() {
     _descartado = true;
+    _fila?.removeListener(_avisar);
+    unawaited(_concluidasNaFila?.cancel());
     super.dispose();
   }
 }

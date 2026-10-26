@@ -139,7 +139,19 @@ class _ColetaFolhaState extends State<_ColetaFolha> {
     );
     if (!sim || !mounted) return;
     final ok = await c.iniciarEntrega(o);
-    if (!mounted || !ok) return;
+    if (!mounted) return;
+    if (c.guardadaNaFila) {
+      // Nada começou de fato: o início só foi guardado. O aviso não diz o
+      // contrário.
+      showJToast(
+        context,
+        title: 'Início guardado na fila',
+        text: 'A entrega só começa quando ele chegar ao servidor.',
+        tone: JTone.warn,
+      );
+      return;
+    }
+    if (!ok) return;
     showJToast(
       context,
       title: 'Entrega iniciada',
@@ -346,6 +358,28 @@ class _ColetaFolhaState extends State<_ColetaFolha> {
                             ],
                           ),
                         ],
+                        if (etapa == EtapaDaVenda.iniciarEntrega &&
+                            c.inicioNaFila(o)) ...[
+                          const SizedBox(height: 10),
+                          const JBanner(
+                            tone: JTone.warn,
+                            icon: Icons.cloud_upload_rounded,
+                            title: 'Início na fila',
+                            text:
+                                'O início da entrega está guardado neste '
+                                'aparelho e é enviado quando a conexão '
+                                'voltar. A entrega só começa quando ele '
+                                'chegar ao servidor.',
+                          ),
+                        ] else if (etapa == EtapaDaVenda.iniciarEntrega &&
+                            c.recusaDaFila(o) != null) ...[
+                          const SizedBox(height: 10),
+                          JBanner(
+                            tone: JTone.bad,
+                            title: 'O início guardado foi recusado',
+                            text: c.recusaDaFila(o)!,
+                          ),
+                        ],
                         if (etapa == EtapaDaVenda.aguardandoPagamento) ...[
                           const SizedBox(height: 10),
                           const JBanner(
@@ -376,6 +410,7 @@ class _ColetaFolhaState extends State<_ColetaFolha> {
                   etapa: etapa,
                   agindo: agindo,
                   ocupado: c.agindoEm != null,
+                  inicioNaFila: c.inicioNaFila(o),
                   temComprador: o.compradorId != null,
                   pendentes: pendentes,
                   aoAceitar: () => unawaited(_responder(aceitar: true)),
@@ -433,6 +468,7 @@ class _Acoes extends StatelessWidget {
     required this.etapa,
     required this.agindo,
     required this.ocupado,
+    required this.inicioNaFila,
     required this.temComprador,
     required this.pendentes,
     required this.aoAceitar,
@@ -445,6 +481,9 @@ class _Acoes extends StatelessWidget {
   final EtapaDaVenda etapa;
   final bool agindo;
   final bool ocupado;
+
+  /// O início da entrega está guardado na fila, esperando a conexão.
+  final bool inicioNaFila;
   final bool temComprador;
   final int pendentes;
   final VoidCallback aoAceitar;
@@ -474,13 +513,19 @@ class _Acoes extends StatelessWidget {
         ]);
       case EtapaDaVenda.iniciarEntrega:
         botoes.add(
-          JButton(
-            'Iniciar entrega',
-            size: JButtonSize.capsule,
-            icon: Icons.local_shipping_rounded,
-            loading: agindo,
-            onPressed: ocupado ? null : aoIniciar,
-          ),
+          inicioNaFila
+              ? const JButton(
+                  'Início na fila',
+                  size: JButtonSize.capsule,
+                  icon: Icons.cloud_upload_rounded,
+                )
+              : JButton(
+                  'Iniciar entrega',
+                  size: JButtonSize.capsule,
+                  icon: Icons.local_shipping_rounded,
+                  loading: agindo,
+                  onPressed: ocupado ? null : aoIniciar,
+                ),
         );
       case EtapaDaVenda.aguardandoPagamento:
         botoes.add(

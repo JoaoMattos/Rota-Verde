@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
 import 'package:rota_verde/core/device/localizacao.dart';
+import 'package:rota_verde/core/fila/armazenamento_da_fila.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
 import 'package:rota_verde/features/shell/widgets/navegacao_do_shell.dart';
 import 'package:rota_verde/features/transporte/presentation/fretes_screen.dart';
@@ -10,6 +11,7 @@ import 'package:rota_verde/features/transporte/presentation/rota_screen.dart';
 
 import 'app_harness.dart';
 import 'dispositivos.dart';
+import 'fila_de_mentira.dart';
 import 'servidor_de_mentira.dart';
 import 'vendas_de_mentira.dart' show cepDeMentira;
 
@@ -179,6 +181,7 @@ Future<void> abrirRota(
   void Function(AbaId aba)? irPara,
   void Function(AbaId aba, int quantidade)? definirSelo,
   Localizacao? localizacao,
+  ArmazenamentoDaFila? armazenamento,
 }) async {
   if (propostas != null) {
     servidor.json('GET transporte/minhas-propostas', {'data': propostas});
@@ -189,6 +192,7 @@ Future<void> abrirRota(
     irPara: irPara,
     definirSelo: definirSelo,
     localizacao: localizacao,
+    armazenamento: armazenamento,
     tela: RotaScreen(
       usuario: usuarioTransportadora,
       atualizarACada: null,
@@ -205,6 +209,7 @@ Future<void> _montar(
   void Function(AbaId aba)? irPara,
   void Function(AbaId aba, int quantidade)? definirSelo,
   Localizacao? localizacao,
+  ArmazenamentoDaFila? armazenamento,
 }) async {
   usarTelaDeCelular(tester);
   final h = await AppHarness.criar(entrar: false);
@@ -216,8 +221,9 @@ Future<void> _montar(
     auth: h.auth,
     theme: h.theme,
     cep: cepDeMentira(),
-    // Nenhum teste de tela toca o GPS de verdade.
+    // Nenhum teste de tela toca o GPS nem o disco de verdade.
     localizacao: localizacao ?? LocalizacaoDeMentira(),
+    armazenamentoDaFila: armazenamento ?? ArmazenamentoEmMemoria(),
   );
   addTearDown(servicos.gerenteDePosicao.dispose);
   await tester.pumpWidget(

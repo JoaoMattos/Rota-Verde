@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/app_scope.dart';
+import '../../../core/fila/acao_na_fila.dart';
 import '../../../core/format/brl.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
@@ -13,6 +14,7 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
+import '../../fila/presentation/fila_screen.dart';
 import '../../mapa/data/oferta.dart';
 import '../../mensagens/data/conversa.dart';
 import '../../mensagens/presentation/conversa_screen.dart';
@@ -422,6 +424,29 @@ class _Acoes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A confirmação do recebimento pode estar guardada na fila, e "Pagar" não
+    // espera a conexão (12.1): os botões acompanham as duas coisas.
+    final servicos = AppScope.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([servicos.fila, servicos.conexao]),
+      builder: (context, _) => _corpo(
+        context,
+        naFila:
+            etapa == EtapaCompra.aCaminho &&
+            servicos.fila.temPendente(
+              oferta.id,
+              TipoDeAcao.confirmarRecebimento,
+            ),
+        semConexao: servicos.conexao.semConexao,
+      ),
+    );
+  }
+
+  Widget _corpo(
+    BuildContext context, {
+    required bool naFila,
+    required bool semConexao,
+  }) {
     final botoes = <Widget>[];
     switch (etapa) {
       case EtapaCompra.escolherData:
@@ -454,32 +479,63 @@ class _Acoes extends StatelessWidget {
             ),
           );
         } else {
+          // Pagar depende do servidor (a cobrança, o Pix): não espera na fila.
           botoes.add(
             JButton(
-              'Pagar',
+              semConexao ? 'Pagar precisa de conexão' : 'Pagar',
               size: JButtonSize.capsule,
+              icon: semConexao ? Icons.cloud_off_rounded : null,
               loading: carregandoCobranca,
-              onPressed: aoAgir,
+              onPressed: semConexao ? null : aoAgir,
             ),
           );
         }
       case EtapaCompra.aCaminho:
-        botoes.add(
-          const JBanner(
-            tone: JTone.info,
-            text:
-                'Quando o material chegar, a confirmação do recebimento, com '
-                'foto, libera o pagamento ao vendedor.',
-          ),
-        );
-        botoes.add(
-          JButton(
-            'Confirmar recebimento',
-            size: JButtonSize.capsule,
-            icon: Icons.photo_camera_rounded,
-            onPressed: aoAgir,
-          ),
-        );
+        if (naFila) {
+          // A confirmação está guardada, mas **nada foi liberado**: o
+          // pagamento só sai da custódia quando ela chega ao servidor.
+          botoes.add(
+            const JBanner(
+              tone: JTone.warn,
+              icon: Icons.cloud_upload_rounded,
+              title: 'Confirmação na fila',
+              text:
+                  'A confirmação do recebimento e a foto estão guardadas neste '
+                  'aparelho e são enviadas quando a conexão voltar. Até lá, o '
+                  'pagamento continua em custódia.',
+            ),
+          );
+          botoes.add(
+            JButton(
+              'Ver a fila de ações',
+              kind: JButtonKind.alt,
+              size: JButtonSize.capsule,
+              icon: Icons.cloud_upload_rounded,
+              onPressed: () => unawaited(
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => const FilaScreen()),
+                ),
+              ),
+            ),
+          );
+        } else {
+          botoes.add(
+            const JBanner(
+              tone: JTone.info,
+              text:
+                  'Quando o material chegar, a confirmação do recebimento, com '
+                  'foto, libera o pagamento ao vendedor.',
+            ),
+          );
+          botoes.add(
+            JButton(
+              'Confirmar recebimento',
+              size: JButtonSize.capsule,
+              icon: Icons.photo_camera_rounded,
+              onPressed: aoAgir,
+            ),
+          );
+        }
       case EtapaCompra.cancelada:
         if (aoVerOMapa != null) {
           botoes.add(

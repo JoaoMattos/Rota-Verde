@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/app_scope.dart';
 import '../../../core/device/seletor_de_foto.dart';
+import '../../../core/fila/acao_na_fila.dart';
 import '../../../core/format/coleta.dart';
 import '../../../core/format/datas.dart';
 import '../../../core/theme/app_typography.dart';
@@ -15,6 +16,7 @@ import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../../compra/presentation/minhas_compras_controller.dart'
     show EstadoDaLista;
+import '../../fila/presentation/fila_screen.dart';
 import '../data/conversa.dart';
 import '../data/mensagem.dart';
 import 'conversa_controller.dart';
@@ -96,10 +98,14 @@ class _ConversaScreenState extends State<ConversaScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_c != null) return;
+    final servicos = AppScope.of(context);
     _c = ConversaController(
       coletaId: widget.coletaId,
       usuarioId: widget.usuarioId,
-      api: AppScope.of(context).mensagens,
+      api: servicos.mensagens,
+      fila: servicos.fila,
+      podeEnfileirar: () => servicos.conexao.podeEnfileirarMensagem,
+      rotuloDaFila: widget.nome ?? '',
       intervaloMinimo: widget.intervaloMinimo,
       intervaloMaximo: widget.intervaloMaximo,
     );
@@ -262,7 +268,7 @@ class _ConversaScreenState extends State<ConversaScreen>
       case EstadoDaLista.pronto:
         break;
     }
-    if (c.vazia) {
+    if (c.vazia && c.naFila.isEmpty) {
       return _ConversaVazia(
         papel: widget.papel,
         aoEscolher: (frase) => setState(() {
@@ -272,14 +278,19 @@ class _ConversaScreenState extends State<ConversaScreen>
       );
     }
     final visiveis = c.visiveis;
-    if (visiveis.isEmpty) {
+    // As mensagens na fila só aparecem sem busca: ainda não estão no servidor.
+    final naFila = c.buscando ? const <AcaoNaFila>[] : c.naFila;
+    if (visiveis.isEmpty && naFila.isEmpty) {
       return const JEmpty(
         icon: Icons.search_off_rounded,
         title: 'Nenhuma mensagem encontrada',
         text: 'Tente outra palavra.',
       );
     }
-    final itens = _itens(visiveis, _agora).reversed.toList();
+    final itens = [
+      ..._itens(visiveis, _agora),
+      for (final a in naFila) _NaFila(a),
+    ].reversed.toList();
     // A conversa começa pelo fim, onde está o que acabou de ser dito: a lista é
     // invertida, e a mensagem nova aparece embaixo sem ninguém rolar.
     return ListView.builder(
@@ -290,6 +301,7 @@ class _ConversaScreenState extends State<ConversaScreen>
         final item = itens[i];
         return switch (item) {
           _Dia(:final rotulo) => _SeparadorDeDia(rotulo),
+          _NaFila(:final acao) => _BalaoNaFila(acao: acao),
           _Msg(:final mensagem) =>
             mensagem.doSistema
                 ? _CartaoDoSistema(mensagem: mensagem, termo: c.termo)
@@ -323,6 +335,116 @@ class _Dia extends _Item {
 class _Msg extends _Item {
   _Msg(this.mensagem);
   final Mensagem mensagem;
+}
+
+/// Uma mensagem que ainda não chegou ao servidor (está na fila).
+class _NaFila extends _Item {
+  _NaFila(this.acao);
+  final AcaoNaFila acao;
+}
+
+/// O balão de uma mensagem na fila: do lado de quem escreveu, mas **marcado**
+/// como ainda não enviada, para ninguém achar que a outra parte já a recebeu.
+class _BalaoNaFila extends StatelessWidget {
+  const _BalaoNaFila({required this.acao});
+
+  final AcaoNaFila acao;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    final corpo = acao.corpo;
+    final texto = corpo is Map && corpo['texto'] is String
+        ? corpo['texto'] as String
+        : null;
+    final comImagem = corpo is Map && corpo['anexo'] != null;
+    final falhou = acao.estado == EstadoDaAcao.falhou;
+    final legenda = switch (acao.estado) {
+      EstadoDaAcao.naFila => 'Na fila · enviada quando a conexão voltar',
+      EstadoDaAcao.enviando => 'Enviando…',
+      EstadoDaAcao.falhou => 'Não enviada: ${acao.motivo ?? 'recusada'}',
+    };
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+          ),
+          child: JPressable(
+            onTap: falhou
+                ? () => unawaited(
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const FilaScreen()),
+                    ),
+                  )
+                : null,
+            child: Opacity(
+              opacity: 0.72,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                decoration: BoxDecoration(
+                  color: p.tintBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: falhou ? p.bad : p.tint.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (comImagem)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.image_rounded, size: 18, color: p.fg2),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Imagem',
+                            style: AppTypography.bodyMedium.copyWith(
+                              color: p.fg2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (texto != null)
+                      Text(
+                        texto,
+                        style: AppTypography.bodyMedium.copyWith(color: p.fg),
+                      ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          falhou
+                              ? Icons.error_rounded
+                              : Icons.cloud_upload_rounded,
+                          size: 14,
+                          color: falhou ? p.bad : p.fg2,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            legenda,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: falhou ? p.bad : p.fg2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// As mensagens em ordem, com um separador a cada troca de dia.

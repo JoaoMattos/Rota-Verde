@@ -13,6 +13,7 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/fields.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
+import '../../fila/presentation/fila_screen.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/transacao.dart';
 import 'recebimento_controller.dart';
@@ -30,6 +31,7 @@ Future<bool> mostrarRecebimento(
     oferta: oferta,
     compras: servicos.compras,
     seletor: servicos.seletorDeFoto,
+    fila: servicos.fila,
   );
   await showModalBottomSheet<void>(
     context: context,
@@ -88,6 +90,15 @@ class _RecebimentoFolhaState extends State<_RecebimentoFolha> {
         title: 'Recebimento confirmado',
         text: 'O pagamento foi liberado ao vendedor.',
       );
+    } else if (c.naFila && mounted) {
+      // Nada foi liberado: a confirmação só foi guardada. O aviso não diz o
+      // contrário.
+      showJToast(
+        context,
+        title: 'Guardada na fila',
+        text: 'Ela é enviada quando a conexão voltar.',
+        tone: JTone.warn,
+      );
     }
   }
 
@@ -108,6 +119,8 @@ class _RecebimentoFolhaState extends State<_RecebimentoFolha> {
                 JSheetHeader(
                   title: c.concluida
                       ? 'Compra concluída'
+                      : c.naFila
+                      ? 'Confirmação guardada'
                       : 'Confirmar recebimento',
                   subtitle: c.oferta.titulo,
                   onClose: () => Navigator.of(context).pop(),
@@ -115,6 +128,8 @@ class _RecebimentoFolhaState extends State<_RecebimentoFolha> {
                 Expanded(
                   child: c.concluida
                       ? _Concluida(controller: c)
+                      : c.naFila
+                      ? const _GuardadaNaFila()
                       : _Formulario(
                           controller: c,
                           peso: _peso,
@@ -201,6 +216,14 @@ class _Formulario extends StatelessWidget {
                 if (c.erro != null) ...[
                   const SizedBox(height: 10),
                   JBanner(tone: JTone.bad, text: c.erro!),
+                ],
+                if (c.recusaDaFila != null) ...[
+                  const SizedBox(height: 10),
+                  JBanner(
+                    tone: JTone.bad,
+                    title: 'A confirmação guardada foi recusada',
+                    text: c.recusaDaFila!,
+                  ),
                 ],
                 const SizedBox(height: 12),
                 JFieldGroup(
@@ -300,6 +323,95 @@ class _Foto extends StatelessWidget {
                 ),
               ),
       ),
+    );
+  }
+}
+
+/// A confirmação ficou guardada no aparelho, esperando a conexão (telas 12.1 e
+/// 12.2). **Não é uma compra concluída**: o pagamento continua em custódia até
+/// a confirmação chegar ao servidor, e a tela diz isso sem rodeio.
+class _GuardadaNaFila extends StatelessWidget {
+  const _GuardadaNaFila();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(top: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 76,
+                    height: 76,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.warnBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.cloud_upload_rounded,
+                      size: 40,
+                      color: p.warn,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Sem conexão. A confirmação e a foto ficaram guardadas '
+                  'neste aparelho e são enviadas quando a conexão voltar.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyMedium.copyWith(color: p.fg2),
+                ),
+                const SizedBox(height: 12),
+                const JBanner(
+                  tone: JTone.warn,
+                  text:
+                      'O pagamento continua em custódia. Ele só é liberado ao '
+                      'vendedor quando a confirmação chegar ao servidor.',
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(
+            top: 8,
+            bottom: MediaQuery.paddingOf(context).bottom + 12,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              JButton(
+                'Ver a fila de ações',
+                size: JButtonSize.capsule,
+                icon: Icons.cloud_upload_rounded,
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  unawaited(
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const FilaScreen()),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+              JButton(
+                'Fechar',
+                kind: JButtonKind.alt,
+                size: JButtonSize.capsule,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

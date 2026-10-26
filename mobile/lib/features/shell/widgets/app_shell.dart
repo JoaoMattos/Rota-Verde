@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
+import '../../../core/conexao/conexao_controller.dart';
 import '../../../core/device/gerente_de_posicao.dart';
+import '../../../core/fila/fila_de_acoes.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/theme/tema_da_conta.dart';
 import '../../../core/ui/buttons.dart';
@@ -18,6 +20,7 @@ import '../../admin/presentation/dinheiro_screen.dart';
 import '../../admin/presentation/pedidos_screen.dart';
 import '../../admin/presentation/torre_screen.dart';
 import '../../compra/presentation/minhas_compras_screen.dart';
+import '../../fila/presentation/fila_screen.dart';
 import '../../mapa/presentation/mapa_screen.dart';
 import '../../mensagens/presentation/mensagens_screen.dart';
 import '../../navigation/controllers/navigation_controller.dart';
@@ -85,6 +88,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// desligou antes de o token acabar).
   GerenteDePosicao? _posicao;
 
+  /// A conexão com o servidor e a fila de ações desta conta: a casca abre a
+  /// fila ao entrar, a fecha ao sair de cena e mostra o aviso "sem conexão".
+  ConexaoController? _conexao;
+  FilaDeAcoes? _fila;
+
   void _definirSelo(AbaId aba, int quantidade) {
     if ((_selos[aba] ?? 0) == quantidade || !mounted) return;
     setState(() => _selos[aba] = quantidade);
@@ -103,10 +111,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _posicao = AppScope.of(context).gerenteDePosicao;
+    final servicos = AppScope.of(context);
+    _posicao = servicos.gerenteDePosicao;
+    _conexao = servicos.conexao;
+    _fila = servicos.fila;
     if (_avisos == null) {
       _avisos = _criarAvisos();
       _reconciliarTema();
+      unawaited(_conexao!.iniciar());
+      unawaited(_fila!.abrir(widget.user.id));
     }
   }
 
@@ -134,6 +147,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         // Os avisos eram de outra pessoa, e a posição que ela compartilhava
         // também.
         unawaited(_posicao?.pararTudo() ?? Future<void>.value());
+        // A fila também era dela: `abrir` fecha a anterior e lê a desta conta.
+        unawaited(_fila?.abrir(widget.user.id) ?? Future<void>.value());
         _avisos?.dispose();
         _avisos = _criarAvisos();
         _reconciliarTema();
@@ -161,6 +176,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _avisos?.retomar();
+      // Voltou ao app: confere o servidor e envia o que esperava.
+      unawaited(_conexao?.sondar() ?? Future<void>.value());
+      unawaited(_fila?.enviarAgora() ?? Future<void>.value());
     } else {
       _avisos?.pausar();
     }
@@ -269,6 +287,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_posicao?.pararTudo() ?? Future<void>.value());
+    // A casca vai embora (sessão expirada ou saída): a fila para de tentar,
+    // mas o que esperava fica guardado para quem voltar com a mesma conta.
+    _fila?.fechar();
+    _conexao?.parar();
     _avisos?.dispose();
     _nav.dispose();
     super.dispose();
@@ -290,7 +312,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       listenable: _nav,
       builder: (context, _) {
         final indice = _nav.currentIndex.clamp(0, abas.length - 1);
-        final mq = MediaQuery.of(context);
         return PopScope(
           canPop: !_nav.canGoBack,
           onPopInvokedWithResult: (didPop, result) {
@@ -299,65 +320,91 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           },
           child: Scaffold(
             backgroundColor: p.bg,
-            body: Stack(
+            // O aviso "sem conexão" ocupa o alto da tela e empurra o conteúdo
+            // para baixo (tela 12.1); com ele, o recuo da barra de status já
+            // foi consumido, e as abas não o somam de novo.
+            body: Column(
               children: [
-                // A barra de abas flutua sobre o conteúdo; cada aba recebe o
-                // espaço dela como margem de baixo, para a lista rolar até o
-                // fim sem ficar escondida.
-                MediaQuery(
-                  data: mq.copyWith(
-                    padding: mq.padding.copyWith(
-                      bottom: mq.padding.bottom + kEspacoDaBarraDeAbas,
+                AvisoSemConexao(conexao: _conexao!, fila: _fila!),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: _conexao!,
+                    builder: (context, filho) => MediaQuery.removePadding(
+                      context: context,
+                      removeTop: _conexao!.semConexao,
+                      child: filho!,
                     ),
-                  ),
-                  child: AvisosDoShell(
-                    controller: _avisos!,
-                    child: NavegacaoDoShell(
-                      abaAtiva: abas[indice].id,
-                      irPara: (id) {
-                        final i = abas.indexWhere((a) => a.id == id);
-                        if (i >= 0) _nav.selectTab(i);
-                      },
-                      temAba: (id) => abas.any((a) => a.id == id),
-                      definirSelo: _definirSelo,
-                      child: IndexedStack(
-                        key: ValueKey((widget.user.id, modo)),
-                        index: indice,
-                        children: [
-                          for (final aba in abas)
-                            aba.id == AbaId.mais
-                                ? MaisScreen(
-                                    user: widget.user,
-                                    modo: modo,
-                                    modos: _modos,
-                                    onTrocarModo: _trocar,
-                                  )
-                                : widget.abaBuilder(
-                                    context,
-                                    aba.id,
-                                    widget.user,
+                    child: Stack(
+                      children: [
+                        // A barra de abas flutua sobre o conteúdo; cada aba
+                        // recebe o espaço dela como margem de baixo, para a
+                        // lista rolar até o fim sem ficar escondida.
+                        Builder(
+                          builder: (context) {
+                            final mq = MediaQuery.of(context);
+                            return MediaQuery(
+                              data: mq.copyWith(
+                                padding: mq.padding.copyWith(
+                                  bottom:
+                                      mq.padding.bottom + kEspacoDaBarraDeAbas,
+                                ),
+                              ),
+                              child: AvisosDoShell(
+                                controller: _avisos!,
+                                child: NavegacaoDoShell(
+                                  abaAtiva: abas[indice].id,
+                                  irPara: (id) {
+                                    final i = abas.indexWhere(
+                                      (a) => a.id == id,
+                                    );
+                                    if (i >= 0) _nav.selectTab(i);
+                                  },
+                                  temAba: (id) => abas.any((a) => a.id == id),
+                                  definirSelo: _definirSelo,
+                                  child: IndexedStack(
+                                    key: ValueKey((widget.user.id, modo)),
+                                    index: indice,
+                                    children: [
+                                      for (final aba in abas)
+                                        aba.id == AbaId.mais
+                                            ? MaisScreen(
+                                                user: widget.user,
+                                                modo: modo,
+                                                modos: _modos,
+                                                onTrocarModo: _trocar,
+                                              )
+                                            : widget.abaBuilder(
+                                                context,
+                                                aba.id,
+                                                widget.user,
+                                              ),
+                                    ],
                                   ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: JTabBar(
-                    items: [
-                      for (final aba in abas)
-                        JTabItem(
-                          label: aba.label,
-                          icon: aba.icon,
-                          selectedIcon: aba.selectedIcon,
-                          badge: _selos[aba.id] ?? 0,
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                    ],
-                    index: indice,
-                    onChanged: _nav.selectTab,
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: JTabBar(
+                            items: [
+                              for (final aba in abas)
+                                JTabItem(
+                                  label: aba.label,
+                                  icon: aba.icon,
+                                  selectedIcon: aba.selectedIcon,
+                                  badge: _selos[aba.id] ?? 0,
+                                ),
+                            ],
+                            index: indice,
+                            onChanged: _nav.selectTab,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -367,6 +414,47 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       },
     );
   }
+}
+
+/// O aviso do alto da tela quando o servidor não responde (tela 12.1). Some
+/// sozinho quando a conexão volta. Diz o que acontece com as ações: algumas
+/// ficam na fila, e quantas já esperam.
+class AvisoSemConexao extends StatelessWidget {
+  const AvisoSemConexao({super.key, required this.conexao, required this.fila});
+
+  final ConexaoController conexao;
+  final FilaDeAcoes fila;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([conexao, fila]),
+    builder: (context, _) {
+      if (!conexao.semConexao) return const SizedBox.shrink();
+      final n = fila.acoes.length;
+      return SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: JBanner(
+            tone: JTone.warn,
+            icon: Icons.cloud_off_rounded,
+            title: 'Sem conexão',
+            text:
+                'Não foi possível falar com o servidor. Algumas ações ficam '
+                'na fila e são enviadas quando a conexão voltar.',
+            action: n == 0 ? null : 'Ver a fila ($n)',
+            onAction: n == 0
+                ? null
+                : () => unawaited(
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const FilaScreen()),
+                    ),
+                  ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// A tela de cada aba enquanto o módulo dela não foi construído.

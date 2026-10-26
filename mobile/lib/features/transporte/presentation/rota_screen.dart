@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
 import '../../../core/device/gerente_de_posicao.dart';
+import '../../../core/fila/acao_na_fila.dart';
 import '../../../core/format/brl.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
@@ -77,6 +78,7 @@ class _RotaScreenState extends State<RotaScreen> {
         coletas: s.coletas,
         compras: s.compras,
         pagamentos: s.pagamentos,
+        fila: s.fila,
         agora: widget.agora,
       )..addListener(_publicarSelo);
       unawaited(_c!.carregar());
@@ -337,10 +339,24 @@ class _CartaoDaParada extends StatelessWidget {
               if (quando != null) LinhaDoCartao(Icons.event_rounded, quando),
               if (etapa.acao != null) ...[
                 const SizedBox(height: 12),
-                JButton(
-                  etapa.acao!,
-                  size: JButtonSize.medium,
-                  onPressed: aoAbrir,
+                // O início da viagem pode estar guardado na fila (sem
+                // conexão): o botão diz isso.
+                ListenableBuilder(
+                  listenable: AppScope.of(context).fila,
+                  builder: (context, _) {
+                    final naFila =
+                        etapa == EtapaDaParada.pronta &&
+                        AppScope.of(context).fila.temPendente(
+                          f.coletaId,
+                          TipoDeAcao.iniciarViagem,
+                        );
+                    return JButton(
+                      naFila ? 'Início na fila' : etapa.acao!,
+                      size: JButtonSize.medium,
+                      icon: naFila ? Icons.cloud_upload_rounded : null,
+                      onPressed: aoAbrir,
+                    );
+                  },
                 ),
               ],
             ],
