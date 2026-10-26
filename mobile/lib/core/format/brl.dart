@@ -33,6 +33,9 @@ String kg(double valor) {
   return '$texto kg';
 }
 
+/// `1234567` vira `1.234.567`; negativo leva o sinal de menos tipográfico.
+String inteiroBr(int n) => n < 0 ? '$_menos${_agrupar(-n)}' : _agrupar(n);
+
 String _agrupar(int n) {
   final digitos = n.toString();
   final buffer = StringBuffer();

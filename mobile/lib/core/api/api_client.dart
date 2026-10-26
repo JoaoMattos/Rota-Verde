@@ -53,12 +53,20 @@ class ApiClient {
   FutureOr<void> Function()? onUnauthorized;
   Future<void>? _unauthorizedInFlight;
 
-  Future<dynamic> get(String path, {Map<String, Object?>? query}) =>
-      request('GET', path, query: query);
-  Future<dynamic> post(String path, {Object? body}) =>
-      request('POST', path, body: body);
-  Future<dynamic> patch(String path, {Object? body}) =>
-      request('PATCH', path, body: body);
+  /// [decodeMoney] `false` devolve o JSON como veio, **sem** o `MoneyCodec`.
+  /// É o que o painel de administração usa: as respostas dele misturam campos
+  /// de dinheiro que o codec converteria (`valorMaterial`) com somas e médias
+  /// que ele não reconhece, e um valor com mais de duas casas (uma soma de
+  /// ponto flutuante) faria o codec recusar a resposta inteira.
+  Future<dynamic> get(
+    String path, {
+    Map<String, Object?>? query,
+    bool decodeMoney = true,
+  }) => request('GET', path, query: query, decodeMoney: decodeMoney);
+  Future<dynamic> post(String path, {Object? body, bool decodeMoney = true}) =>
+      request('POST', path, body: body, decodeMoney: decodeMoney);
+  Future<dynamic> patch(String path, {Object? body, bool decodeMoney = true}) =>
+      request('PATCH', path, body: body, decodeMoney: decodeMoney);
   Future<dynamic> delete(String path) => request('DELETE', path);
 
   Future<dynamic> request(
@@ -66,11 +74,13 @@ class ApiClient {
     String path, {
     Object? body,
     Map<String, Object?>? query,
+    bool decodeMoney = true,
   }) async {
     final response = await _send(method, path, body: body, query: query);
     if (response.bodyBytes.isEmpty) return null;
     try {
-      return MoneyCodec.decode(jsonDecode(utf8.decode(response.bodyBytes)));
+      final json = jsonDecode(utf8.decode(response.bodyBytes));
+      return decodeMoney ? MoneyCodec.decode(json) : json;
     } on FormatException {
       throw ApiException(
         'Resposta inválida recebida da API.',
@@ -79,8 +89,10 @@ class ApiClient {
     }
   }
 
-  Future<Uint8List> download(String path) async =>
-      (await _send('GET', path)).bodyBytes;
+  Future<Uint8List> download(
+    String path, {
+    Map<String, Object?>? query,
+  }) async => (await _send('GET', path, query: query)).bodyBytes;
 
   Future<http.Response> _send(
     String method,

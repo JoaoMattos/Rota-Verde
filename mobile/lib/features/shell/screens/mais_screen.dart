@@ -11,6 +11,7 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
+import '../../admin/presentation/mais_admin.dart';
 import '../models/modos.dart';
 import 'configuracoes_screen.dart';
 import 'em_breve_screen.dart';
@@ -139,6 +140,7 @@ class MaisScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            if (admin) const GrupoAdminDoMais(),
             if (!admin)
               JGroup(
                 dividerInset: 58,

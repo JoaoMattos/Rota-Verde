@@ -67,34 +67,39 @@ class ServidorDeMentira {
   Iterable<Chamada> de(String metodoECaminho) =>
       chamadas.where((c) => '${c.metodo} ${c.caminho}' == metodoECaminho);
 
+  /// Responde a uma chamada como o servidor responderia (e a registra). Serve
+  /// também de `handler` do `AppHarness`, para um aplicativo inteiro falar com
+  /// este servidor.
+  Future<http.Response> atender(http.Request request) async {
+    final caminho = request.url.path.replaceFirst('/api/', '');
+    // `documentos/provedor` é também o ping que acorda o servidor: sem rota
+    // registrada ele só responde `{}`; com ela, vale a do teste (e fica
+    // registrado, o ping inclusive).
+    if (caminho == 'documentos/provedor' &&
+        !_rotas.containsKey('GET documentos/provedor')) {
+      return http.Response('{}', 200);
+    }
+    Object? corpo;
+    if (request.body.isNotEmpty) corpo = jsonDecode(request.body);
+    chamadas.add(
+      Chamada(request.method, caminho, corpo, request.url.queryParameters),
+    );
+    final rota = _rotas['${request.method} $caminho'];
+    if (rota == null) {
+      return http.Response(
+        jsonEncode({
+          'message': 'Rota não registrada: ${request.method} $caminho',
+        }),
+        404,
+      );
+    }
+    return rota(request);
+  }
+
   ApiClient cliente({String? token = 'token'}) {
     final c = ApiClient(
       baseUrl: 'https://example.test/api',
-      client: MockClient((request) async {
-        final caminho = request.url.path.replaceFirst('/api/', '');
-        // `documentos/provedor` é também o ping que acorda o servidor: sem rota
-        // registrada ele só responde `{}`; com ela, vale a do teste (e fica
-        // registrado, o ping inclusive).
-        if (caminho == 'documentos/provedor' &&
-            !_rotas.containsKey('GET documentos/provedor')) {
-          return http.Response('{}', 200);
-        }
-        Object? corpo;
-        if (request.body.isNotEmpty) corpo = jsonDecode(request.body);
-        chamadas.add(
-          Chamada(request.method, caminho, corpo, request.url.queryParameters),
-        );
-        final rota = _rotas['${request.method} $caminho'];
-        if (rota == null) {
-          return http.Response(
-            jsonEncode({
-              'message': 'Rota não registrada: ${request.method} $caminho',
-            }),
-            404,
-          );
-        }
-        return rota(request);
-      }),
+      client: MockClient(atender),
     );
     c.token = token;
     return c;

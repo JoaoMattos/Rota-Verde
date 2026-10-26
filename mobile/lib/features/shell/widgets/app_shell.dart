@@ -10,6 +10,10 @@ import '../../../core/app_scope.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
 import '../../../core/ui/nav.dart';
+import '../../admin/presentation/contas_screen.dart';
+import '../../admin/presentation/dinheiro_screen.dart';
+import '../../admin/presentation/pedidos_screen.dart';
+import '../../admin/presentation/torre_screen.dart';
 import '../../compra/presentation/minhas_compras_screen.dart';
 import '../../mapa/presentation/mapa_screen.dart';
 import '../../mensagens/presentation/mensagens_screen.dart';
@@ -241,6 +245,10 @@ Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) {
   if (aba == AbaId.fretes) return FretesScreen(usuario: usuario);
   if (aba == AbaId.rota) return RotaScreen(usuario: usuario);
   if (aba == AbaId.mensagens) return MensagensScreen(usuario: usuario);
+  if (aba == AbaId.torre) return const TorreScreen();
+  if (aba == AbaId.pedidos) return const PedidosScreen();
+  if (aba == AbaId.contas) return const ContasScreen();
+  if (aba == AbaId.dinheiro) return const DinheiroScreen();
   final (titulo, icone, tarefa) = switch (aba) {
     AbaId.mapa => ('Mapa', Icons.map_rounded, '#64'),
     AbaId.comprar => ('Comprar', Icons.shopping_bag_rounded, '#66'),
@@ -248,10 +256,10 @@ Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) {
     AbaId.fretes => ('Fretes', Icons.local_shipping_rounded, '#69'),
     AbaId.rota => ('Rota', Icons.route_rounded, '#69'),
     AbaId.mensagens => ('Mensagens', Icons.forum_rounded, '#70'),
-    AbaId.torre => ('Torre', Icons.radar_rounded, 'ADM-02'),
-    AbaId.pedidos => ('Pedidos', Icons.receipt_long_rounded, 'ADM-03'),
-    AbaId.contas => ('Contas', Icons.groups_rounded, 'ADM-04'),
-    AbaId.dinheiro => ('Dinheiro', Icons.payments_rounded, 'ADM-05'),
+    AbaId.torre ||
+    AbaId.pedidos ||
+    AbaId.contas ||
+    AbaId.dinheiro ||
     AbaId.mais => ('Mais', Icons.more_horiz_rounded, ''),
   };
   return EmBreveScreen(titulo: titulo, icone: icone, tarefa: tarefa);
