@@ -8,6 +8,11 @@ class UsuariosApi {
   /// A conta inteira, sem a senha: dados, endereço, sobre, certificados.
   Future<dynamic> meuPerfil() => _client.get('users/me');
 
+  /// O que qualquer pessoa pode ver de uma conta (`GET /users/:id/profile`):
+  /// nome, cidade, sobre, certificados, empresa e avaliações. Sem e-mail,
+  /// CEP, número nem documentos.
+  Future<dynamic> perfilPublico(int id) => _client.get('users/$id/profile');
+
   /// Grava só os campos de [dados]. A rota aceita o corpo livre e o servidor
   /// ignora, de propósito, `email`, `roles`, `empresaId` e o estado
   /// administrativo; o que o app manda são só colunas que a pessoa edita.

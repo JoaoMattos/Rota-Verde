@@ -18,6 +18,9 @@ import '../data/oferta.dart';
 /// O que a pessoa pode fazer com uma oferta.
 typedef AoComprar = void Function(Oferta oferta);
 
+/// Abre a ficha da empresa que anunciou (tela 3.5).
+typedef AoVerEmpresa = void Function(Oferta oferta);
+
 /// Abre o card da oferta (telas 4.1 e 4.2) numa folha sobre o mapa.
 ///
 /// **Quem pode comprar:** só conta com o papel `comprador` e que não seja a
@@ -31,6 +34,7 @@ Future<void> mostrarOferta(
   double? distanciaKm,
   AoComprar? aoComprar,
   AoComprar? aoPropor,
+  AoVerEmpresa? aoVerEmpresa,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -53,6 +57,12 @@ Future<void> mostrarOferta(
               Navigator.of(ctx).pop();
               aoPropor(o);
             },
+      aoVerEmpresa: aoVerEmpresa == null
+          ? null
+          : (o) {
+              Navigator.of(ctx).pop();
+              aoVerEmpresa(o);
+            },
     ),
   );
 }
@@ -65,6 +75,7 @@ class OfertaCard extends StatelessWidget {
     this.distanciaKm,
     this.aoComprar,
     this.aoPropor,
+    this.aoVerEmpresa,
   });
 
   final Oferta oferta;
@@ -72,6 +83,7 @@ class OfertaCard extends StatelessWidget {
   final double? distanciaKm;
   final AoComprar? aoComprar;
   final AoComprar? aoPropor;
+  final AoVerEmpresa? aoVerEmpresa;
 
   bool get _ehMinha => oferta.geradorId == usuario.id;
   bool get _podeComprar => usuario.roles.contains(UserRole.comprador);
@@ -131,6 +143,29 @@ class OfertaCard extends StatelessWidget {
                                   color: p.fg2,
                                 ),
                               ),
+                              if (aoVerEmpresa != null)
+                                JPressable(
+                                  onTap: () => aoVerEmpresa!(oferta),
+                                  semanticLabel: 'Ver empresa',
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Ver empresa',
+                                          style: AppTypography.bodyMedium
+                                              .copyWith(color: p.tint),
+                                        ),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 18,
+                                          color: p.tint,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -317,11 +352,16 @@ class OfertaRow extends StatelessWidget {
     required this.oferta,
     this.distanciaKm,
     this.onTap,
+    this.subtitulo,
   });
 
   final Oferta oferta;
   final double? distanciaKm;
   final VoidCallback? onTap;
+
+  /// Troca o vendedor, que é o que a linha mostra por padrão (na ficha da
+  /// empresa o vendedor é sempre o mesmo, e repetir o nome seria ruído).
+  final String? subtitulo;
 
   @override
   Widget build(BuildContext context) {
@@ -373,7 +413,7 @@ class OfertaRow extends StatelessWidget {
         foreground: coresDoMaterial(p, cat.tipo).cor,
       ),
       title: oferta.titulo,
-      subtitle: oferta.geradorNome,
+      subtitle: subtitulo ?? oferta.geradorNome,
       trailing: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,

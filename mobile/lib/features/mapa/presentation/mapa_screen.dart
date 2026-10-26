@@ -18,6 +18,7 @@ import '../../../core/ui/nav.dart';
 import '../../../core/ui/pin.dart';
 import '../../../core/ui/tiles.dart';
 import '../../compra/presentation/compra_sheets.dart';
+import '../../empresa/presentation/ficha_da_empresa_sheet.dart';
 import '../data/oferta.dart';
 import '../data/ofertas_repository.dart';
 import 'mapa_controller.dart';
@@ -86,8 +87,25 @@ class _MapaScreenState extends State<MapaScreen> {
       distanciaKm: _c!.distanciaDe(o),
       aoComprar: (o) => unawaited(_comprar(o)),
       aoPropor: (o) => unawaited(_propor(o)),
+      aoVerEmpresa: (o) => unawaited(_abrirEmpresa(o)),
     );
     if (mounted) setState(() => _selecionado = null);
+  }
+
+  /// A ficha da empresa que anunciou [o] (tela 3.5), com as ofertas dela que
+  /// estão no mapa. Se a pessoa toca numa oferta, o card dela abre.
+  Future<void> _abrirEmpresa(Oferta o) async {
+    final c = _c!;
+    final ofertas = [
+      for (final x in c.todas)
+        if (x.geradorId == o.geradorId) x,
+    ];
+    final escolhida = await mostrarFichaDaEmpresa(
+      context,
+      ofertas: ofertas.isEmpty ? [o] : ofertas,
+      distancia: c.distanciaDe,
+    );
+    if (mounted && escolhida != null) await _abrirOferta(escolhida);
   }
 
   /// Compra pelo preço anunciado; depois, recarrega as ofertas, porque a
@@ -132,7 +150,7 @@ class _MapaScreenState extends State<MapaScreen> {
       case AbrirOferta(:final oferta):
         await _abrirOferta(oferta);
       case AbrirEmpresa(:final ofertas):
-        await _abrirGrupo(GrupoNoMapa(ofertas));
+        await _abrirEmpresa(ofertas.first);
     }
   }
 
