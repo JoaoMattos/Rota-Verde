@@ -21,21 +21,4 @@ class FreteApi {
       if (quantidadeEstimada != null) 'quantidadeEstimada': quantidadeEstimada,
     },
   );
-  Future<dynamic> getFretesDisponiveis() =>
-      _client.get('transporte/disponiveis');
-
-  /// [valorFrete] em centavos.
-  Future<dynamic> proporFrete(
-    int propostaId, {
-    required int valorFrete,
-    String? prazoEstimado,
-    String? observacoes,
-  }) => _client.post(
-    'transporte/$propostaId/proposta-preco',
-    body: {
-      'valorFrete': valorFrete,
-      if (prazoEstimado != null) 'prazoEstimado': prazoEstimado,
-      if (observacoes != null) 'observacoes': observacoes,
-    },
-  );
 }

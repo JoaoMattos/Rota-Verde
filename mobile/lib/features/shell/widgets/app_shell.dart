@@ -13,6 +13,8 @@ import '../../../core/ui/nav.dart';
 import '../../compra/presentation/minhas_compras_screen.dart';
 import '../../mapa/presentation/mapa_screen.dart';
 import '../../navigation/controllers/navigation_controller.dart';
+import '../../transporte/presentation/fretes_screen.dart';
+import '../../transporte/presentation/rota_screen.dart';
 import '../../vender/presentation/vender_screen.dart';
 import '../models/modos.dart';
 import '../screens/em_breve_screen.dart';
@@ -180,6 +182,7 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                   child: NavegacaoDoShell(
+                    abaAtiva: abas[indice].id,
                     irPara: (id) {
                       final i = abas.indexWhere((a) => a.id == id);
                       if (i >= 0) _nav.selectTab(i);
@@ -234,6 +237,8 @@ Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) {
   if (aba == AbaId.mapa) return MapaScreen(usuario: usuario);
   if (aba == AbaId.comprar) return MinhasComprasScreen(usuario: usuario);
   if (aba == AbaId.vender) return VenderScreen(usuario: usuario);
+  if (aba == AbaId.fretes) return FretesScreen(usuario: usuario);
+  if (aba == AbaId.rota) return RotaScreen(usuario: usuario);
   final (titulo, icone, tarefa) = switch (aba) {
     AbaId.mapa => ('Mapa', Icons.map_rounded, '#64'),
     AbaId.comprar => ('Comprar', Icons.shopping_bag_rounded, '#66'),

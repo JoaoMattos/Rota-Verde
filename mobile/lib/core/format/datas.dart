@@ -53,3 +53,28 @@ String _doisDigitos(int n) => n.toString().padLeft(2, '0');
 
 /// Só a data (ano, mês, dia), sem hora nem fuso: chave de comparação de dias.
 DateTime soData(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// A data e a hora marcadas para uma coleta, como o servidor as guarda: o relógio
+/// de parede escrito em UTC. Lê-las em UTC (e não converter para o fuso do
+/// aparelho) é o que mantém "09:00" como 09:00 em qualquer lugar.
+///
+/// "qui 29/10 · 09:00", ou `null` sem data.
+String? diaEHoraMarcados(DateTime? quando) {
+  final q = quando?.toUtc();
+  if (q == null) return null;
+  final dia = DateTime(q.year, q.month, q.day);
+  return '${diaCurto(dia)} · ${hora(q.hour, q.minute)}';
+}
+
+/// "Hoje", "Amanhã" ou "qui 29/10" para o dia marcado ([quando], em UTC como
+/// o servidor guarda) visto de [agora] (horário do aparelho).
+String rotuloDoDiaMarcado(DateTime quando, DateTime agora) {
+  final q = quando.toUtc();
+  final dia = DateTime(q.year, q.month, q.day);
+  final dias = dia.difference(soData(agora)).inDays;
+  return switch (dias) {
+    0 => 'Hoje',
+    1 => 'Amanhã',
+    _ => diaCurto(dia),
+  };
+}

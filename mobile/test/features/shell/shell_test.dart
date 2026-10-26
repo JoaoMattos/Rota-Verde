@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/app_harness.dart';
 import '../../support/fontes.dart';
 
+void _nada(AbaId aba) {}
+
 List<String> _rotulos(WidgetTester tester) => tester
     .widget<JTabBar>(find.byType(JTabBar))
     .items
@@ -213,6 +215,49 @@ void main() {
       await tester.tap(find.text('Publicar mapa'));
       await tester.pumpAndSettle();
       expect(seloDoIcone('3'), findsOneWidget);
+    });
+
+    testWidgets('o shell diz a cada aba se ela está à vista', (tester) async {
+      usarTelaDeCelular(tester);
+      final h = await AppHarness.criar(roles: [UserRole.comprador]);
+      addTearDown(h.dispose);
+      await tester.pumpWidget(
+        h.app(
+          abaBuilder: (context, aba, usuario) => Builder(
+            builder: (dentro) => Center(
+              child: Text(
+                '${aba.name}=${NavegacaoDoShell.abaEstaAtiva(dentro, aba)}',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder estado(String t) => find.text(t, skipOffstage: false);
+      expect(estado('mapa=true'), findsOneWidget);
+      expect(estado('comprar=false'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(JTabBar),
+          matching: find.text('Comprar'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(estado('mapa=false'), findsOneWidget);
+      expect(estado('comprar=true'), findsOneWidget);
+    });
+
+    test('sem shell por perto toda aba conta como à vista', () {
+      const semAbaAtiva = NavegacaoDoShell(irPara: _nada, child: SizedBox());
+      expect(semAbaAtiva.estaAtiva(AbaId.rota), isTrue);
+      const naFrente = NavegacaoDoShell(
+        irPara: _nada,
+        abaAtiva: AbaId.mapa,
+        child: SizedBox(),
+      );
+      expect(naFrente.estaAtiva(AbaId.mapa), isTrue);
+      expect(naFrente.estaAtiva(AbaId.rota), isFalse);
     });
 
     testWidgets('cada aba guarda o seu estado ao trocar de aba', (

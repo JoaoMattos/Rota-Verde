@@ -69,12 +69,7 @@ EtapaCompra etapaDaCompra(Oferta o) => switch (o.status) {
 ///
 /// Lidos em UTC, como as janelas: o servidor monta `agendadaPara` com a hora
 /// que o vendedor digitou, e converter para o fuso do aparelho a deslocaria.
-String? coletaAgendadaTexto(Oferta o) {
-  final quando = o.agendadaPara?.toUtc();
-  if (quando == null) return null;
-  final dia = DateTime(quando.year, quando.month, quando.day);
-  return '${diaCurto(dia)} · ${hora(quando.hour, quando.minute)}';
-}
+String? coletaAgendadaTexto(Oferta o) => diaEHoraMarcados(o.agendadaPara);
 
 /// A frase de uma linha que diz o que acontece agora com a compra.
 String situacaoDaCompra(Oferta o, {DateTime? agora}) {

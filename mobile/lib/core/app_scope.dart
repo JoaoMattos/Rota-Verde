@@ -59,7 +59,7 @@ class AppServices {
   late final NotificacoesApi notificacoes = NotificacoesApi(client);
   late final PagamentosApi pagamentos = PagamentosApi(client);
   late final PreferenciasApi preferencias = PreferenciasApi(client);
-  late final TransporteApi transporte = const TransporteApi();
+  late final TransporteApi transporte = TransporteApi(client);
 }
 
 /// Entrega o [AppServices] à árvore de widgets.

@@ -53,6 +53,7 @@ class _VenderScreenState extends State<VenderScreen> {
   int _aba = 0;
   NavegacaoDoShell? _shell;
   int _seloPublicado = 0;
+  bool _ativa = true;
 
   /// Publica no ícone da aba quantas coisas esperam o vendedor.
   void _publicarSelo() {
@@ -66,7 +67,14 @@ class _VenderScreenState extends State<VenderScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _shell = NavegacaoDoShell.maybeOf(context);
-    if (_c != null) return;
+    final ativa = _shell?.estaAtiva(AbaId.vender) ?? true;
+    final voltou = ativa && !_ativa;
+    _ativa = ativa;
+    if (_c != null) {
+      // Voltou para esta aba (alguém comprou, talvez): lê de novo.
+      if (voltou) unawaited(_atualizar());
+      return;
+    }
     final s = AppScope.of(context);
     _c = MinhasColetasController(
       usuarioId: widget.usuario.id,
@@ -79,7 +87,7 @@ class _VenderScreenState extends State<VenderScreen> {
     if (intervalo != null) {
       _timer = Timer.periodic(intervalo, (_) {
         // A aba escondida (outra aba da barra) não precisa buscar nada.
-        if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+        if (!mounted || !_ativa) return;
         unawaited(_c!.carregar(silencioso: true));
       });
     }

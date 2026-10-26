@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import '../../../core/format/quantidade.dart';
+import '../../../core/geo/distancia.dart';
 import '../../../core/ui/material_visual.dart';
 
 /// Como o preço do anúncio funciona (`ModeloPreco` do servidor).
@@ -205,16 +205,7 @@ class Oferta {
   /// Distância em km até um ponto (fórmula de Haversine), ou `null` sem ponto.
   double? distanciaKm(double? lat, double? lng) {
     if (lat == null || lng == null) return null;
-    const raio = 6371.0;
-    double rad(double g) => g * math.pi / 180;
-    final dLat = rad(latitude - lat);
-    final dLng = rad(longitude - lng);
-    final a =
-        math.pow(math.sin(dLat / 2), 2) +
-        math.cos(rad(lat)) *
-            math.cos(rad(latitude)) *
-            math.pow(math.sin(dLng / 2), 2);
-    return 2 * raio * math.asin(math.sqrt(a.toDouble()));
+    return kmEntre(lat, lng, latitude, longitude);
   }
 
   factory Oferta.fromJson(Map<String, dynamic> json) {
