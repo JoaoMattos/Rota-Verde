@@ -22,9 +22,13 @@ class FotoEscolhida {
 /// Não deu para pegar a foto (permissão negada, câmera ocupada). [mensagem] é
 /// para a pessoa ler.
 class FotoIndisponivel implements Exception {
-  const FotoIndisponivel(this.mensagem);
+  const FotoIndisponivel(this.mensagem, {this.permissaoNegada = false});
 
   final String mensagem;
+
+  /// A pessoa negou a permissão: só ela a liga de novo, nos ajustes do
+  /// aparelho (a tela oferece abri-los, tela 12.5).
+  final bool permissaoNegada;
 
   @override
   String toString() => mensagem;
@@ -70,6 +74,7 @@ class SeletorDeFotoDoAparelho implements SeletorDeFoto {
                   'Libere nas configurações do aparelho.'
             : 'Não foi possível abrir a '
                   '${origem == OrigemDaFoto.camera ? 'câmera' : 'galeria'}.',
+        permissaoNegada: negada,
       );
     }
   }

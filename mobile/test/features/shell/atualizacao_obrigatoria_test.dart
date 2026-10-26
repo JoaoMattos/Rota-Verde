@@ -6,6 +6,7 @@ import 'package:rota_verde/features/shell/widgets/atualizacao_obrigatoria.dart';
 import 'package:rota_verde/main.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/dispositivos.dart';
 import '../../support/fila_de_mentira.dart';
 import '../../support/fontes.dart';
 import '../../support/servidor_de_mentira.dart';
@@ -83,6 +84,82 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Atualize o Rota Verde'), findsNothing);
+  });
+
+  group('a loja', () {
+    const loja = 'https://play.google.com/store/apps/details?id=rota';
+
+    Future<AbridorDeMentira> mostrar(
+      WidgetTester tester, {
+      String url = loja,
+      bool consegue = true,
+    }) async {
+      usarTelaDeCelular(tester);
+      final h = await AppHarness.criar(entrar: false);
+      addTearDown(h.dispose);
+      final abridor = AbridorDeMentira(consegue: consegue);
+      final s = AppServices(
+        client: h.client,
+        auth: h.auth,
+        theme: h.theme,
+        abridorDeLinks: abridor,
+      );
+      addTearDown(() => encerrarFilaDe(s));
+      await tester.pumpWidget(
+        h.appCom(
+          TelaDeAtualizacao(
+            versaoDoApp: '1.0.0',
+            versaoMinima: '2.0.0',
+            urlDaLoja: url,
+          ),
+          servicos: s,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return abridor;
+    }
+
+    testWidgets('sem endereço da loja, só manda abrir a loja', (tester) async {
+      await mostrar(tester, url: '');
+      expect(find.text('Abrir a loja'), findsNothing);
+      expect(
+        find.text('Abra a Google Play ou a App Store e atualize o Rota Verde.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('com o endereço, o botão abre a página do app na loja', (
+      tester,
+    ) async {
+      final abridor = await mostrar(tester);
+      expect(
+        find.text('Abra a Google Play ou a App Store e atualize o Rota Verde.'),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('Abrir a loja'));
+      await tester.pumpAndSettle();
+
+      expect(abridor.abertos.single.toString(), loja);
+    });
+
+    testWidgets('a loja que não abre é dita, e o botão continua', (
+      tester,
+    ) async {
+      await mostrar(tester, consegue: false);
+
+      await tester.tap(find.text('Abrir a loja'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Não foi possível abrir a loja. Abra a Google Play ou a App Store e '
+          'procure o Rota Verde.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Abrir a loja'), findsOneWidget);
+    });
   });
 
   group('o texto da fila', () {

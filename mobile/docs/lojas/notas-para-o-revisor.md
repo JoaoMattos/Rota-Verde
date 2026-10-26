@@ -37,6 +37,13 @@ WHAT TO TRY
 4. Messages: each delivery has a private chat between the parties of that
    operation only (there is no public feed or search for people).
 
+REPORTING (user-generated content): long-press a message from the other party, or
+tap the flag icon at the top of the chat; "Denunciar anúncio" at the bottom of a
+listing card; "Denunciar empresa" in a company profile. The app opens the user's
+e-mail app with a ready report addressed to our team (contato@rotaverde.com.br),
+which we answer. There is no public content to moderate: everything is between
+the parties of one operation.
+
 PAYMENTS ARE SIMULATED. The payment provider integration is not live yet: every
 payment and tax document screen shows a "SIMULADO" tag. No real money moves, no
 card number is entered, and the app sells no digital goods (no in-app purchase).
@@ -93,14 +100,15 @@ tudo o que a plataforma tem.
 |---|---|---|---|---|
 | 1 | **Pagamentos "SIMULADOS"** | Apple (2.1, aplicativo incompleto), Google | Um aplicativo que se diz demonstração pode ser recusado como "não final" | Explicar nas notas (feito acima), **ou** só enviar quando houver provedor de pagamento real. Decisão do João, item 0ad |
 | 2 | **Sem exclusão de conta no servidor** | Apple (5.1.1(v)), Google | Reprovação certa: o app cria conta e precisa permitir excluir | Pôr `DELETE /users/me` no ar (item 0ab); o app já tem a tela |
-| 3 | **Conversa sem denunciar nem bloquear** | Apple (1.2, conteúdo gerado por usuário) | A Apple exige filtro, **denúncia**, **bloqueio** e contato publicado quando há mensagens entre usuários | O app **não tem** denunciar nem bloquear. Mitigação: o chat é privado entre as partes de uma operação, sem perfil público nem busca de pessoas. **Falta construir** denunciar (pode ser um envio ao e-mail de contato) e bloquear (item 0ad) |
+| 3 | **Conversa: denunciar existe, bloquear não** | Apple (1.2, conteúdo gerado por usuário) | A Apple exige filtro, **denúncia**, **bloqueio** e contato publicado quando há mensagens entre usuários | **Denunciar existe** (mensagem, conversa, anúncio e empresa; abre o e-mail pronto para a equipe, que **precisa responder e agir**). **Bloquear não existe**: precisa de rota e tabela no servidor (item 0ad). Mitigação: o chat é privado entre as partes de uma operação, sem perfil público nem busca de pessoas |
 | 4 | **Servidor que dorme** | Ambas | A primeira chamada leva até ~1 min; um revisor pode achar que o app travou | Manter o servidor acordado durante a revisão (plano pago ou um ping periódico) |
 | 5 | **Localização em segundo plano** | Ambas | Exige justificativa, e a Play pede vídeo; revisor sem acesso à transportadora não vê o recurso | Texto e roteiro prontos em `fichas-das-lojas.md`; dar a conta de transportadora e uma viagem **em trânsito** de demonstração |
 | 6 | **Política de privacidade sem URL pública** | Ambas | Recusa na triagem | Revisar e publicar `politica-de-privacidade.md` |
 | 7 | **Conta de administrador de demonstração** | Ambas | Ver o painel exige a conta; sem ela o revisor pode alegar funcionalidade inacessível | Item 0m, seção 1 deste arquivo |
 | 8 | **Login com a conta Google (#30)**, se for para o app | Apple (4.8) | Quem oferece login por terceiros precisa oferecer também o "Entrar com a Apple" | Hoje o app **não** tem login por terceiros; se entrar, planejar o "Entrar com a Apple" |
 | 9 | **Teste fechado de 12 pessoas por 14 dias** | Google (conta pessoal nova) | Sem ele, a Play não libera a produção | Reunir os testadores cedo; conta de organização não tem essa regra |
-| 10 | **API sem versão (#82)** | Operacional | Depois de publicado, mudar o formato da resposta derruba os aparelhos antigos | Versionar a API antes (tarefa #82); a tela de atualização obrigatória já está no app (item 0aa) |
+| 10 | **Tela "Planos" com "R$ 99 /mês" e "Assinar plano Empresa"** | Apple (3.1.1, assinatura sem compra no app) | O app mostra um plano pago e um botão "Assinar", mas **não cobra nada** (os dois botões levam ao cadastro e a tela diz isso). Um revisor pode ler como assinatura fora do pagamento da loja | **Antes de enviar à App Store, tirar o preço e trocar "Assinar plano Empresa" por "Criar conta"**, ou tirar a tela do app (decisão do João; é paridade com a página inicial da web) |
+| 11 | **API sem versão (#82)** | Operacional | Depois de publicado, mudar o formato da resposta derruba os aparelhos antigos | Versionar a API antes (tarefa #82); a tela de atualização obrigatória já está no app (item 0aa) |
 
 ## 3. O que **não** foi possível conferir neste ambiente
 

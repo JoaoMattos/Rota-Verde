@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
+import 'package:rota_verde/core/device/ajustes_do_aparelho.dart';
 import 'package:rota_verde/core/device/compartilhador.dart';
 import 'package:rota_verde/core/device/seletor_de_foto.dart';
 import 'package:rota_verde/core/fila/armazenamento_da_fila.dart';
@@ -91,6 +92,7 @@ Future<void> abrirMinhasCompras(
   void Function(AbaId aba, int quantidade)? definirSelo,
   User usuario = usuarioComprador,
   ArmazenamentoDaFila? armazenamento,
+  AjustesDoAparelho? ajustes,
 }) async {
   if (coletas != null) servidor.json('GET coletas', {'data': coletas});
   usarTelaDeCelular(tester);
@@ -104,6 +106,7 @@ Future<void> abrirMinhasCompras(
     theme: h.theme,
     seletorDeFoto: seletor,
     compartilhador: compartilhador,
+    ajustes: ajustes,
     // A fila nunca grava no disco de verdade nos testes.
     armazenamentoDaFila: armazenamento ?? ArmazenamentoEmMemoria(),
   );

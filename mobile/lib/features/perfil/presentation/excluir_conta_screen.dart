@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/app_scope.dart';
+import '../../../core/config/env.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
 import '../../../core/ui/feedback.dart';
@@ -26,7 +27,7 @@ import '../../../core/ui/nav.dart';
 class ExcluirContaScreen extends StatefulWidget {
   const ExcluirContaScreen({super.key});
 
-  static const contato = 'contato@rotaverde.com.br';
+  static const contato = AppConfig.emailDeContato;
 
   @override
   State<ExcluirContaScreen> createState() => _ExcluirContaScreenState();

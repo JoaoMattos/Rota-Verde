@@ -427,6 +427,41 @@ void main() {
       await desmontar(tester);
     });
 
+    testWidgets('sem permissão da galeria, leva aos ajustes do aparelho', (
+      tester,
+    ) async {
+      final ajustes = AjustesDeMentira();
+      seletor.erro = const FotoIndisponivel(
+        'O aplicativo não tem permissão para a galeria. Libere nas '
+        'configurações do aparelho.',
+        permissaoNegada: true,
+      );
+      await abrirConversaDeTeste(
+        tester,
+        servidor,
+        seletor: seletor,
+        ajustes: ajustes,
+      );
+      await escolherDaGaleria(tester);
+
+      expect(ajustes.aberturas, 0);
+      await tocar(tester, find.text('Abrir os ajustes'));
+      expect(ajustes.aberturas, 1);
+      await desmontar(tester);
+    });
+
+    testWidgets('outro erro de foto não oferece os ajustes', (tester) async {
+      seletor.erro = const FotoIndisponivel(
+        'Não foi possível abrir a galeria.',
+      );
+      await abrirConversaDeTeste(tester, servidor, seletor: seletor);
+      await escolherDaGaleria(tester);
+
+      expect(find.text('Não foi possível abrir a galeria.'), findsOneWidget);
+      expect(find.text('Abrir os ajustes'), findsNothing);
+      await desmontar(tester);
+    });
+
     testWidgets('sem permissão, diz o que fazer', (tester) async {
       seletor.erro = const FotoIndisponivel(
         'O aplicativo não tem permissão para a câmera. Libere nas '

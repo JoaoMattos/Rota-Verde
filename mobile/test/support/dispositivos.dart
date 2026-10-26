@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:rota_verde/core/device/abridor_de_links.dart';
+import 'package:rota_verde/core/device/ajustes_do_aparelho.dart';
 import 'package:rota_verde/core/device/compartilhador.dart';
 import 'package:rota_verde/core/device/localizacao.dart';
 import 'package:rota_verde/core/device/seletor_de_foto.dart';
@@ -26,6 +28,29 @@ class SeletorDeMentira implements SeletorDeFoto {
     pedidos.add(origem);
     if (erro != null) throw erro!;
     return foto;
+  }
+}
+
+/// Os ajustes do aparelho de mentira: conta quantas vezes o aplicativo os abriu.
+class AjustesDeMentira implements AjustesDoAparelho {
+  int aberturas = 0;
+
+  @override
+  Future<void> abrirOsDoApp() async => aberturas++;
+}
+
+/// O navegador e o e-mail de mentira: guarda o que seria aberto e responde
+/// [consegue] (`false` simula "nenhum aplicativo de e-mail configurado").
+class AbridorDeMentira implements AbridorDeLinks {
+  AbridorDeMentira({this.consegue = true});
+
+  bool consegue;
+  final List<Uri> abertos = [];
+
+  @override
+  Future<bool> abrir(Uri endereco) async {
+    abertos.add(endereco);
+    return consegue;
   }
 }
 

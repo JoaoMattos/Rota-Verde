@@ -36,6 +36,7 @@ CPF/CNPJ e endereço].
 | Fotos (do recebimento e das mensagens) | Câmera ou galeria, quando você escolhe | Comprovar o recebimento; conversar sobre a entrega | Execução de contrato |
 | Mensagens | Conversa por entrega | Combinar a entrega entre as partes da operação | Execução de contrato |
 | **Localização precisa** | GPS do aparelho, **somente** quando a transportadora escolhe compartilhar a posição numa entrega | O comprador daquela carga ver onde ela está | **Consentimento** (pedido a cada viagem, com o texto abaixo) |
+| Denúncias que você faz (o que denunciou, o motivo, o seu nome e o número da sua conta) | O aplicativo prepara o e-mail, e **você o envia** do seu aplicativo de e-mail | Analisar a denúncia e agir sobre conteúdo impróprio | Legítimo interesse; obrigação das lojas de aplicativos |
 | Registro de uso (rota chamada, resultado, endereço IP, data e hora) | Servidor | Segurança, diagnóstico e auditoria do painel de administração | Legítimo interesse |
 | Preferências (tema, avisos) | Configurações | Lembrar suas escolhas | Execução de contrato |
 

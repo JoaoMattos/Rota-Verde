@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/feedback.dart';
@@ -20,15 +21,35 @@ import 'excluir_conta_screen.dart';
 /// botão que não faz nada. Os Termos de Uso e a Política de Privacidade
 /// completos também não foram publicados; a tela de termos diz isso.
 class PrivacidadeScreen extends StatelessWidget {
-  const PrivacidadeScreen({super.key});
+  const PrivacidadeScreen({
+    super.key,
+    this.urlDosTermos = AppConfig.urlDosTermos,
+    this.urlDaPolitica = AppConfig.urlDaPolitica,
+  });
 
-  static const contato = 'contato@rotaverde.com.br';
+  static const contato = AppConfig.emailDeContato;
 
-  void _termos(BuildContext context) => unawaited(
-    Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const TermosScreen())),
-  );
+  /// Os endereços públicos dos textos, quando o build os traz. Sem eles, a
+  /// linha leva à tela que diz que os textos ainda não foram publicados.
+  final String urlDosTermos;
+  final String urlDaPolitica;
+
+  void _termos(BuildContext context, String url) {
+    if (url.isNotEmpty) {
+      unawaited(abrirTextoNoNavegador(context, url));
+      return;
+    }
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => TermosScreen(
+            urlDosTermos: urlDosTermos,
+            urlDaPolitica: urlDaPolitica,
+          ),
+        ),
+      ),
+    );
+  }
 
   void _excluirConta(BuildContext context) => unawaited(
     Navigator.of(
@@ -75,13 +96,15 @@ class PrivacidadeScreen extends StatelessWidget {
               children: [
                 JRow(
                   title: 'Termos de Uso',
+                  subtitle: urlDosTermos.isEmpty ? null : 'Abre no navegador',
                   chevron: true,
-                  onTap: () => _termos(context),
+                  onTap: () => _termos(context, urlDosTermos),
                 ),
                 JRow(
                   title: 'Política de Privacidade',
+                  subtitle: urlDaPolitica.isEmpty ? null : 'Abre no navegador',
                   chevron: true,
-                  onTap: () => _termos(context),
+                  onTap: () => _termos(context, urlDaPolitica),
                 ),
               ],
             ),

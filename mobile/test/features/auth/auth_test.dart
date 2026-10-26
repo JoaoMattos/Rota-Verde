@@ -144,9 +144,62 @@ void main() {
       throwsA(isA<UnauthorizedException>()),
     );
     expect(controller.state.status, AuthStatus.unauthenticated);
+    expect(controller.state.sessaoExpirada, isTrue);
     expect(client.token, isNull);
     expect(await storage.getToken(), isNull);
     expect(await storage.getUser(), isNull);
+  });
+
+  group('sessão expirada (tela 12.4)', () {
+    test('restaurar a sessão guardada e vencida avisa que expirou', () async {
+      configure((_) => http.Response('{}', 401));
+      await storage.saveToken('vencido');
+      await controller.restoreSession();
+      expect(controller.state.status, AuthStatus.unauthenticated);
+      expect(controller.state.sessaoExpirada, isTrue);
+    });
+
+    test('senha errada no login (401) não é sessão expirada', () async {
+      configure((request) {
+        if (request.url.path.endsWith('/auth/login')) {
+          return http.Response(
+            jsonEncode({'message': 'Credenciais inválidas'}),
+            401,
+          );
+        }
+        return success(request);
+      });
+      await controller.login(email: 'ana@example.test', password: 'errada');
+      expect(controller.state.status, isNot(AuthStatus.authenticated));
+      expect(controller.state.sessaoExpirada, isFalse);
+    });
+
+    test('sair pelo botão não é sessão expirada', () async {
+      configure(success);
+      await controller.login(email: 'ana@example.test', password: 'Senha123!');
+      await controller.logout();
+      expect(controller.state.status, AuthStatus.unauthenticated);
+      expect(controller.state.sessaoExpirada, isFalse);
+    });
+
+    test('entrar de novo tira a marca de expirada', () async {
+      var expired = false;
+      configure(
+        (request) => expired ? http.Response('{}', 401) : success(request),
+      );
+      await controller.login(email: 'ana@example.test', password: 'Senha123!');
+      expired = true;
+      await expectLater(
+        client.get('coletas'),
+        throwsA(isA<UnauthorizedException>()),
+      );
+      expect(controller.state.sessaoExpirada, isTrue);
+
+      expired = false;
+      await controller.login(email: 'ana@example.test', password: 'Senha123!');
+      expect(controller.state.status, AuthStatus.authenticated);
+      expect(controller.state.sessaoExpirada, isFalse);
+    });
   });
 
   test('restauração com 401 retorna null e apaga credenciais', () async {
@@ -529,6 +582,25 @@ void main() {
     expect(find.byType(BoasVindasScreen), findsOneWidget);
     expect(find.text('Senha atual'), findsNothing);
     expect(tester.takeException(), isNull);
+    // E diz por que a pessoa voltou à entrada (tela 12.4).
+    expect(find.text('Sua sessão expirou'), findsOneWidget);
+
+    // O login repete o aviso até a pessoa tentar entrar.
+    await tester.tap(find.text('Entrar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Sua sessão expirou'), findsOneWidget);
+  });
+
+  testWidgets('sair pelo botão volta às boas-vindas sem o aviso de expirada', (
+    tester,
+  ) async {
+    usarTelaDeCelular(tester);
+    configure(success);
+    await controller.login(email: 'ana@example.test', password: 'Senha123!');
+    await controller.logout();
+    await tester.pumpWidget(telaDe(BoasVindasScreen(controller: controller)));
+    expect(find.text('Sua sessão expirou'), findsNothing);
   });
 
   testWidgets('recuperação informa a limitação real do servidor', (

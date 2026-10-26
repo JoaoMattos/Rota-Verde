@@ -13,6 +13,8 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/price.dart';
 import '../../../core/ui/tiles.dart';
+import '../../denuncia/data/denuncia.dart';
+import '../../denuncia/presentation/denuncia_sheet.dart';
 import '../data/oferta.dart';
 
 /// O que a pessoa pode fazer com uma oferta.
@@ -263,9 +265,58 @@ class OfertaCard extends StatelessWidget {
               padding: EdgeInsets.only(
                 bottom: MediaQuery.paddingOf(context).bottom + 16,
               ),
-              child: _Acoes(card: this),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Acoes(card: this),
+                  if (!_ehMinha) _Denunciar(oferta: oferta),
+                ],
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Denunciar anúncio": o caminho para o aviso de conteúdo impróprio, golpe ou
+/// anúncio falso, pedido pelas lojas.
+class _Denunciar extends StatelessWidget {
+  const _Denunciar({required this.oferta});
+
+  final Oferta oferta;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    return Center(
+      child: JPressable(
+        onTap: () => unawaited(
+          mostrarDenuncia(
+            context,
+            tipo: TipoDeDenuncia.anuncio,
+            referencia:
+                'Anúncio #${oferta.id} · ${oferta.titulo} · '
+                '${oferta.geradorNome}',
+            trecho: oferta.observacoes,
+          ),
+        ),
+        semanticLabel: 'Denunciar anúncio',
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.flag_outlined, size: 16, color: p.fg2),
+              const SizedBox(width: 4),
+              Text(
+                'Denunciar anúncio',
+                style: AppTypography.bodySmall.copyWith(color: p.fg2),
+              ),
+            ],
+          ),
         ),
       ),
     );

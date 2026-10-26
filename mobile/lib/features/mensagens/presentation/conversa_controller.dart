@@ -97,6 +97,9 @@ class ConversaController extends ChangeNotifier {
   final Map<int, EstadoDoAnexo> _anexos = {};
   AnexoDaMensagem? _pendente;
   String? _erroDoAnexo;
+
+  /// O texto do erro do anexo que veio de uma permissão negada.
+  String? _erroDePermissao;
   bool _enviando = false;
   String? _erroDeEnvio;
   String _termo = '';
@@ -115,6 +118,11 @@ class ConversaController extends ChangeNotifier {
   bool get truncado => _truncado;
   AnexoDaMensagem? get anexoPendente => _pendente;
   String? get erroDoAnexo => _erroDoAnexo;
+
+  /// O erro do anexo é a câmera ou a galeria sem permissão: a pessoa a liga de
+  /// novo nos ajustes do aparelho (tela 12.5).
+  bool get anexoPrecisaDosAjustes =>
+      _erroDoAnexo != null && _erroDoAnexo == _erroDePermissao;
   bool get enviando => _enviando;
   String? get erroDeEnvio => _erroDeEnvio;
 
@@ -340,8 +348,9 @@ class ConversaController extends ChangeNotifier {
   }
 
   /// A câmera ou a galeria não deram a foto (permissão negada, por exemplo).
-  void falhouAoEscolher(String mensagem) {
+  void falhouAoEscolher(String mensagem, {bool permissaoNegada = false}) {
     _erroDoAnexo = mensagem;
+    _erroDePermissao = permissaoNegada ? mensagem : null;
     _avisar();
   }
 

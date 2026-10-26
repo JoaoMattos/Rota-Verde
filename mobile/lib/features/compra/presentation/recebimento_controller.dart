@@ -47,6 +47,9 @@ class RecebimentoController extends ChangeNotifier {
   bool _lendoFoto = false;
   bool _enviando = false;
   String? _erro;
+
+  /// O texto do erro que veio de uma permissão negada (câmera ou galeria).
+  String? _erroDePermissao;
   bool _concluida = false;
   TransacaoDaCompra? _transacao;
   bool _descartado = false;
@@ -56,6 +59,10 @@ class RecebimentoController extends ChangeNotifier {
   bool get lendoFoto => _lendoFoto;
   bool get enviando => _enviando;
   String? get erro => _erro;
+
+  /// O erro mostrado é a permissão da câmera ou da galeria negada: só a pessoa
+  /// a liga de novo, nos ajustes do aparelho.
+  bool get precisaDosAjustes => _erro != null && _erro == _erroDePermissao;
 
   /// A confirmação está guardada na fila, esperando a conexão (ou já foi para
   /// o servidor, que a está processando). **Não é "concluída"**: o pagamento
@@ -103,6 +110,7 @@ class RecebimentoController extends ChangeNotifier {
       }
     } on FotoIndisponivel catch (e) {
       _erro = e.mensagem;
+      _erroDePermissao = e.permissaoNegada ? e.mensagem : null;
     } on Object {
       _erro = 'Não foi possível pegar a foto. Tente de novo.';
     } finally {

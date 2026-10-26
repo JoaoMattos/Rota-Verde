@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_scope.dart';
+import '../../../core/config/env.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
+import '../../../core/ui/buttons.dart';
 import '../../../core/ui/feedback.dart';
 import '../../../core/ui/lists.dart';
 
@@ -19,9 +23,17 @@ import '../../../core/ui/lists.dart';
 /// também as telas empilhadas, e o resto do app continua montado por baixo: nada
 /// se perde, e a fila de ações segue guardada.
 class AtualizacaoObrigatoria extends StatelessWidget {
-  const AtualizacaoObrigatoria({super.key, required this.child});
+  const AtualizacaoObrigatoria({
+    super.key,
+    required this.child,
+    this.urlDaLoja = AppConfig.urlDaLoja,
+  });
 
   final Widget child;
+
+  /// A página do aplicativo na loja (`--dart-define=URL_LOJA=…`). Sem ela, a
+  /// tela só manda abrir a loja: não há endereço para o botão.
+  final String urlDaLoja;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +51,7 @@ class AtualizacaoObrigatoria extends StatelessWidget {
                 versaoDoApp: servicos.conexao.versaoDoApp,
                 versaoMinima: servicos.conexao.versaoMinimaDoApp!,
                 acoesNaFila: servicos.fila.acoes.length,
+                urlDaLoja: urlDaLoja,
               ),
             ),
         ],
@@ -49,22 +62,41 @@ class AtualizacaoObrigatoria extends StatelessWidget {
 
 /// A tela 12.10: o que está errado, a versão instalada e a mínima, e o que fazer.
 /// Não tem como fechar: sem atualizar, o app não conversa com o servidor.
-class TelaDeAtualizacao extends StatelessWidget {
+class TelaDeAtualizacao extends StatefulWidget {
   const TelaDeAtualizacao({
     super.key,
     required this.versaoDoApp,
     required this.versaoMinima,
     this.acoesNaFila = 0,
+    this.urlDaLoja = '',
   });
 
   final String versaoDoApp;
   final String versaoMinima;
   final int acoesNaFila;
 
+  /// A página do aplicativo na loja; vazia, o botão "Abrir a loja" não existe.
+  final String urlDaLoja;
+
+  @override
+  State<TelaDeAtualizacao> createState() => _TelaDeAtualizacaoState();
+}
+
+class _TelaDeAtualizacaoState extends State<TelaDeAtualizacao> {
+  bool _naoAbriu = false;
+
+  Future<void> _abrirLoja() async {
+    final abriu = await AppScope.of(
+      context,
+    ).abridorDeLinks.abrir(Uri.parse(widget.urlDaLoja));
+    if (mounted) setState(() => _naoAbriu = !abriu);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.j;
     final cores = coresDoTom(p, JTone.warn);
+    final acoes = widget.acoesNaFila;
     return PopScope(
       canPop: false,
       child: Scaffold(
@@ -106,23 +138,40 @@ class TelaDeAtualizacao extends StatelessWidget {
                 JGroup(
                   margin: EdgeInsets.zero,
                   children: [
-                    JRow(title: 'Sua versão', value: versaoDoApp),
-                    JRow(title: 'Mínima aceita', value: versaoMinima),
+                    JRow(title: 'Sua versão', value: widget.versaoDoApp),
+                    JRow(title: 'Mínima aceita', value: widget.versaoMinima),
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  'Abra a Google Play ou a App Store e atualize o Rota Verde.',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.bodyMedium.copyWith(color: p.fg),
-                ),
-                if (acoesNaFila > 0) ...[
+                if (widget.urlDaLoja.isNotEmpty) ...[
+                  JButton(
+                    'Abrir a loja',
+                    size: JButtonSize.capsule,
+                    onPressed: () => unawaited(_abrirLoja()),
+                  ),
+                  if (_naoAbriu)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Não foi possível abrir a loja. Abra a Google Play ou '
+                        'a App Store e procure o Rota Verde.',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.bodySmall.copyWith(color: p.bad),
+                      ),
+                    ),
+                ] else
+                  Text(
+                    'Abra a Google Play ou a App Store e atualize o Rota Verde.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodyMedium.copyWith(color: p.fg),
+                  ),
+                if (acoes > 0) ...[
                   const SizedBox(height: 8),
                   Text(
-                    acoesNaFila == 1
+                    acoes == 1
                         ? 'A ação que está na fila continua guardada e é '
                               'enviada depois da atualização.'
-                        : 'As $acoesNaFila ações que estão na fila continuam '
+                        : 'As $acoes ações que estão na fila continuam '
                               'guardadas e são enviadas depois da atualização.',
                     textAlign: TextAlign.center,
                     style: AppTypography.bodySmall.copyWith(color: p.fg2),

@@ -457,33 +457,29 @@ class AvisoSemConexao extends StatelessWidget {
   );
 }
 
-/// A tela de cada aba enquanto o módulo dela não foi construído.
-Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) {
-  if (aba == AbaId.mapa) return MapaScreen(usuario: usuario);
-  if (aba == AbaId.comprar) return MinhasComprasScreen(usuario: usuario);
-  if (aba == AbaId.vender) return VenderScreen(usuario: usuario);
-  if (aba == AbaId.fretes) return FretesScreen(usuario: usuario);
-  if (aba == AbaId.rota) return RotaScreen(usuario: usuario);
-  if (aba == AbaId.mensagens) return MensagensScreen(usuario: usuario);
-  if (aba == AbaId.torre) return const TorreScreen();
-  if (aba == AbaId.pedidos) return const PedidosScreen();
-  if (aba == AbaId.contas) return const ContasScreen();
-  if (aba == AbaId.dinheiro) return const DinheiroScreen();
-  final (titulo, icone, tarefa) = switch (aba) {
-    AbaId.mapa => ('Mapa', Icons.map_rounded, '#64'),
-    AbaId.comprar => ('Comprar', Icons.shopping_bag_rounded, '#66'),
-    AbaId.vender => ('Vender', Icons.sell_rounded, '#65'),
-    AbaId.fretes => ('Fretes', Icons.local_shipping_rounded, '#69'),
-    AbaId.rota => ('Rota', Icons.route_rounded, '#69'),
-    AbaId.mensagens => ('Mensagens', Icons.forum_rounded, '#70'),
-    AbaId.torre ||
-    AbaId.pedidos ||
-    AbaId.contas ||
-    AbaId.dinheiro ||
-    AbaId.mais => ('Mais', Icons.more_horiz_rounded, ''),
-  };
-  return EmBreveScreen(titulo: titulo, icone: icone, tarefa: tarefa);
-}
+/// A tela de cada aba. Todas têm módulo pronto; o `switch` sem `default` faz o
+/// compilador acusar uma aba nova que ficou sem tela, em vez de uma tela vazia
+/// só descoberta no aparelho.
+Widget telaPadraoDaAba(BuildContext context, AbaId aba, User usuario) =>
+    switch (aba) {
+      AbaId.mapa => MapaScreen(usuario: usuario),
+      AbaId.comprar => MinhasComprasScreen(usuario: usuario),
+      AbaId.vender => VenderScreen(usuario: usuario),
+      AbaId.fretes => FretesScreen(usuario: usuario),
+      AbaId.rota => RotaScreen(usuario: usuario),
+      AbaId.mensagens => MensagensScreen(usuario: usuario),
+      AbaId.torre => const TorreScreen(),
+      AbaId.pedidos => const PedidosScreen(),
+      AbaId.contas => const ContasScreen(),
+      AbaId.dinheiro => const DinheiroScreen(),
+      // A aba Mais é montada pela própria casca (`MaisScreen`) e não passa por
+      // aqui; o aviso existe só para o `switch` ser completo.
+      AbaId.mais => const EmBreveScreen(
+        titulo: 'Mais',
+        icone: Icons.more_horiz_rounded,
+        tarefa: '',
+      ),
+    };
 
 /// Tela cheia para uma conta cujo papel o aplicativo não reconhece. Deve ser
 /// visível, não uma tela em branco.

@@ -89,6 +89,30 @@ void main() {
       },
     );
 
+    test('só a permissão negada pede os ajustes do aparelho', () async {
+      seletor.erro = const FotoIndisponivel(
+        'Sem permissão para a câmera.',
+        permissaoNegada: true,
+      );
+      final c = criar();
+      await c.escolherFoto(OrigemDaFoto.camera);
+      expect(c.precisaDosAjustes, isTrue);
+
+      // Outro erro depois (câmera ocupada) não herda o pedido.
+      seletor.erro = const FotoIndisponivel('Não foi possível abrir a câmera.');
+      await c.escolherFoto(OrigemDaFoto.camera);
+      expect(c.erro, 'Não foi possível abrir a câmera.');
+      expect(c.precisaDosAjustes, isFalse);
+
+      // Uma foto boa limpa o erro.
+      seletor
+        ..erro = null
+        ..foto = FotoEscolhida(bytes: pngMinimo);
+      await c.escolherFoto(OrigemDaFoto.camera);
+      expect(c.erro, isNull);
+      expect(c.precisaDosAjustes, isFalse);
+    });
+
     test('permissão negada mostra o motivo e não derruba nada', () async {
       seletor.erro = const FotoIndisponivel(
         'O aplicativo não tem permissão para a câmera.',

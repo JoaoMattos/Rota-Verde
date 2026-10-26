@@ -12,6 +12,8 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/material_visual.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
+import '../../denuncia/data/denuncia.dart';
+import '../../denuncia/presentation/denuncia_sheet.dart';
 import '../../mapa/data/oferta.dart';
 import '../../mapa/presentation/oferta_sheet.dart';
 import 'perfil_completo_screen.dart';
@@ -59,6 +61,10 @@ class _FichaDaEmpresaState extends State<FichaDaEmpresa> {
   MaterialCat? _filtro;
 
   Oferta get _primeira => widget.ofertas.first;
+
+  /// A empresa é a da própria pessoa: não há o que denunciar.
+  bool get _ehMinha =>
+      AppScope.of(context).auth.state.user?.id == _primeira.geradorId;
 
   @override
   void didChangeDependencies() {
@@ -272,7 +278,47 @@ class _FichaDaEmpresaState extends State<FichaDaEmpresa> {
               ),
           ],
         ),
+        if (!_ehMinha) _Denunciar(nome: nome, usuarioId: _primeira.geradorId),
       ],
+    );
+  }
+}
+
+/// "Denunciar empresa": perfil falso ou conteúdo impróprio no "sobre".
+class _Denunciar extends StatelessWidget {
+  const _Denunciar({required this.nome, required this.usuarioId});
+
+  final String nome;
+  final int usuarioId;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    return Center(
+      child: JPressable(
+        onTap: () => unawaited(
+          mostrarDenuncia(
+            context,
+            tipo: TipoDeDenuncia.empresa,
+            referencia: 'Empresa $nome (conta #$usuarioId)',
+          ),
+        ),
+        semanticLabel: 'Denunciar empresa',
+        child: Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.flag_outlined, size: 16, color: p.fg2),
+              const SizedBox(width: 4),
+              Text(
+                'Denunciar empresa',
+                style: AppTypography.bodySmall.copyWith(color: p.fg2),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

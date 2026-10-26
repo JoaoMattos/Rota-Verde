@@ -215,7 +215,18 @@ class _Formulario extends StatelessWidget {
                 ),
                 if (c.erro != null) ...[
                   const SizedBox(height: 10),
-                  JBanner(tone: JTone.bad, text: c.erro!),
+                  JBanner(
+                    tone: JTone.bad,
+                    text: c.erro!,
+                    // Permissão negada: a pessoa a liga de novo nos ajustes
+                    // (tela 12.5).
+                    action: c.precisaDosAjustes ? 'Abrir os ajustes' : null,
+                    onAction: c.precisaDosAjustes
+                        ? () => unawaited(
+                            AppScope.of(context).ajustes.abrirOsDoApp(),
+                          )
+                        : null,
+                  ),
                 ],
                 if (c.recusaDaFila != null) ...[
                   const SizedBox(height: 10),

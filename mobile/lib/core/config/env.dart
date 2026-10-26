@@ -122,6 +122,18 @@ class AppConfig {
     defaultValue: '1.0.0',
   );
 
+  /// O e-mail da equipe: suporte, pedido de exclusão de conta e denúncias.
+  static const String emailDeContato = 'contato@rotaverde.com.br';
+
+  /// Os endereços públicos dos textos jurídicos e da página do aplicativo na
+  /// loja. **Só valem se forem definidos** no build
+  /// (`--dart-define=URL_TERMOS=https://…`, `URL_POLITICA` e `URL_LOJA`):
+  /// vazios, as telas dizem a verdade (os textos ainda não foram publicados)
+  /// em vez de abrir uma página que não existe.
+  static const String urlDosTermos = String.fromEnvironment('URL_TERMOS');
+  static const String urlDaPolitica = String.fromEnvironment('URL_POLITICA');
+  static const String urlDaLoja = String.fromEnvironment('URL_LOJA');
+
   /// Força a leitura do `--dart-define` no início do processo.
   ///
   /// `currentEnvironment` é `static final`, ou seja, preguiçoso: sem esta

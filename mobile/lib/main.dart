@@ -7,6 +7,7 @@ import 'core/api/api_client.dart';
 import 'core/api/endpoints/auth_api.dart';
 import 'core/app_scope.dart';
 import 'core/config/env.dart';
+import 'core/erro/tratamento_de_erros.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
@@ -18,6 +19,10 @@ import 'features/shell/widgets/atualizacao_obrigatoria.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Um trecho de tela que quebra vira um aviso (e não uma caixa cinza), e os
+  // erros ficam no registro da memória (tela 12.7).
+  instalarTratamentoDeErros();
 
   // Antes de desenhar qualquer coisa: se o `--dart-define=ENV` veio errado, o
   // aplicativo falha aqui, com a mensagem certa, em vez de subir apontando

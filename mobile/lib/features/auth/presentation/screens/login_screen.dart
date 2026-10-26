@@ -111,6 +111,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       text: 'Pode fazer o login.',
                     ),
                     const SizedBox(height: 12),
+                  ] else if (widget.controller.state.sessaoExpirada) ...[
+                    const AvisoDeSessaoExpirada(),
+                    const SizedBox(height: 12),
                   ],
                   JFieldGroup(
                     children: [

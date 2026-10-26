@@ -16,6 +16,8 @@ import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../../compra/presentation/minhas_compras_controller.dart'
     show EstadoDaLista;
+import '../../denuncia/data/denuncia.dart';
+import '../../denuncia/presentation/denuncia_sheet.dart';
 import '../../fila/presentation/fila_screen.dart';
 import '../data/conversa.dart';
 import '../data/mensagem.dart';
@@ -165,7 +167,7 @@ class _ConversaScreenState extends State<ConversaScreen>
       final foto = await servicos.seletorDeFoto.escolher(origem);
       if (foto != null) _c!.anexar(foto);
     } on FotoIndisponivel catch (e) {
-      _c!.falhouAoEscolher(e.mensagem);
+      _c!.falhouAoEscolher(e.mensagem, permissaoNegada: e.permissaoNegada);
     }
   }
 
@@ -176,6 +178,44 @@ class _ConversaScreenState extends State<ConversaScreen>
         builder: (_) => _VisualizadorDeImagem(anexo: anexo),
       ),
     );
+  }
+
+  /// Denuncia uma mensagem de outra parte (toque longo no balão).
+  Future<void> _denunciarMensagem(Mensagem m) async {
+    final de = m.remetenteNome;
+    final enviou = await mostrarDenuncia(
+      context,
+      tipo: TipoDeDenuncia.mensagem,
+      referencia:
+          'Coleta #${widget.coletaId} · mensagem #${m.id}'
+          '${de == null || de.isEmpty ? '' : ' · de $de'}',
+      trecho: m.texto ?? (m.temAnexo ? '[imagem]' : null),
+    );
+    if (enviou && mounted) {
+      showJToast(
+        context,
+        title: 'Denúncia pronta',
+        text: 'Confira e envie no seu aplicativo de e-mail.',
+      );
+    }
+  }
+
+  /// Denuncia a conversa inteira (o botão da barra de cima).
+  Future<void> _denunciarConversa() async {
+    final enviou = await mostrarDenuncia(
+      context,
+      tipo: TipoDeDenuncia.conversa,
+      referencia:
+          'Coleta #${widget.coletaId}'
+          '${widget.nome == null ? '' : ' · conversa com ${widget.nome}'}',
+    );
+    if (enviou && mounted) {
+      showJToast(
+        context,
+        title: 'Denúncia pronta',
+        text: 'Confira e envie no seu aplicativo de e-mail.',
+      );
+    }
   }
 
   @override
@@ -196,6 +236,14 @@ class _ConversaScreenState extends State<ConversaScreen>
                 back: '',
                 title: widget.nome ?? 'Coleta #${widget.coletaId}',
                 actions: [
+                  JPressable(
+                    onTap: () => unawaited(_denunciarConversa()),
+                    semanticLabel: 'Denunciar a conversa',
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(Icons.flag_outlined, size: 24, color: p.fg2),
+                    ),
+                  ),
                   JPressable(
                     onTap: _alternarBusca,
                     semanticLabel: _buscaAberta
@@ -316,6 +364,9 @@ class _ConversaScreenState extends State<ConversaScreen>
                     anexo: mensagem.temAnexo ? c.anexoDe(mensagem.id) : null,
                     aoAbrir: _abrirImagem,
                     aoRecarregar: () => c.recarregarAnexo(mensagem.id),
+                    aoDenunciar: mensagem.ehMinha(widget.usuarioId)
+                        ? null
+                        : () => unawaited(_denunciarMensagem(mensagem)),
                   ),
         };
       },
@@ -531,6 +582,7 @@ class _Balao extends StatelessWidget {
     required this.anexo,
     required this.aoAbrir,
     required this.aoRecarregar,
+    this.aoDenunciar,
   });
 
   final Mensagem mensagem;
@@ -542,6 +594,10 @@ class _Balao extends StatelessWidget {
   final void Function(AnexoDaMensagem) aoAbrir;
   final VoidCallback aoRecarregar;
 
+  /// Toque longo no balão de outra parte: denunciar a mensagem. `null` nas
+  /// minhas (ninguém denuncia a própria mensagem).
+  final VoidCallback? aoDenunciar;
+
   @override
   Widget build(BuildContext context) {
     final p = context.j;
@@ -551,85 +607,88 @@ class _Balao extends StatelessWidget {
     final nome = m.remetenteNome;
     return Align(
       alignment: minha ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 4),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          color: minha ? p.tint : p.bubbleReceived,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(19),
-            topRight: const Radius.circular(19),
-            bottomLeft: Radius.circular(minha ? 19 : 6),
-            bottomRight: Radius.circular(minha ? 6 : 19),
+      child: GestureDetector(
+        onLongPress: aoDenunciar,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 4),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.78,
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!minha && mostrarNome && nome != null && nome.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  nome,
-                  style: AppTypography.pill.copyWith(color: p.tint),
-                ),
-              ),
-            if (m.temAnexo)
-              Padding(
-                padding: EdgeInsets.only(bottom: m.texto == null ? 0 : 6),
-                child: _ImagemDaMensagem(
-                  estado: anexo,
-                  aoAbrir: aoAbrir,
-                  aoRecarregar: aoRecarregar,
-                  cor: corDoTexto,
-                ),
-              ),
-            if (m.texto != null)
-              _textoComDestaque(
-                m.texto!,
-                termo,
-                estilo: AppTypography.bodyLarge.copyWith(color: corDoTexto),
-                fundoDoDestaque: const Color(0xFFFFD60A),
-              ),
-            const SizedBox(height: 2),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    hora(m.criadoEm.hour, m.criadoEm.minute),
-                    style: AppTypography.bodySmall.copyWith(
-                      color: corSecundaria,
-                      fontSize: 11,
-                    ),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            color: minha ? p.tint : p.bubbleReceived,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(19),
+              topRight: const Radius.circular(19),
+              bottomLeft: Radius.circular(minha ? 19 : 6),
+              bottomRight: Radius.circular(minha ? 6 : 19),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!minha && mostrarNome && nome != null && nome.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(
+                    nome,
+                    style: AppTypography.pill.copyWith(color: p.tint),
                   ),
-                  if (status != null) ...[
-                    const SizedBox(width: 4),
-                    Tooltip(
-                      message: status!.detalhe ?? '',
-                      child: Semantics(
-                        label: status!.estado == StatusDeLeitura.visto
-                            ? 'Visto'
-                            : 'Enviado',
-                        child: Icon(
-                          status!.estado == StatusDeLeitura.visto
-                              ? Icons.done_all_rounded
-                              : Icons.done_rounded,
-                          size: 14,
-                          color: corSecundaria,
-                        ),
+                ),
+              if (m.temAnexo)
+                Padding(
+                  padding: EdgeInsets.only(bottom: m.texto == null ? 0 : 6),
+                  child: _ImagemDaMensagem(
+                    estado: anexo,
+                    aoAbrir: aoAbrir,
+                    aoRecarregar: aoRecarregar,
+                    cor: corDoTexto,
+                  ),
+                ),
+              if (m.texto != null)
+                _textoComDestaque(
+                  m.texto!,
+                  termo,
+                  estilo: AppTypography.bodyLarge.copyWith(color: corDoTexto),
+                  fundoDoDestaque: const Color(0xFFFFD60A),
+                ),
+              const SizedBox(height: 2),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      hora(m.criadoEm.hour, m.criadoEm.minute),
+                      style: AppTypography.bodySmall.copyWith(
+                        color: corSecundaria,
+                        fontSize: 11,
                       ),
                     ),
+                    if (status != null) ...[
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: status!.detalhe ?? '',
+                        child: Semantics(
+                          label: status!.estado == StatusDeLeitura.visto
+                              ? 'Visto'
+                              : 'Enviado',
+                          child: Icon(
+                            status!.estado == StatusDeLeitura.visto
+                                ? Icons.done_all_rounded
+                                : Icons.done_rounded,
+                            size: 14,
+                            color: corSecundaria,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1054,7 +1113,18 @@ class _Composer extends StatelessWidget {
               if (c.erroDoAnexo != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: JBanner(tone: JTone.bad, text: c.erroDoAnexo!),
+                  child: JBanner(
+                    tone: JTone.bad,
+                    text: c.erroDoAnexo!,
+                    action: c.anexoPrecisaDosAjustes
+                        ? 'Abrir os ajustes'
+                        : null,
+                    onAction: c.anexoPrecisaDosAjustes
+                        ? () => unawaited(
+                            AppScope.of(context).ajustes.abrirOsDoApp(),
+                          )
+                        : null,
+                  ),
                 ),
               if (c.erroDeEnvio != null)
                 Padding(

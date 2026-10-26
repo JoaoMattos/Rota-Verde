@@ -81,6 +81,7 @@ void main() {
   late ServidorDeMentira servidor;
   late SeletorDeMentira seletor;
   late CompartilhadorDeMentira compartilhador;
+  late AjustesDeMentira ajustes;
 
   Future<void> abrir(
     WidgetTester tester,
@@ -92,12 +93,14 @@ void main() {
     coletas,
     seletor: seletor,
     compartilhador: compartilhador,
+    ajustes: ajustes,
     definirSelo: definirSelo,
   );
 
   setUp(() {
     seletor = SeletorDeMentira(foto: FotoEscolhida(bytes: pngMinimo));
     compartilhador = CompartilhadorDeMentira();
+    ajustes = AjustesDeMentira();
     servidor = ServidorDeMentira()
       ..json('GET compras/minhas-propostas', {'data': []})
       ..json('GET pagamentos/provedor', {
@@ -210,6 +213,39 @@ void main() {
 
       expect(servidor.de('PATCH compras/1/finalizar-entrega'), isEmpty);
       expect(find.text('Confirmar o recebimento?'), findsNothing);
+    });
+
+    testWidgets('permissão da câmera negada leva aos ajustes do aparelho', (
+      tester,
+    ) async {
+      seletor.erro = const FotoIndisponivel(
+        'O aplicativo não tem permissão para a câmera. Libere nas '
+        'configurações do aparelho.',
+        permissaoNegada: true,
+      );
+      await abrirEmTransito(tester);
+      await tester.tap(botao('Confirmar recebimento'));
+      await tester.pumpAndSettle();
+      await tester.tap(botao('Tirar foto'));
+      await tester.pumpAndSettle();
+
+      expect(ajustes.aberturas, 0, reason: 'só abre quando a pessoa pede');
+      await tocar(tester, find.text('Abrir os ajustes'));
+      expect(ajustes.aberturas, 1);
+    });
+
+    testWidgets('câmera ocupada não oferece os ajustes: não adianta', (
+      tester,
+    ) async {
+      seletor.erro = const FotoIndisponivel('Não foi possível abrir a câmera.');
+      await abrirEmTransito(tester);
+      await tester.tap(botao('Confirmar recebimento'));
+      await tester.pumpAndSettle();
+      await tester.tap(botao('Tirar foto'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Não foi possível abrir a câmera.'), findsOneWidget);
+      expect(find.text('Abrir os ajustes'), findsNothing);
     });
 
     testWidgets('permissão da câmera negada explica e deixa usar a galeria', (

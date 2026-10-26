@@ -14,6 +14,7 @@ import '../../../../core/ui/nav.dart';
 import '../../../../core/ui/pin.dart';
 import '../../../../core/ui/tiles.dart';
 import '../controllers/auth_controller.dart';
+import '../widgets/auth_widgets.dart';
 import 'login_screen.dart';
 import 'planos_screen.dart';
 import 'register_screen.dart';
@@ -98,6 +99,10 @@ class BoasVindasScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (controller.state.sessaoExpirada) ...[
+                      const AvisoDeSessaoExpirada(),
+                      const SizedBox(height: 12),
+                    ],
                     Text(
                       'Resíduo vira negócio',
                       style: AppTypography.displayMedium.copyWith(

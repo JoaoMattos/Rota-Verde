@@ -17,6 +17,7 @@ class AuthState {
     this.user,
     this.roles = const [],
     this.message,
+    this.sessaoExpirada = false,
   });
   const AuthState.initial() : this._(AuthStatus.initial);
   const AuthState.authenticating() : this._(AuthStatus.authenticating);
@@ -29,12 +30,18 @@ class AuthState {
     );
   }
   const AuthState.unauthenticated() : this._(AuthStatus.unauthenticated);
+
+  /// Sem sessão porque o acesso **venceu** (o servidor respondeu 401 a quem
+  /// estava dentro), e não porque a pessoa saiu: a entrada avisa (tela 12.4).
+  const AuthState.sessaoExpirada()
+    : this._(AuthStatus.unauthenticated, sessaoExpirada: true);
   const AuthState.error(String message)
     : this._(AuthStatus.error, message: message);
   final AuthStatus status;
   final User? user;
   final List<UserRole> roles;
   final String? message;
+  final bool sessaoExpirada;
 }
 
 class AuthController extends ChangeNotifier {
@@ -57,12 +64,19 @@ class AuthController extends ChangeNotifier {
   Future<void> _onUnauthorized() async {
     // Não chama uma rota remota aqui: evita recursão/deadlock de 401.
     ++_generation;
+    // "Expirou" só vale para quem tinha sessão (dentro do app, ou restaurando a
+    // guardada): um 401 durante o login é senha errada, e não sessão vencida.
+    final tinhaSessao = _state.status == AuthStatus.authenticated || _restoring;
     try {
       await repository.clearSession();
     } catch (_) {
       // Memória já invalidada; a UI sempre deve conseguir voltar ao login.
     } finally {
-      _set(const AuthState.unauthenticated());
+      _set(
+        tinhaSessao
+            ? const AuthState.sessaoExpirada()
+            : const AuthState.unauthenticated(),
+      );
     }
   }
 

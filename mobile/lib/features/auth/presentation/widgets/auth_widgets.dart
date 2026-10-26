@@ -3,8 +3,25 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/j_palette.dart';
 import '../../../../core/ui/buttons.dart';
+import '../../../../core/ui/feedback.dart';
 import '../../../../core/ui/fields.dart';
 import '../../../../core/ui/tiles.dart';
+
+/// O aviso da tela 12.4: o acesso venceu e o app levou ao login. A fila de
+/// ações (se havia) fica guardada no aparelho e só a mesma conta a retoma.
+class AvisoDeSessaoExpirada extends StatelessWidget {
+  const AvisoDeSessaoExpirada({super.key});
+
+  @override
+  Widget build(BuildContext context) => const JBanner(
+    tone: JTone.warn,
+    icon: Icons.lock_clock_rounded,
+    title: 'Sua sessão expirou',
+    text:
+        'Entre de novo para continuar. O que estava na fila de ações fica '
+        'guardado e é enviado quando você entrar com a mesma conta.',
+  );
+}
 
 /// As regras de senha do servidor (`regra-senha.ts`): 8 caracteres, uma
 /// maiúscula, um número e um símbolo. Mostradas ao vivo, uma a uma, em vez de

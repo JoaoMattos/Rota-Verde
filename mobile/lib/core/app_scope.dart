@@ -19,6 +19,8 @@ import 'api/endpoints/transporte_api.dart';
 import 'api/endpoints/usuarios_api.dart';
 import 'cep/cep_service.dart';
 import 'conexao/conexao_controller.dart';
+import 'device/abridor_de_links.dart';
+import 'device/ajustes_do_aparelho.dart';
 import 'device/compartilhador.dart';
 import 'device/gerente_de_posicao.dart';
 import 'device/localizacao.dart';
@@ -41,11 +43,15 @@ class AppServices {
     CepService? cep,
     Localizacao? localizacao,
     ArmazenamentoDaFila? armazenamentoDaFila,
+    AbridorDeLinks? abridorDeLinks,
+    AjustesDoAparelho? ajustes,
   }) : seletorDeFoto = seletorDeFoto ?? SeletorDeFotoDoAparelho(),
        compartilhador = compartilhador ?? const CompartilhadorDoSistema(),
        cep = cep ?? CepService(),
        localizacao = localizacao ?? const LocalizacaoDoAparelho(),
-       armazenamentoDaFila = armazenamentoDaFila ?? ArmazenamentoEmArquivo() {
+       armazenamentoDaFila = armazenamentoDaFila ?? ArmazenamentoEmArquivo(),
+       abridorDeLinks = abridorDeLinks ?? const AbridorDeLinksDoAparelho(),
+       ajustes = ajustes ?? const AjustesDoAparelhoNoSistema() {
     // Sair da conta desliga a posição **antes** de o token ir embora: com ele
     // o servidor ainda aceita apagar a última posição guardada. E descarta a
     // fila de ações, que é desta conta (a tela de Mais avisa antes).
@@ -83,6 +89,13 @@ class AppServices {
 
   /// Onde a fila de ações guarda o que espera a conexão (um arquivo por conta).
   final ArmazenamentoDaFila armazenamentoDaFila;
+
+  /// Abre páginas no navegador e e-mails no aplicativo de e-mail (denúncia,
+  /// política de privacidade, loja).
+  final AbridorDeLinks abridorDeLinks;
+
+  /// A página de ajustes deste aplicativo (reativar uma permissão negada).
+  final AjustesDoAparelho ajustes;
 
   late final AdminApi admin = AdminApi(client);
   late final ColetasApi coletas = ColetasApi(client);

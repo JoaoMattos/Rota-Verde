@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
+import 'package:rota_verde/core/device/abridor_de_links.dart';
+import 'package:rota_verde/core/device/ajustes_do_aparelho.dart';
 import 'package:rota_verde/core/device/compartilhador.dart';
 import 'package:rota_verde/core/device/seletor_de_foto.dart';
 import 'package:rota_verde/core/fila/armazenamento_da_fila.dart';
@@ -213,6 +215,8 @@ Future<void> abrirConversaDeTeste(
   SeletorDeFoto? seletor,
   Compartilhador? compartilhador,
   ArmazenamentoDaFila? armazenamento,
+  AjustesDoAparelho? ajustes,
+  AbridorDeLinks? abridor,
   Duration intervaloMinimo = const Duration(seconds: 5),
   Duration intervaloMaximo = const Duration(seconds: 30),
 }) async {
@@ -222,6 +226,8 @@ Future<void> abrirConversaDeTeste(
     seletor: seletor,
     compartilhador: compartilhador,
     armazenamento: armazenamento,
+    ajustes: ajustes,
+    abridor: abridor,
     tela: ConversaScreen(
       coletaId: coletaId,
       usuarioId: usuarioDoChat.id,
@@ -248,6 +254,8 @@ Future<void> _montar(
   SeletorDeFoto? seletor,
   Compartilhador? compartilhador,
   ArmazenamentoDaFila? armazenamento,
+  AjustesDoAparelho? ajustes,
+  AbridorDeLinks? abridor,
 }) async {
   usarTelaDeCelular(tester);
   final h = await AppHarness.criar(entrar: false);
@@ -263,6 +271,8 @@ Future<void> _montar(
         theme: h.theme,
         seletorDeFoto: seletor,
         compartilhador: compartilhador,
+        ajustes: ajustes,
+        abridorDeLinks: abridor,
         cep: cepDeMentira(),
         // A fila nunca grava no disco de verdade nos testes.
         armazenamentoDaFila: armazenamento ?? ArmazenamentoEmMemoria(),

@@ -140,6 +140,9 @@ flutter analyze     # sem aviso
 flutter test        # suíte completa, incluindo contrato com ../api/src
 ```
 
+Como a suíte é organizada, a cobertura por módulo, as armadilhas e o que ela
+**não** cobre (GPS, câmera, release, Xcode): [`docs/testes.md`](docs/testes.md).
+
 As regras de lint em `analysis_options.yaml` foram **escolhidas**, não
 herdadas com tudo comentado: cada uma corresponde a um defeito que este
 projeto já cometeu. `unawaited_futures` e
