@@ -21,6 +21,7 @@ import { MetricasModule } from './metricas/metricas.module';
 import { AdminModule } from './admin/admin.module';
 import { PedidosModule } from './pedidos/pedidos.module';
 import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
+import { PosicaoModule } from './posicao/posicao.module';
 
 @Module({
   imports: [
@@ -64,6 +65,12 @@ import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
     // POST /logs/navegador: o front relata os erros que acontecem no
     // navegador. Mesmo risco: só este arquivo o importa.
     LogsNavegadorModule,
+    // PUT, GET e DELETE /posicao/:coletaId: a posição da carga em trânsito
+    // (issue #75). Sem este registro as rotas não existem e o aplicativo da
+    // transportadora não tem para onde mandar a posição: o `tsc` passa do
+    // mesmo jeito, e a tabela `coleta_posicao` precisa existir no banco (ver
+    // backend/db/migration-posicao-viagem.sql).
+    PosicaoModule,
   ],
   // O AppController veio do scaffold do Nest e nunca foi registrado, o que
   // deixava a API sem nenhuma rota que revelasse versão ou estado.

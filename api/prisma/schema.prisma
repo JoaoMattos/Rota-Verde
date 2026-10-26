@@ -471,6 +471,7 @@ model Coleta {
   pedidos             Pedido[]
   documentos          Documento[]
   conversaLeituras    ConversaLeitura[]
+  posicao             ColetaPosicao?
 
   @@index([geradorId, status], map: "idx_coleta_gerador_status")
   @@index([compradorId], map: "idx_coleta_comprador")
@@ -479,6 +480,46 @@ model Coleta {
   @@index([status, latOrigem, lngOrigem], map: "idx_coleta_status_regiao")
   @@index([status, criadoEm], map: "idx_coleta_ativas")
   @@map("coleta")
+}
+
+// =============================================================
+// 2.3.1 COLETA_POSICAO (issue #75)
+//
+// A posição de quem leva a carga, ENQUANTO ela está em trânsito.
+//
+// É dado de localização de um trabalhador, então o desenho é o mais
+// enxuto que serve ao comprador:
+//
+//   - UMA linha por coleta, que cada envio SOBRESCREVE. Não há histórico
+//     de trajeto: o comprador precisa saber onde o caminhão está, e não
+//     por onde ele passou.
+//   - a linha só existe com a coleta `em_transito` e é apagada quando ela
+//     sai desse estado (ver PosicaoService.varrer) ou quando a
+//     transportadora para de compartilhar. Se ninguém mais consultar, ela
+//     fica até a próxima escrita ou leitura de qualquer coleta: não há
+//     agendador no projeto, e a varredura roda a cada uso.
+//   - `consentimentoVersao` é a versão do texto que a pessoa leu e aceitou
+//     no aplicativo antes do primeiro envio; o servidor recusa posição sem
+//     ela. A prova do aceite (quem, quando, qual texto) fica na trilha de
+//     auditoria, que não carrega coordenada nenhuma e sobrevive à linha.
+// =============================================================
+
+model ColetaPosicao {
+  coletaId            Int      @id @map("coleta_id")
+  transportadoraId    Int      @map("transportadora_id")
+  latitude            Float    @db.Double
+  longitude           Float    @db.Double
+  precisaoM           Float?   @map("precisao_m") @db.Double
+  registradaEm        DateTime @map("registrada_em") @db.DateTime(0)
+  consentimentoVersao String   @map("consentimento_versao") @db.VarChar(20)
+  iniciadaEm          DateTime @default(now()) @map("iniciada_em") @db.DateTime(0)
+  atualizadoEm        DateTime @updatedAt @map("atualizado_em") @db.DateTime(0)
+
+  // Relationships
+  coleta Coleta @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+
+  @@index([atualizadoEm], map: "idx_coleta_posicao_atualizado")
+  @@map("coleta_posicao")
 }
 
 // =============================================================

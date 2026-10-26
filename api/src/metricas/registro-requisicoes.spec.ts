@@ -97,6 +97,17 @@ describe('RegistroRequisicoesService', () => {
       }
     });
 
+    it('não grava o envio de posição da transportadora, mas grava o resto de /posicao', () => {
+      // Um PUT a cada ~15 s por viagem: uma linha por envio, por 90 dias.
+      expect(r.deveGravar('PUT', '/api/posicao/:id', 200, 10)).toBe(false);
+      // Parar de compartilhar é escrita como qualquer outra, e um erro (a
+      // transportadora errada, a carga fora de trânsito) entra sempre.
+      expect(r.deveGravar('DELETE', '/api/posicao/:id', 200, 10)).toBe(true);
+      expect(r.deveGravar('GET', '/api/posicao/:id', 403, 10)).toBe(true);
+      // Outro PUT qualquer continua entrando.
+      expect(r.deveGravar('PUT', '/api/coletas/:id', 200, 10)).toBe(true);
+    });
+
     it('grava GET bem-sucedido rápido, mas a mesma consulta só uma vez a cada 5 min', () => {
       const s = montar(jest.fn());
       const t0 = Date.parse('2026-10-24T20:00:00Z');

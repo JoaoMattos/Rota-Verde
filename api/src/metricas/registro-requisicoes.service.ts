@@ -123,6 +123,11 @@ export class RegistroRequisicoesService {
     const m = metodo.toUpperCase();
     if (m === 'OPTIONS' || m === 'HEAD') return false;
     if (rota.startsWith('/api/logs/navegador')) return false;
+    // O envio de posição da transportadora (um PUT a cada ~15 s por viagem)
+    // não entra: encheria a tabela com uma linha por envio, por 90 dias, e o
+    // que importa dele (quem aceitou compartilhar e quando) já está na trilha
+    // de auditoria. O DELETE, que é a pessoa parando, entra como toda escrita.
+    if (m === 'PUT' && rota.startsWith('/api/posicao')) return false;
     if (m === 'GET' && status < 400 && rota.startsWith('/api/admin')) {
       return false;
     }
