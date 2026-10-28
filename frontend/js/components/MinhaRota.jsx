@@ -63,7 +63,7 @@ const MinhaRota = ({ coletas, onCompleteCollection }) => {
                                 <p><strong>Quantidade:</strong> {rotaAgendada.quantidade || 'N/D'}</p>
                                 <p><strong>Observações:</strong> {rotaAgendada.observacoes}</p>
                                 <div className="mt-4 flex space-x-4">
-                                    <button className="px-4 py-2 rounded-xl font-semibold flex items-center justify-center bg-j-blue text-white"><i className="fas fa-camera mr-2"></i>Check-in</button>
+                                    <button className="px-4 py-2 rounded-xl font-semibold flex items-center justify-center bg-j-tint text-j-tint-ink"><i className="fas fa-camera mr-2"></i>Check-in</button>
 
                                     <button
                                         onClick={() => onCompleteCollection(rotaAgendada.collection_id)}

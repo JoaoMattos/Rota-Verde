@@ -332,7 +332,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
 
     return (
         <div className="fixed inset-0 bg-j-dim bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-j-card rounded-xl max-w-lg w-full max-h-[88vh] overflow-y-auto">
+            <div className="j-dialogo max-w-lg w-full max-h-[88vh] overflow-y-auto">
 
                 {/* Faixa do topo: três estados, porque são três as respostas
                     possíveis do servidor. Ela nunca fecha e nunca sai da
@@ -341,7 +341,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                 {/* Confirmado que é simulação: a advertência de que nenhum
                     dinheiro se move não pode sumir da vista em momento nenhum. */}
                 {eSimulado === true && (
-                    <div className="sticky top-0 z-10 bg-j-warn text-j-warn px-5 py-3 border-b-2 border-j-warn">
+                    <div className="sticky top-0 z-10 bg-j-warn-bg text-j-warn px-5 py-3 border-b-2 border-j-warn">
                         <p className="font-bold text-sm flex items-center gap-2">
                             <i className="fas fa-triangle-exclamation"></i>
                             AMBIENTE DE SIMULAÇÃO
@@ -367,7 +367,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                     curso não aparece faixa nenhuma — dizer que falhou antes de
                     ter falhado também seria afirmar o que não se sabe. */}
                 {provedorDesconhecido && !carregando && (
-                    <div className="sticky top-0 z-10 bg-j-bad text-white px-5 py-3 border-b-2 border-j-bad">
+                    <div className="sticky top-0 z-10 bg-j-bad-bg text-j-bad px-5 py-3 border-b border-j-sep">
                         <p className="font-bold text-sm flex items-center gap-2">
                             <i className="fas fa-circle-question"></i>
                             Não foi possível confirmar o provedor de pagamento
@@ -382,7 +382,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                 <div className="p-6">
                     <div className="flex justify-between items-start mb-1">
                         <h3 className="text-xl font-bold text-j-fg ">Pagamento da compra</h3>
-                        <button onClick={onClose} className="text-j-fg2 hover:text-j-fg2 text-2xl leading-none">&times;</button>
+                        <button onClick={onClose} aria-label="Fechar" className="j-circ"><JIcon nome="close" /></button>
                     </div>
                     {compra && (
                         <p className="text-sm text-j-fg2 mb-4">{compra.empresa} — {compra.address}</p>

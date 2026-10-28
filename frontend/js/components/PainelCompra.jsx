@@ -162,10 +162,11 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     return (
         <div className="absolute inset-0 z-[800] flex items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
             {/* Overlay */}
-            <div className="absolute inset-0 bg-j-dim bg-opacity-20 pointer-events-none"></div>
+            <div className="absolute inset-0 bg-j-dim pointer-events-none" style={{ opacity: 0.4 }}></div>
 
             {/* Card */}
-            <div className={`relative bg-j-card rounded-xl shadow-2xl border border-j-sep overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'w-[720px] max-w-[95vw]' : 'w-[380px]'}`} style={{maxHeight: 'calc(100vh - 100px)'}}>
+            {/* Card da oferta (4.1/4.2 do app): folha de vidro, raio 24. */}
+            <div className={`relative rounded-[24px] overflow-hidden transition-all duration-300 ease-in-out text-j-fg ${isExpanded ? 'w-[720px] max-w-[95vw]' : 'w-[380px] max-w-[95vw]'}`} style={{ maxHeight: 'calc(100vh - 100px)', background: 'var(--j-glass-2)', backdropFilter: 'blur(34px) saturate(180%)', WebkitBackdropFilter: 'blur(34px) saturate(180%)', border: '1px solid var(--j-glass-line)', boxShadow: '0 24px 60px -20px rgba(0,0,0,.45)' }}>
 
                 {/* Notificações */}
                 {notificacoes.length > 0 && (
@@ -180,35 +181,38 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                     {/* LADO ESQUERDO — Info (estilo QAS) */}
                     <div className={`${isExpanded ? 'w-[350px] border-r' : 'w-full'} overflow-y-auto`}>
                         {/* Foto placeholder */}
-                        <div className="w-full h-28 bg-gradient-to-r from-green-50 to-green-100 dark:from-green-950 dark:to-green-900 flex items-center justify-center">
-                            <i className="fas fa-recycle text-j-tint text-3xl"></i>
-                            <span className="ml-2 text-sm text-j-tint ">Foto do local de coleta</span>
+                        <div className="px-4 pt-4 flex items-center gap-3">
+                            <JThumb material={(coleta.materiais || [])[0]} foto={coleta.foto_residuo} />
+                            <div className="min-w-0">
+                                <p className="j-label text-j-fg2">Oferta</p>
+                                <p className="j-title-md" style={{ overflowWrap: 'anywhere' }}>{coleta.materiais ? coleta.materiais.join(', ') : 'Resíduo'}</p>
+                            </div>
                         </div>
 
                         <div className="p-4">
                             {/* Nome + link perfil + fechar */}
                             <div className="flex justify-between items-start mb-1">
-                                <h3 className="profile-link inline-flex items-center gap-1.5 text-lg font-bold text-j-tint cursor-pointer hover:bg-j-tint-bg rounded-xl px-1 py-0.5 -ml-1 transition-all" onClick={handleViewProfile}>
+                                <h3 className="profile-link inline-flex items-center gap-1.5 j-title-lg text-j-tint cursor-pointer hover:bg-j-tint-bg rounded-xl px-1 py-0.5 -ml-1 transition-all" onClick={handleViewProfile}>
                                     <span>{coleta.empresa || coleta.company_name}</span>
-                                    <i className="fas fa-arrow-up-right-from-square text-xs opacity-60"></i>
+                                    <JIcon nome="open_in_new" style={{ fontSize: '1rem', opacity: 0.7 }} />
                                 </h3>
-                                <button onClick={onFechar} className="text-j-fg2 hover:text-j-fg2 text-xl leading-none ml-2">&times;</button>
+                                <JCircleButton icone="close" rotulo="Fechar" onClick={onFechar} className="ml-2" />
                             </div>
 
-                            <p className="text-sm text-j-fg2 mb-4 border-b pb-4">Contato: {coleta.cliente || coleta.empresa}</p>
+                            <p className="j-body-md text-j-fg2 mb-4 border-b pb-4">Contato: {coleta.cliente || coleta.empresa}</p>
 
                             {/* Campos no estilo QAS */}
                             <div className="space-y-3">
                                 <div>
-                                    <p className="text-xs font-bold text-j-fg2 uppercase tracking-wide">Materiais</p>
+                                    <p className="j-label text-j-fg2">Materiais</p>
                                     <p className="text-sm text-j-fg mt-0.5">{coleta.materiais ? coleta.materiais.join(', ') : 'N/D'}</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs font-bold text-j-fg2 uppercase tracking-wide">Quantidade Aproximada</p>
+                                    <p className="j-label text-j-fg2">Quantidade Aproximada</p>
                                     <p className="text-sm text-j-fg mt-0.5">{coleta.quantidade || 'N/D'}</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs font-bold text-j-fg2 uppercase tracking-wide">Endereço</p>
+                                    <p className="j-label text-j-fg2">Endereço</p>
                                     <p className="text-sm text-j-fg mt-0.5">{coleta.address || 'N/D'}</p>
                                 </div>
                                 {/* O valor fica aqui, e nao junto dos botoes: no bloco de
@@ -216,17 +220,19 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                     agendamento, justo quando o comprador mais precisa ve-lo. */}
                                 {coleta.preco_sugerido && (
                                     <div>
-                                        <p className="text-xs font-bold text-j-fg2 uppercase tracking-wide">
+                                        <p className="j-label text-j-fg2">
                                             {coleta.preco_final ? 'Valor acordado' : 'Valor anunciado'}
                                         </p>
-                                        <p className="text-xl font-bold text-j-tint mt-0.5">
+                                        {/* Preço do lote em destaque (PrecoDoLote do app): nunca encolhe. */}
+                                        <p className="j-money-md text-j-fg mt-0.5">
                                             R$ {formatReais(coleta.preco_final || coleta.preco_sugerido)}
                                         </p>
+                                        <p className="j-footnote text-j-fg2">preço do lote, não por quilo</p>
                                     </div>
                                 )}
                                 {temFrete && (
                                     <div>
-                                        <p className="text-xs font-bold text-j-fg2 uppercase tracking-wide">Frete</p>
+                                        <p className="j-label text-j-fg2">Frete</p>
                                         <p className="text-base font-bold text-j-fg mt-0.5">
                                             R$ {formatReais(coleta.preco_frete)}
                                         </p>
@@ -238,7 +244,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                 )}
                                 {modalidades.length > 0 && (
                                     <div>
-                                        <p className="text-xs font-bold text-j-fg2 uppercase tracking-wide">Como o material sai</p>
+                                        <p className="j-label text-j-fg2">Como o material sai</p>
                                         <div className="space-y-1 mt-1">
                                             {modalidades.map(m => {
                                                 const r = ROTULO_MODALIDADE[m];
@@ -258,7 +264,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                 )}
                                 {coleta.observacoes && (
                                     <div>
-                                        <p className="text-xs font-bold text-j-fg2 uppercase tracking-wide">Observações</p>
+                                        <p className="j-label text-j-fg2">Observações</p>
                                         <p className="text-sm text-j-fg mt-0.5">{coleta.observacoes}</p>
                                     </div>
                                 )}
@@ -280,14 +286,14 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                             <button onClick={handleComprarFixo} disabled={isLoading} className="w-full py-3 bg-j-tint text-j-tint-ink text-base font-semibold rounded-xl hover:opacity-90 disabled:opacity-40 transition-colors">
                                                 {isLoading ? 'Processando...' : '🛒 Comprar por R$ ' + Number(coleta.preco_sugerido || 0).toFixed(2).replace('.', ',')}
                                             </button>
-                                            <button onClick={() => onExpandir('proposta')} className="w-full py-3 border border-j-blue text-j-blue text-base font-semibold rounded-xl hover:bg-j-blue-bg transition-colors">
+                                            <button onClick={() => onExpandir('proposta')} className="w-full py-3 bg-j-tint-bg text-j-tint text-base font-semibold rounded-xl hover:opacity-90 transition-colors">
                                                 💬 Fazer outra proposta
                                             </button>
                                         </div>
                                     )}
 
                                     {coleta.modelo_preco === 'negociavel' && (
-                                        <button onClick={() => onExpandir('proposta')} className="w-full py-3 bg-j-blue text-white text-base font-semibold rounded-xl hover:opacity-90 transition-colors">
+                                        <button onClick={() => onExpandir('proposta')} className="w-full py-3 bg-j-tint text-j-tint-ink text-base font-semibold rounded-xl hover:opacity-90 transition-colors">
                                             💬 Enviar Proposta
                                         </button>
                                     )}
@@ -323,7 +329,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                     <p className="text-sm text-j-fg2 ">Informe o valor que deseja pagar por esta coleta.</p>
                                     <input type="number" min="0" step="0.01" placeholder="Valor (R$)" value={valorProposta} onChange={e => setValorProposta(e.target.value)} className="w-full px-4 py-3 border rounded-xl text-sm" />
                                     <input type="text" placeholder="Justificativa (opcional)" value={justificativa} onChange={e => setJustificativa(e.target.value)} className="w-full px-4 py-3 border rounded-xl text-sm" />
-                                    <button onClick={handleEnviarProposta} disabled={isLoading} className="w-full py-3 bg-j-blue text-white font-semibold rounded-xl hover:opacity-90 disabled:opacity-40">
+                                    <button onClick={handleEnviarProposta} disabled={isLoading} className="w-full py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90 disabled:opacity-40">
                                         {isLoading ? 'Enviando...' : 'Enviar Proposta'}
                                     </button>
                                 </div>

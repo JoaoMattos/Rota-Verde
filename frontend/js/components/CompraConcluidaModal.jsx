@@ -109,7 +109,7 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
 
     return (
         <div className="fixed inset-0 bg-j-dim bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-j-card rounded-xl max-w-lg w-full max-h-[85vh] overflow-y-auto">
+            <div className="j-dialogo max-w-lg w-full max-h-[85vh] overflow-y-auto">
                 <div className="p-6">
                     {/* Header com ícone de sucesso */}
                     <div className="text-center mb-6">

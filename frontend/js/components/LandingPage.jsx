@@ -225,7 +225,7 @@ const LandingPage = ({ user, onLoginClick, onRegisterClick, onWorkspaceClick, on
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
                         {/* Plano Pessoa Física */}
-                        <div className="bg-j-card rounded-3xl p-8 hover:shadow-xl transition-shadow border border-j-sep relative">
+                        <div className="bg-j-card rounded-3xl p-8 relative">
                             <div className="absolute top-0 right-0 bg-j-fill text-j-fg2 text-xs font-bold py-1 px-3 rounded-bl-xl rounded-tr-3xl uppercase tracking-widest">Cidadão</div>
                             <h3 className="text-2xl font-bold text-j-fg mb-2 mt-4 text-left">Pessoa Física</h3>
                             <p className="text-j-fg2 text-left mb-6 min-h-[48px]">Faça a sua parte separando o lixo em casa. O básico para começar hoje.</p>
@@ -235,22 +235,25 @@ const LandingPage = ({ user, onLoginClick, onRegisterClick, onWorkspaceClick, on
                                 <li className="flex items-center"><i className="fas fa-check text-j-tint mr-3"></i> Acompanhamento de coletas</li>
                                 <li className="flex items-center"><i className="fas fa-check text-j-tint mr-3"></i> Chat direto com as cooperativas</li>
                             </ul>
-                            <button onClick={onRegisterClick} className="w-full py-4 rounded-xl border-2 border-j-tint text-j-tint font-bold hover:bg-j-tint-bg transition-colors">Criar Conta Grátis</button>
+                            <button onClick={onRegisterClick} className="j-btn j-btn--tonal j-btn--block">Criar Conta Grátis</button>
                         </div>
 
                         {/* Plano Empresa */}
-                        <div className="bg-gradient-to-b from-green-600 to-green-800 rounded-3xl p-8 shadow-xl text-white relative transform md:-translate-y-4">
-                            <div className="absolute top-0 right-0 bg-j-warn text-j-warn text-xs font-bold py-1 px-3 rounded-bl-xl rounded-tr-3xl uppercase tracking-widest">Mais Popular</div>
-                            <h3 className="text-2xl font-bold text-white mb-2 mt-4 text-left">Empresas & Geradoras</h3>
-                            <p className="text-green-100 text-left mb-6 min-h-[48px]">Ideal para estabelecimentos comerciais, grandes geradores e condomínios.</p>
-                            <div className="text-5xl font-extrabold text-white text-left mb-8">R$ 99<span className="text-lg text-green-200 font-normal">/mês</span></div>
-                            <ul className="space-y-4 mb-8 text-left text-green-50">
-                                <li className="flex items-center"><i className="fas fa-check text-j-warn mr-3"></i> Gestão de múltiplas rotas</li>
-                                <li className="flex items-center"><i className="fas fa-check text-j-warn mr-3"></i> Relatórios avançados ESG</li>
-                                <li className="flex items-center"><i className="fas fa-check text-j-warn mr-3"></i> Suporte prioritário</li>
-                                <li className="flex items-center"><i className="fas fa-check text-j-warn mr-3"></i> Selo Empresa Sustentável</li>
+                        {/* Cartão no verde da marca (texto pela cor "sobre o verde",
+                            que troca com o tema). Preço e botão mantidos por decisão
+                            do João em 28/10/2026. */}
+                        <div className="bg-j-tint text-j-tint-ink rounded-3xl p-8 relative transform md:-translate-y-4">
+                            <div className="absolute top-0 right-0 bg-j-card text-j-tint text-xs font-bold py-1 px-3 rounded-bl-xl rounded-tr-3xl uppercase tracking-widest">Mais Popular</div>
+                            <h3 className="text-2xl font-bold mb-2 mt-4 text-left">Empresas & Geradoras</h3>
+                            <p className="text-left mb-6 min-h-[48px]" style={{ opacity: 0.85 }}>Ideal para estabelecimentos comerciais, grandes geradores e condomínios.</p>
+                            <div className="text-5xl font-extrabold text-left mb-8" style={{ letterSpacing: '-0.03em' }}>R$ 99<span className="text-lg font-normal" style={{ opacity: 0.8 }}>/mês</span></div>
+                            <ul className="space-y-4 mb-8 text-left">
+                                <li className="flex items-center gap-3"><JIcon nome="check_circle" cheio style={{ fontSize: '1.25rem' }} /> Gestão de múltiplas rotas</li>
+                                <li className="flex items-center gap-3"><JIcon nome="check_circle" cheio style={{ fontSize: '1.25rem' }} /> Relatórios avançados ESG</li>
+                                <li className="flex items-center gap-3"><JIcon nome="check_circle" cheio style={{ fontSize: '1.25rem' }} /> Suporte prioritário</li>
+                                <li className="flex items-center gap-3"><JIcon nome="check_circle" cheio style={{ fontSize: '1.25rem' }} /> Selo Empresa Sustentável</li>
                             </ul>
-                            <button onClick={onRegisterClick} className="w-full py-4 rounded-xl bg-j-warn hover:opacity-90 text-j-warn font-bold transition-colors shadow-lg">Assinar Plano Empresa</button>
+                            <button onClick={onRegisterClick} className="j-btn j-btn--block bg-j-card text-j-tint">Assinar Plano Empresa</button>
                         </div>
                     </div>
                 </div>

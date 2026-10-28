@@ -253,7 +253,10 @@ const JSheet = ({ aberto = true, onFechar, titulo, subtitulo, tag, largura, roda
     }, [aberto]);
 
     if (!aberto) return null;
-    return (
+    // Portal no <body>: a folha não pode morar dentro de um ancestral com
+    // backdrop-filter ou transform (a faixa superior de vidro tem), que
+    // prenderia o position: fixed dela ao tamanho desse ancestral.
+    return ReactDOM.createPortal((
         <div className="j-cortina" onMouseDown={(e) => { if (fecharNaCortina && e.target === e.currentTarget && onFechar) onFechar(); }}>
             <div ref={folhaRef} className={`j-sheet ${largura ? 'j-sheet--' + largura : ''}`} role="dialog" aria-modal="true" aria-label={rotulo || (typeof titulo === 'string' ? titulo : undefined)} tabIndex={-1}>
                 <div className="j-sheet__alca" aria-hidden="true"></div>
@@ -270,7 +273,7 @@ const JSheet = ({ aberto = true, onFechar, titulo, subtitulo, tag, largura, roda
                 {rodape && <div className="j-sheet__rodape">{rodape}</div>}
             </div>
         </div>
-    );
+    ), document.body);
 };
 
 // Preço do lote em destaque (44 pt). O preço nunca encolhe nem vira

@@ -166,7 +166,7 @@ const DocumentosDaCompra = ({ coletaId, documentos, provedor, carregando, erro, 
                 sem que quem olhar o card perceba de cara, antes de ler
                 qualquer outra coisa. */}
             {eSimulado === true && avisoSimulacao && (
-                <div className="bg-j-warn text-j-warn px-4 py-3 rounded-xl border-2 border-j-warn mb-3">
+                <div className="bg-j-warn-bg text-j-warn px-4 py-3 rounded-xl border-2 border-j-warn mb-3">
                     <p className="font-bold text-sm flex items-center gap-2">
                         <i className="fas fa-triangle-exclamation"></i>
                         DOCUMENTOS SIMULADOS

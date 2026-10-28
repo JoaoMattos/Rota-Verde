@@ -4,7 +4,7 @@
 const DocumentViewer = ({ doc, onClose }) => {
     return (
         <div className="fixed inset-0 bg-j-dim bg-opacity-70 z-[1100] flex items-center justify-center p-4">
-            <div className="bg-j-card rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col">
+            <div className="j-dialogo w-full max-w-4xl h-[85vh] flex flex-col">
                 <div className="flex justify-between items-center p-4 border-b">
                     <h3 className="font-bold text-lg text-j-fg truncate">
                         <i className="fas fa-file-pdf text-j-bad mr-2"></i>{doc.nome}

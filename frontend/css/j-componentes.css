@@ -432,3 +432,36 @@ html .leaflet-control-attribution a { color: var(--j-blue); }
 @media (prefers-reduced-motion: reduce) {
   .j-cortina, .j-sheet, .j-toast, .j-tab, .j-pin { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Ponte para as telas antigas ----------
+   As telas que ainda montam botões e campos com classes do Tailwind (já
+   trocadas para as cores j-) ganham aqui a forma do app: botão de raio 14,
+   peso 600 e altura mínima de toque; campo com o fundo do cartão. Com
+   :where() a especificidade é zero, então qualquer classe da própria tela
+   continua mandando. */
+:where(html) :where(button[class*="bg-j-tint"], button[class*="bg-j-bad"], button[class*="bg-j-fill"], button[class*="bg-j-blue"])[class*="py-"]:not(.j-btn) {
+  border-radius: 14px; font-weight: 600; min-height: 2.75rem;
+}
+:where(html) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.j-field__input), select:not(.j-field__input), textarea:not(.j-field__input)) {
+  background-color: var(--j-card); color: var(--j-fg);
+}
+:where(html) :where(input, select, textarea):focus { outline: 2px solid var(--j-tint); outline-offset: 0; }
+
+/* Modal antigo aberto (cortina fixa .bg-j-dim): ele mora dentro do conteúdo,
+   num contexto de empilhamento abaixo da faixa superior e da barra de abas.
+   Enquanto ele estiver aberto, a faixa desce para baixo dele e a barra de
+   abas sai, para não cobrir o topo e o rodapé do modal. */
+html:has(.fixed.inset-0.bg-j-dim) .j-topo { z-index: 0; }
+html:has(.fixed.inset-0.bg-j-dim) .j-tabbar { display: none; }
+
+/* Modais antigos (pagamento, agendamento, compra concluída, perfil,
+   documento) com a pele do diálogo do app: vidro, raio 24, sem a sombra
+   pesada. O conteúdo e a ordem dos passos não mudaram. */
+.j-dialogo {
+  background: var(--j-glass-2); color: var(--j-fg);
+  backdrop-filter: blur(34px) saturate(180%); -webkit-backdrop-filter: blur(34px) saturate(180%);
+  border: 1px solid var(--j-glass-line); border-radius: 24px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45);
+  animation: j-aparece-dialogo 220ms ease-out;
+}
+.j-dialogo .bg-j-card { background: var(--j-cell); }

@@ -77,11 +77,11 @@ const AgendamentoModal = ({ isOpen, onClose, coletaId, onAgendado }) => {
 
     return (
         <div className="fixed inset-0 bg-j-dim bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-j-card rounded-xl max-w-lg w-full max-h-[80vh] overflow-y-auto">
+            <div className="j-dialogo max-w-lg w-full max-h-[80vh] overflow-y-auto">
                 <div className="p-6">
                     <div className="flex justify-between items-center mb-4">
                         <h3 className="text-xl font-bold text-j-fg ">Escolha a Data e Horário</h3>
-                        <button onClick={onClose} className="text-j-fg2 hover:text-j-fg2 text-2xl">&times;</button>
+                        <button onClick={onClose} aria-label="Fechar" className="j-circ"><JIcon nome="close" /></button>
                     </div>
 
                     <p className="text-sm text-j-fg2 mb-4">

@@ -103,9 +103,9 @@ const EditProfileModal = ({ isOpen, onClose, onSave, currentUser }) => {
 
     return (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-j-dim bg-opacity-50 transition-opacity p-4">
-            <Card className="w-full max-w-lg mx-auto relative max-h-[95vh] overflow-y-auto">
+            <Card className="j-dialogo w-full max-w-lg mx-auto relative max-h-[95vh] overflow-y-auto">
                 <h2 className="text-2xl font-bold text-j-fg mb-6">Editar Perfil</h2>
-                <button onClick={onClose} className="absolute top-4 right-4 text-j-fg2 hover:text-j-fg2 text-2xl" disabled={isLoading}>&times;</button>
+                <button onClick={onClose} aria-label="Fechar" className="absolute top-4 right-4 j-circ" disabled={isLoading}><JIcon nome="close" /></button>
                 {error && <p className="bg-j-bad-bg text-j-bad p-3 rounded-xl mb-4 text-center">{error}</p>}
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div><label className="block text-sm font-medium text-j-fg mb-1">Nome Completo</label><input type="text" required className="w-full px-4 py-3 border rounded-xl" value={fullName} onChange={e => setFullName(e.target.value)} /></div>

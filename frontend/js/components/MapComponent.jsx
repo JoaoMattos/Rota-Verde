@@ -36,14 +36,35 @@ const agruparColetasPorVendedor = (coletas) => {
     return grupos;
 };
 
-const MapComponent = ({ coletas, onGrupoClick }) => {
+// Pino do design J (JPin do app): círculo verde da marca com borda branca de
+// 3 px e o número de ofertas da empresa — ou, quando há uma só, o ícone do
+// material dela. O selecionado cresce para 48 px e ganha o halo. Substitui o
+// pino azul padrão do Leaflet e o contador em tooltip (rv-contador-ofertas).
+//
+// É um divIcon: HTML puro, pintado pelos tokens (css/j-componentes.css), e
+// fica no painel de marcadores, fora do filtro de inversão do tema escuro.
+const iconeDoPino = (grupo, selecionado) => {
+    const tamanho = selecionado ? 48 : 38;
+    const conteudo = grupo.length > 1
+        ? String(grupo.length > 99 ? '99+' : grupo.length)
+        : `<span class="j-ico">${materialJ((grupo[0].materiais || [])[0]).icone}</span>`;
+    return L.divIcon({
+        className: 'j-pin-icone',
+        html: `<div class="j-pin ${selecionado ? 'j-pin--sel' : ''}">${conteudo}</div>`,
+        iconSize: [tamanho, tamanho],
+        iconAnchor: [tamanho / 2, tamanho / 2]
+    });
+};
+
+const MapComponent = ({ coletas, onGrupoClick, grupoSelecionado }) => {
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);
 
     useEffect(() => {
         if (mapContainerRef.current && !mapRef.current) {
             mapRef.current = L.map(mapContainerRef.current, { zoomControl: false }).setView([-19.9167, -43.9345], 12);
-            L.control.zoom({ position: 'topleft' }).addTo(mapRef.current);
+            // Zoom no canto direito: o canto esquerdo é do painel de ofertas.
+            L.control.zoom({ position: 'topright' }).addTo(mapRef.current);
             // O basemap do CARTO passou a exigir chave e carimbava "API KEY REQUIRED"
             // sobre cada tile. O tile padrao do OpenStreetMap e livre e dispensa chave.
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }).addTo(mapRef.current);
@@ -61,31 +82,25 @@ const MapComponent = ({ coletas, onGrupoClick }) => {
             // todas continuam alcançáveis pela lista, cada uma com o próprio
             // endereço escrito.
             const { latitude, longitude } = grupo[0];
+            const selecionado = chave === grupoSelecionado;
             const marker = L.marker([latitude, longitude], {
+                icon: iconeDoPino(grupo, selecionado),
+                zIndexOffset: selecionado ? 1000 : 0,
                 title: grupo.length > 1
                     ? `${grupo[0].company_name || 'Empresa'} — ${grupo.length} ofertas`
                     : (grupo[0].company_name || 'Oferta'),
+                alt: grupo.length > 1
+                    ? `${grupo[0].company_name || 'Empresa'}, ${grupo.length} ofertas`
+                    : `${grupo[0].company_name || 'Empresa'}, 1 oferta`,
+                keyboard: true
             }).addTo(mapRef.current);
-
-            // O contador é um tooltip permanente, e não um ícone próprio: o
-            // marcador continua sendo o pino padrão, e o tooltip do Leaflet não
-            // intercepta o clique.
-            if (grupo.length > 1) {
-                marker.bindTooltip(String(grupo.length), {
-                    permanent: true,
-                    direction: 'top',
-                    // O pino padrao ja ancora o tooltip no alto, a direita da
-                    // cabeca. Descer um pouco faz o numero encostar no pino, como
-                    // um selo, em vez de flutuar solto sobre o mapa.
-                    offset: [0, 8],
-                    className: 'rv-contador-ofertas',
-                });
-            }
 
             marker.on('click', () => { if (onGrupoClick) onGrupoClick(chave); });
         });
         setTimeout(() => mapRef.current?.invalidateSize(), 0);
-    }, [coletas, onGrupoClick]);
+    }, [coletas, onGrupoClick, grupoSelecionado]);
 
-    return <div ref={mapContainerRef} style={{ height: '100%', width: '100%', borderRadius: '0.75rem' }} />;
+    // O mapa ocupa a área toda, sem cantos: no app ele é a "casa", e o
+    // conteúdo aparece em painéis de vidro por cima dele.
+    return <div ref={mapContainerRef} style={{ height: '100%', width: '100%' }} />;
 };
