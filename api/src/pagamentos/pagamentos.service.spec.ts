@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PagamentosService } from './pagamentos.service';
 import { ProvedorSimulado } from './provedores/provedor-simulado';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 
 /**
  * Cobre o que o pagamento promete: o portão do processo (não se cobra antes de
@@ -21,6 +22,11 @@ describe('PagamentosService', () => {
   let eventos: any[];
   let notificacoes: any[];
   let compras: any;
+  let documentos: any;
+  // Dublê do registro de eventos na conversa. É reconstruído a cada teste,
+  // como os de compras e documentos, para que a contagem de chamadas de um
+  // teste não vaze para o seguinte.
+  let mensagensSistema: any;
 
   const novaColeta = (extra: any = {}) => ({
     id: 1,
@@ -87,6 +93,12 @@ describe('PagamentosService', () => {
         return data;
       }),
     },
+    // Lido por NotificacoesService.criarSeQuiser antes de gravar.
+    // `preferencias: null` = conta que nunca abriu Configurações = tudo
+    // ligado, que é o que estes testes assumem.
+    usuario: {
+      findUnique: jest.fn(async () => ({ preferencias: null })),
+    },
     // O dublê roda o corpo da transação contra ele mesmo. Não simula
     // isolamento — quem garante a exclusividade de verdade é o índice
     // `uk_pagamento_vivo`, e o que se testa aqui é o tratamento do P2002 que
@@ -103,7 +115,27 @@ describe('PagamentosService', () => {
       registrarTransacaoDoPagamento: jest.fn(async () => ({ id: 1 })),
       criarCardTransporte: jest.fn(async () => ({ id: 1 })),
     };
-    service = new PagamentosService(prisma, new ProvedorSimulado(), compras);
+    // O dublê de documentos é reconstruído a cada teste, como o de compras:
+    // os testes que o fazem estourar não podem vazar para os seguintes.
+    documentos = {
+      emitirPorPagamento: jest.fn(async () => undefined),
+    };
+    mensagensSistema = {
+      registrar: jest.fn(async () => undefined),
+    };
+    // O serviço de notificação entra REAL, rodando contra o mesmo dublê de
+    // Prisma, e não como mais um `jest.fn`. A partir da issue #31 é ele quem
+    // decide se a notificação é gravada, consultando a preferência do
+    // usuário; um dublê aqui provaria só que o pagamento pediu a criação, e
+    // os testes deste arquivo afirmam que a notificação EXISTE.
+    service = new PagamentosService(
+      prisma,
+      new ProvedorSimulado(),
+      compras,
+      documentos,
+      mensagensSistema,
+      new NotificacoesService(prisma as any),
+    );
   });
 
   it('publica o provedor ativo com a advertência de simulação', () => {
@@ -384,6 +416,9 @@ describe('PagamentosService', () => {
       prisma,
       provedorReal,
       compras,
+      documentos,
+      mensagensSistema,
+      new NotificacoesService(prisma as any),
     );
 
     await expect(
@@ -433,6 +468,172 @@ describe('PagamentosService', () => {
     expect(notificacoes.map((n) => n.tipo)).not.toContain(
       'pagamento_confirmado',
     );
+  });
+
+  // ============================================================
+  // O ENGATE DA EMISSÃO DOCUMENTAL
+  // ============================================================
+  //
+  // A regra aqui é o AVESSO da de cima, e é por isso que estes testes existem
+  // logo em seguida: a contrapartida financeira DEVE derrubar o pagamento
+  // quando falha; a emissão dos documentos NÃO PODE, nunca.
+
+  it('o Pix confirmado manda emitir os documentos, com o pagamento da vez', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    await service.confirmarSimulado(p.id, 20);
+
+    expect(documentos.emitirPorPagamento).toHaveBeenCalledTimes(1);
+    expect(documentos.emitirPorPagamento.mock.calls[0][0]).toMatchObject({
+      id: p.id,
+      coletaId: 1,
+      compradorId: 20,
+      vendedorId: 10,
+      // A modalidade congelada na cobrança, que é a que decide se há frete no
+      // documento e quem é o transportador do manifesto.
+      tipoLogistica: 'terceirizada',
+    });
+  });
+
+  it('o cartão aprovado na hora também manda emitir: são dois caminhos, um engate', async () => {
+    // Este é o caminho que se perderia se a emissão estivesse pendurada em
+    // `confirmarSimulado` em vez de na contrapartida. O sintoma seria "a
+    // compra paga no cartão não tem nota", e demoraria a aparecer.
+    await service.criar(1, 20, { meio: 'credito', cartaoTeste: 'aprovado' });
+
+    expect(documentos.emitirPorPagamento).toHaveBeenCalledTimes(1);
+  });
+
+  it('cobrança que não entrou em custódia não emite documento nenhum', async () => {
+    await service.criar(1, 20, { meio: 'pix' });
+
+    // Pix aberto e não compensado: não há venda documentável ainda.
+    expect(documentos.emitirPorPagamento).not.toHaveBeenCalled();
+  });
+
+  it('emissão que estoura NÃO derruba o pagamento do comprador', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    // O `DocumentosService` promete não lançar. Aqui a promessa é quebrada de
+    // propósito, porque é exatamente disso que o try/catch da contrapartida
+    // protege: órgão fora do ar não pode estornar quem pagou.
+    documentos.emitirPorPagamento.mockRejectedValueOnce(
+      new Error('SEFAZ fora do ar'),
+    );
+
+    const atualizado = await service.confirmarSimulado(p.id, 20);
+
+    expect(atualizado.situacao).toBe('em_custodia');
+    expect(pagamentos[0].situacao).toBe('em_custodia');
+    expect(notificacoes.map((n) => n.tipo)).toContain('pagamento_confirmado');
+  });
+
+  it('a emissão é a última da contrapartida: comissão e transporte vêm antes', async () => {
+    const ordem: string[] = [];
+
+    compras.registrarTransacaoDoPagamento.mockImplementationOnce(async () => {
+      ordem.push('comissao');
+      return { id: 1 };
+    });
+    compras.criarCardTransporte.mockImplementationOnce(async () => {
+      ordem.push('transporte');
+      return { id: 1 };
+    });
+    documentos.emitirPorPagamento.mockImplementationOnce(async () => {
+      ordem.push('documentos');
+    });
+
+    const p = await service.criar(1, 20, { meio: 'pix' });
+    await service.confirmarSimulado(p.id, 20);
+
+    // Se um dia a emissão passar a lançar, o que já foi gravado precisa ser o
+    // que não pode faltar do lado do dinheiro.
+    expect(ordem).toEqual(['comissao', 'transporte', 'documentos']);
+  });
+
+  // ============================================================
+  // O MARCO DO PAGAMENTO NA CONVERSA
+  // ============================================================
+
+  it('a entrada em custódia escreve o marco na conversa da coleta', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    await service.confirmarSimulado(p.id, 20);
+
+    expect(mensagensSistema.registrar).toHaveBeenCalledTimes(1);
+    const [coletaId, evento, texto, atorId] =
+      mensagensSistema.registrar.mock.calls[0];
+    expect(coletaId).toBe(1);
+    expect(evento).toBe('pagamento_confirmado');
+    expect(atorId).toBe(20);
+    // O texto é lido por gente dentro do chat: tem de dizer o que aconteceu
+    // sem jargão e sem nome de método.
+    expect(texto).toMatch(/pagamento/i);
+    expect(texto).not.toMatch(/custodia|custódia|em_custodia/i);
+  });
+
+  it('cobrança que não entrou em custódia não escreve nada na conversa', async () => {
+    await service.criar(1, 20, { meio: 'pix' });
+
+    // Pix aberto e não compensado: ninguém pagou ainda, e anunciar pagamento
+    // no chat seria mentir para as duas partes.
+    expect(mensagensSistema.registrar).not.toHaveBeenCalled();
+  });
+
+  /**
+   * A ORDEM IMPORTA, E ESTE É O TESTE QUE A PRENDE.
+   *
+   * O marco do pagamento é registrado ANTES da emissão documental, e não
+   * depois, porque a emissão escreve o próprio evento na MESMA conversa e a
+   * ordem das linhas do chat é a ordem dos ids. Invertido, o comprador leria
+   * "documentos emitidos" acima de "pagamento confirmado" — a história ao
+   * contrário.
+   *
+   * Sem este teste, mover a chamada duas linhas para baixo continuaria
+   * compilando, continuaria passando em tudo, e só seria notado por alguém
+   * olhando a tela.
+   */
+  it('o marco do pagamento é registrado antes da emissão dos documentos', async () => {
+    const ordem: string[] = [];
+
+    compras.registrarTransacaoDoPagamento.mockImplementationOnce(async () => {
+      ordem.push('comissao');
+      return { id: 1 };
+    });
+    compras.criarCardTransporte.mockImplementationOnce(async () => {
+      ordem.push('transporte');
+      return { id: 1 };
+    });
+    mensagensSistema.registrar.mockImplementationOnce(async () => {
+      ordem.push('chat');
+    });
+    documentos.emitirPorPagamento.mockImplementationOnce(async () => {
+      ordem.push('documentos');
+    });
+
+    const p = await service.criar(1, 20, { meio: 'pix' });
+    await service.confirmarSimulado(p.id, 20);
+
+    expect(ordem).toEqual(['comissao', 'transporte', 'chat', 'documentos']);
+  });
+
+  it('falha ao escrever na conversa NÃO derruba o pagamento do comprador', async () => {
+    const p = await service.criar(1, 20, { meio: 'pix' });
+
+    // `registrar` promete não lançar. A promessa é quebrada de propósito: é
+    // disso que o try de `registrarNaConversa` protege. Um recado no chat não
+    // pode estornar quem pagou.
+    mensagensSistema.registrar.mockRejectedValueOnce(
+      new Error('banco fora do ar'),
+    );
+
+    const atualizado = await service.confirmarSimulado(p.id, 20);
+
+    expect(atualizado.situacao).toBe('em_custodia');
+    expect(pagamentos[0].situacao).toBe('em_custodia');
+    // E o que vem DEPOIS dela no fluxo continua acontecendo: uma falha do chat
+    // não pode engolir a emissão dos documentos junto.
+    expect(documentos.emitirPorPagamento).toHaveBeenCalledTimes(1);
   });
 
   it('o transporte segue a modalidade congelada na cobrança, não a da coleta', async () => {

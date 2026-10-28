@@ -36,7 +36,7 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
         return (
             <button
                 onClick={() => setMinimizado(false)}
-                className="fixed bottom-4 right-4 z-40 flex items-center gap-2 bg-white border border-purple-200 shadow-lg rounded-full pl-3 pr-4 py-2 hover:bg-purple-50"
+                className="fixed bottom-4 right-4 z-40 flex items-center gap-2 bg-white dark:bg-gray-800 border border-purple-200 shadow-lg rounded-full pl-3 pr-4 py-2 hover:bg-purple-50"
                 title="Aguardando transportadora"
             >
                 <span className="relative flex h-2.5 w-2.5">
@@ -54,7 +54,7 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
     return (
         <div
             style={{ maxWidth: 'calc(100vw - 2rem)' }}
-            className="fixed bottom-4 right-4 z-40 w-80 bg-white border border-purple-200 rounded-xl shadow-xl overflow-hidden">
+            className="fixed bottom-4 right-4 z-40 w-80 bg-white dark:bg-gray-800 border border-purple-200 rounded-xl shadow-xl overflow-hidden">
             <div className="flex items-center justify-between bg-purple-600 text-white px-4 py-2.5">
                 <div className="flex items-center gap-2">
                     <i className="fas fa-truck"></i>
@@ -76,11 +76,11 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
                     transportadoras a encontram lá. Ninguém é avisado um a um.
                     Dizer "enviada" faz o comprador esperar por um telefone que
                     não vai tocar. */}
-                <p className="text-sm text-gray-700">
+                <p className="text-sm text-gray-700 dark:text-gray-300">
                     O pagamento está em custódia e a viagem já está publicada para as
                     transportadoras. Assim que uma aceitar, a compra anda sozinha.
                 </p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                     Pode continuar usando o sistema normalmente: este aviso não trava nada.
                 </p>
 
@@ -93,10 +93,10 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
                                 onClick={() => onAbrirCompra && onAbrirCompra(id)}
                                 className="w-full text-left border rounded-lg px-3 py-2 hover:bg-purple-50 hover:border-purple-300"
                             >
-                                <p className="text-sm font-medium text-gray-800 truncate">
+                                <p className="text-sm font-medium text-gray-800 dark:text-gray-100 truncate">
                                     {compra.empresa || compra.cliente || 'Compra'}
                                 </p>
-                                <p className="text-xs text-gray-500 truncate">
+                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                                     {compra.address || 'Endereço não informado'}
                                 </p>
                             </button>
@@ -105,7 +105,7 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
                 </div>
 
                 <div className="flex items-center justify-between pt-1 border-t">
-                    <span className="text-xs text-gray-400">Verificado às {horaVerificacao}</span>
+                    <span className="text-xs text-gray-400 dark:text-gray-500">Verificado às {horaVerificacao}</span>
                     {onAtualizarAgora && (
                         <button
                             onClick={onAtualizarAgora}

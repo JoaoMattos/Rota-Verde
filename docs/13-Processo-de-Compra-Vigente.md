@@ -145,3 +145,27 @@ rota do participante.
 | **Pagamento real** | ⛔ |
 | **Comissão 1+1+1** | ⛔ |
 | Lista lateral do chat com selo | ⛔ |
+
+## Status do pedido (rastreio no painel de administração)
+
+> Acrescentado em 24/10/2026. Cada compra fechada vira um **pedido** com
+> número sequencial (`PED-000001`), e o status dele acompanha o fluxo acima.
+> A coleta é o anúncio; o pedido é a compra. Uma coleta volta ao mercado
+> quando a compra é desfeita, então pode ter vários pedidos ao longo do
+> tempo, mas só um aberto por vez.
+
+| Status | Etapa do diagrama | Quando |
+|---|---|---|
+| Aguardando agendamento | Preço aceito → escolha da data e hora | O preço fechou (fixo aceito ou proposta aceita) |
+| Aguardando aceite do vendedor | O vendedor aceitou a compra? | Data, hora e transporte escolhidos; prazo de 48 h |
+| Aguardando pagamento | Pagamento | O vendedor aceitou |
+| Aguardando transportadora | Card de transporte | Pago, frete terceirizado sem transportadora (só nessa modalidade) |
+| Pronto para coleta | Finalização da entrega | Pago e com transporte definido |
+| Em transporte | Finalização da entrega | O material saiu |
+| Concluído | Compra concluída | Recebimento confirmado com foto; pagamento liberado ao vendedor |
+| Cancelado | Volta ao início | Desistência, recusa do vendedor, prazo vencido ou cancelamento |
+
+O status **não é escrito à mão**: é derivado do estado real da coleta, do
+pagamento e do frete (`api/src/pedidos/fluxo.ts`) e gravado a cada mudança,
+com histórico em `pedido_evento`. Tabelas criadas por
+`backend/db/migration-pedido.sql`.

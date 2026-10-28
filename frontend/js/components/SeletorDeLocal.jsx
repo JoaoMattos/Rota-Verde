@@ -71,10 +71,13 @@ const SeletorDeLocal = ({ cep, onConfirmar, valorInicial }) => {
             .then(r => (r.ok ? r.json() : null))
             .then(d => {
                 if (cancelado) return;
-                // lat e lng chegam como texto.
-                const lat = d && parseFloat(d.lat);
-                const lng = d && parseFloat(d.lng);
-                if (isFinite(lat) && isFinite(lng)) {
+                // lat e lng chegam como texto. CEP que a AwesomeAPI não conhece
+                // volta 404 e chega aqui como null; o isFinite global converte
+                // null em 0 e aprovava {lat: null}, que derrubava a tela inteira
+                // no toFixed abaixo. Number.isFinite não converte nada.
+                const lat = d ? parseFloat(d.lat) : NaN;
+                const lng = d ? parseFloat(d.lng) : NaN;
+                if (Number.isFinite(lat) && Number.isFinite(lng)) {
                     setPosicao({ lat, lng });
                     setAviso('Confira se o pino está no lugar certo e arraste se precisar.');
                 } else {
@@ -122,31 +125,31 @@ const SeletorDeLocal = ({ cep, onConfirmar, valorInicial }) => {
         <div className="border rounded-lg overflow-hidden">
             <div ref={containerRef} style={{ height: '280px', width: '100%' }} />
 
-            <div className="p-3 bg-gray-50 border-t space-y-2">
-                {carregando && <p className="text-xs text-gray-500">Localizando...</p>}
+            <div className="p-3 bg-gray-50 dark:bg-gray-900 border-t space-y-2">
+                {carregando && <p className="text-xs text-gray-500 dark:text-gray-400">Localizando...</p>}
                 {aviso && (
-                    <p className={`text-xs ${confirmado ? 'text-green-700' : 'text-gray-600'}`}>{aviso}</p>
+                    <p className={`text-xs ${confirmado ? 'text-green-700 dark:text-green-300' : 'text-gray-600 dark:text-gray-300'}`}>{aviso}</p>
                 )}
 
                 <div className="flex gap-2 flex-wrap">
                     <button type="button" onClick={usarMinhaLocalizacao}
-                        className="px-3 py-2 text-xs border border-gray-300 rounded-lg hover:bg-white">
+                        className="px-3 py-2 text-xs border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-white dark:hover:bg-gray-700">
                         Usar minha localização
                     </button>
                     <button type="button" onClick={confirmar} disabled={!posicao || confirmado}
                         className={`px-3 py-2 text-xs rounded-lg font-semibold ${
                             confirmado
-                                ? 'bg-green-100 text-green-800 border border-green-300'
+                                ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-300 border border-green-300'
                                 : posicao
                                     ? 'bg-green-600 text-white hover:bg-green-700'
-                                    : 'bg-gray-200 text-gray-400'
+                                    : 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500'
                         }`}>
                         {confirmado ? 'Localização confirmada' : 'Confirmar esta localização'}
                     </button>
                 </div>
 
                 {posicao && (
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-gray-400 dark:text-gray-500">
                         {posicao.lat.toFixed(5)}, {posicao.lng.toFixed(5)}
                     </p>
                 )}

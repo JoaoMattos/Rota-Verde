@@ -5,10 +5,64 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
 
 @Injectable()
 export class TransporteService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // SEM forwardRef: MensagensModule não importa módulo nenhum, então não há
+    // ciclo possível com transporte. Mesmo critério já escrito em
+    // coletas.module.ts.
+    private readonly mensagensSistema: MensagensSistemaService,
+    // SEM forwardRef pela mesma razão, e ela foi conferida e não assumida:
+    // NotificacoesModule também não tem array `imports`. O acesso dele ao
+    // Prisma vem de PrismaModule, que é `@Global`.
+    private readonly notificacoes: NotificacoesService,
+  ) {}
+
+  /**
+   * A mesma linha de conversa para os DOIS jeitos de fechar o frete.
+   *
+   * São dois caminhos — a transportadora aceita o card de preço fixo
+   * (`aceitarFixo`) e o comprador aceita a contraproposta dela
+   * (`aceitarPropostaFrete`) — e para quem lê a conversa o desfecho é
+   * idêntico: existe transportadora designada. Escrever o texto em dois
+   * lugares é como os dois textos começam a divergir.
+   *
+   * VALE REGISTRAR UM EFEITO COLATERAL BOM: é este carimbo de
+   * `coleta.transportadoraId` que faz a transportadora VIRAR participante da
+   * conversa, porque `coletaDoParticipante` aceita gerador, comprador ou
+   * transportadora. Então esta mensagem é, na prática, também a apresentação
+   * dela — e por isso o texto diz que ela passa a acompanhar por aqui.
+   */
+  private async anunciarTransporteContratado(
+    coletaId: number,
+    // Aceita nulo em vez de um `?? 0` no chamador: id zero não existe em
+    // usuário nenhum e gravaria um ator falso na linha da conversa. Sem ator
+    // é a verdade — a mensagem continua valendo.
+    transportadoraId: number | null,
+  ) {
+    // O try existe embora `registrar` JÁ prometa nunca lançar. A promessa é do
+    // outro serviço e pode ser quebrada numa refatoração distante daqui; o
+    // efeito de quebrá-la seria devolver erro à transportadora depois de o
+    // frete JÁ estar fechado no banco — ela veria falha numa operação que deu
+    // certo, e o comprador ficaria sem saber que há transporte. Mesmo
+    // raciocínio já escrito em pagamentos.service.ts sobre a emissão de
+    // documentos.
+    try {
+      await this.mensagensSistema.registrar(
+        coletaId,
+        'transporte_contratado',
+        'Transporte contratado. A transportadora designada passa a acompanhar esta conversa e combina por aqui a retirada do material.',
+        transportadoraId,
+      );
+    } catch {
+      // Intencionalmente engolido: quem registra a falha no log é o próprio
+      // MensagensSistemaService.
+    }
+  }
 
   // ============================================================
   // LISTAR CARDS DE TRANSPORTE DISPONÍVEIS (visão transportadora)
@@ -88,6 +142,14 @@ export class TransporteService {
     });
 
     await this.carimbarTransportadoraNaTransacao(proposta.coletaId, transportadoraId);
+
+    // Logo após o carimbo, e ANTES das notificações: o efeito principal (a
+    // transportadora na coleta e na transação) já está gravado, e assim uma
+    // falha em `criarNotificacao` não leva junto o registro da conversa.
+    await this.anunciarTransporteContratado(
+      dadosDaProposta(proposta).coletaId,
+      transportadoraId,
+    );
 
     // Notificar comprador (solicitante)
     await this.criarNotificacao(
@@ -226,6 +288,13 @@ export class TransporteService {
       proposta.transportadoraId,
     );
 
+    // Mesma posição e mesma razão do outro caminho, em `aceitarFixo`.
+    const dados = dadosDaProposta(proposta);
+    await this.anunciarTransporteContratado(
+      dados.coletaId,
+      dados.transportadoraId,
+    );
+
     // Notificar transportadora
     await this.criarNotificacao(
       proposta.transportadoraId,
@@ -355,6 +424,14 @@ export class TransporteService {
     return proposta;
   }
 
+  /**
+   * DELEGA para `NotificacoesService.criarSeQuiser` (issue #31).
+   *
+   * Este método era uma cópia literal do mesmo `prisma.notificacao.create`
+   * que existia em compras, pagamentos e documentos. Agora ele é só a ponte,
+   * e a assinatura ficou IGUAL de propósito: nenhuma das chamadas deste
+   * arquivo mudou.
+   */
   private async criarNotificacao(
     usuarioId: number,
     tipo: string,
@@ -362,14 +439,30 @@ export class TransporteService {
     mensagem: string,
     dados?: any,
   ) {
-    await this.prisma.notificacao.create({
-      data: {
-        usuarioId,
-        tipo: tipo as any,
-        titulo,
-        mensagem,
-        dados: dados || null,
-      },
-    });
+    await this.notificacoes.criarSeQuiser(
+      usuarioId,
+      tipo,
+      titulo,
+      mensagem,
+      dados,
+    );
   }
+}
+
+/**
+ * Lê os dois campos da proposta com TIPO, em vez de direto do `any`.
+ *
+ * Os métodos deste arquivo recebem `proposta: any`, herdado de quando não
+ * havia tipo gerado. Ler `proposta.coletaId` direto devolve `any` e leva esse
+ * `any` para dentro de uma função que espera `number`: o compilador para de
+ * conferir justamente no ponto em que um `undefined` viraria uma mensagem
+ * escrita na conversa da coleta errada.
+ *
+ * Isto não converte nada em tempo de execução — é só um recorte de tipo sobre
+ * o que já está ali. Foi acrescentado para não AUMENTAR a dívida de `any` do
+ * arquivo; o conserto de verdade é tipar `proposta` na origem, em
+ * `getProposta`, e isso é maior do que este lote.
+ */
+function dadosDaProposta(proposta: unknown) {
+  return proposta as { coletaId: number; transportadoraId: number | null };
 }

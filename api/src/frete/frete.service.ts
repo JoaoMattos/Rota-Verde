@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { paraCentavos, paraReais } from '../comum/calculo-financeiro';
+import { pesoDaQuantidade } from './peso-da-quantidade';
 
 /**
  * ATENÇÃO AO QUE ESTES NÚMEROS SÃO.
@@ -37,7 +38,10 @@ export const PARAMETROS_FRETE = {
   custoPorKg: 0.08,
   piso: 30.0,
   multiplo: 5.0,
-  /** Peso assumido por material quando o vendedor não informou nenhum. */
+  /**
+   * Peso assumido por material quando o vendedor não informou nenhum — nem no
+   * campo do material, nem em quilos na quantidade aproximada.
+   */
   pesoPadraoKg: 100,
 } as const;
 
@@ -71,6 +75,11 @@ export interface MaterialParaSugestao {
 export interface EntradaSugestaoFrete {
   materiais: MaterialParaSugestao[];
   cepOrigem?: string | null;
+  /**
+   * O texto livre de "Quantidade aproximada" do card ("Aprox. 50kg"). Quando
+   * traz peso, é ele que pesa os materiais sem peso próprio. Ver `sugerir`.
+   */
+  quantidadeEstimada?: string | null;
 }
 
 export interface ItemMemoriaFrete {
@@ -102,6 +111,11 @@ export interface MemoriaFrete {
   origemDosParametros: string;
   /** Informado pelo vendedor e não usado na conta. Ver o DTO. */
   cepOrigem: string | null;
+  /**
+   * O peso que deu para ler da quantidade aproximada, em kg, ou `null` quando
+   * o texto não trouxe peso. Só entra na conta para os materiais sem peso.
+   */
+  pesoDaQuantidadeKg: number | null;
 }
 
 export interface SugestaoFreteResposta {
@@ -165,32 +179,55 @@ export class FreteService {
    */
   sugerir(entrada: EntradaSugestaoFrete): SugestaoFreteResposta {
     const materiais = Array.isArray(entrada?.materiais) ? entrada.materiais : [];
+    const pesoDaQuantidadeKg = pesoDaQuantidade(entrada?.quantidadeEstimada);
 
-    let pesoTotalKg = 0;
-    let semPeso = 0;
+    const lidos = materiais.map((material) => {
+      const categoria = String(material?.categoria ?? 'outro');
+      const informado = Number(material?.quantidadeEstimadaKg);
+      return {
+        categoria,
+        // Categoria fora da tabela cai no fator neutro em vez de derrubar a
+        // sugestão. Pela rota HTTP o DTO já barra o valor inválido; a rede de
+        // segurança é para a chamada direta, feita na criação da coleta.
+        fator: FATORES_CATEGORIA[categoria] ?? FATOR_PADRAO,
+        pesoKg: Number.isFinite(informado) && informado > 0 ? informado : null,
+      };
+    });
+    const somaInformadaKg = lidos.reduce((soma, m) => soma + (m.pesoKg ?? 0), 0);
+    const semPesoProprio = lidos.filter((m) => m.pesoKg === null).length;
+
+    // O peso do material vale mais que a quantidade aproximada, que é do card
+    // inteiro. Ela entra para os materiais sem peso próprio: eles dividem o que
+    // sobra do total escrito ali depois de descontado o que já foi informado.
+    // Pergunta sem material nenhum é uma pergunta sem peso informado e recebe o
+    // mesmo tratamento; pela rota HTTP o DTO não deixa chegar aqui vazia.
+    const faltaPeso = semPesoProprio > 0 || materiais.length === 0;
+    const usouQuantidade = faltaPeso && pesoDaQuantidadeKg !== null;
+    const semPeso = usouQuantidade ? 0 : materiais.length === 0 ? 1 : semPesoProprio;
+
+    let pesoTotalKg: number;
+    let pesoDeQuemNaoTem: number;
+    if (usouQuantidade) {
+      pesoTotalKg = Math.max(pesoDaQuantidadeKg, somaInformadaKg);
+      pesoDeQuemNaoTem =
+        semPesoProprio > 0
+          ? Math.round(((pesoTotalKg - somaInformadaKg) / semPesoProprio) * 1000) / 1000
+          : 0;
+    } else {
+      pesoDeQuemNaoTem = PARAMETROS_FRETE.pesoPadraoKg;
+      pesoTotalKg = somaInformadaKg + semPeso * PARAMETROS_FRETE.pesoPadraoKg;
+    }
+
     let fatorAplicado: number | null = null;
     let categoriaDoFator: string | null = null;
     const fatoresConsiderados: MemoriaFrete['fatoresConsiderados'] = [];
 
-    for (const material of materiais) {
-      const categoria = String(material?.categoria ?? 'outro');
-
-      // Categoria fora da tabela cai no fator neutro em vez de derrubar a
-      // sugestão. Pela rota HTTP o DTO já barra o valor inválido; a rede de
-      // segurança é para a chamada direta, feita na criação da coleta.
-      const fator = FATORES_CATEGORIA[categoria] ?? FATOR_PADRAO;
-
-      const informado = Number(material?.quantidadeEstimadaKg);
-      const temPeso = Number.isFinite(informado) && informado > 0;
-      if (!temPeso) semPeso += 1;
-      const pesoKg = temPeso ? informado : PARAMETROS_FRETE.pesoPadraoKg;
-
-      pesoTotalKg += pesoKg;
+    for (const { categoria, fator, pesoKg } of lidos) {
       fatoresConsiderados.push({
         categoria,
         fator,
-        pesoKg,
-        pesoEstimado: !temPeso,
+        pesoKg: pesoKg ?? pesoDeQuemNaoTem,
+        pesoEstimado: pesoKg === null && !usouQuantidade,
       });
 
       // Vale o MAIOR fator da carga, nunca a média: o caminhão que leva papel e
@@ -200,14 +237,6 @@ export class FreteService {
         fatorAplicado = fator;
         categoriaDoFator = categoria;
       }
-    }
-
-    // Pergunta sem material nenhum é uma pergunta sem peso informado, e recebe o
-    // mesmo tratamento: peso padrão e aviso. Pela rota HTTP o DTO não deixa
-    // chegar aqui vazio.
-    if (materiais.length === 0) {
-      pesoTotalKg = PARAMETROS_FRETE.pesoPadraoKg;
-      semPeso = 1;
     }
 
     const fator = fatorAplicado ?? FATOR_PADRAO;
@@ -240,7 +269,9 @@ export class FreteService {
 
     const detalhePeso = estimouPeso
       ? `${emNumero(pesoTotalKg)} kg (com peso estimado)`
-      : `${emNumero(pesoTotalKg)} kg`;
+      : usouQuantidade
+        ? `${emNumero(pesoTotalKg)} kg (da quantidade aproximada)`
+        : `${emNumero(pesoTotalKg)} kg`;
 
     const memoria: MemoriaFrete = {
       itens: [
@@ -279,6 +310,7 @@ export class FreteService {
       parametros: { ...PARAMETROS_FRETE },
       origemDosParametros: ORIGEM_DOS_PARAMETROS,
       cepOrigem: entrada?.cepOrigem ?? null,
+      pesoDaQuantidadeKg,
     };
 
     const resposta: SugestaoFreteResposta = {
@@ -292,11 +324,18 @@ export class FreteService {
         semPeso === 1
           ? '1 material está sem peso informado'
           : `${semPeso} materiais estão sem peso informado`;
+      // Quando a quantidade veio escrita, o aviso repete o texto: o vendedor vê
+      // por que "2 sacolas" não serviu, em vez de achar que o sistema não leu.
+      const texto = String(entrada?.quantidadeEstimada ?? '').trim();
+      const motivo = texto
+        ? `${quantos} e a quantidade aproximada (“${texto.length > 40 ? texto.slice(0, 40) + '…' : texto}”) não traz o peso`
+        : quantos;
       resposta.aviso =
-        `${quantos}. A sugestão assumiu ` +
-        `${emNumero(PARAMETROS_FRETE.pesoPadraoKg)} kg para cada um deles, ` +
-        'então este valor é uma estimativa: informe a quantidade em quilos para ' +
-        'aproximá-lo da realidade.';
+        `${motivo}. A sugestão assumiu ` +
+        `${emNumero(PARAMETROS_FRETE.pesoPadraoKg)} kg ` +
+        (semPeso === 1 ? 'para ele' : 'para cada um deles') +
+        ', então este valor é uma estimativa: informe o peso por material ou ' +
+        'escreva a quantidade em quilos (ex.: 50 kg) para aproximá-lo da realidade.';
     }
 
     return resposta;

@@ -19,6 +19,10 @@ import {
   PROVEDOR_PAGAMENTO,
   ProvedorPagamento,
 } from './provedores/provedor-pagamento';
+import { DocumentosService } from '../documentos/documentos.service';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
+import type { MensagemEvento } from '@prisma/client';
 
 /**
  * As situações do pagamento, iguais ao ENUM do banco.
@@ -91,6 +95,22 @@ export class PagamentosService {
     // recebimento manda liberar o pagamento.
     @Inject(forwardRef(() => ComprasService))
     private readonly compras: ComprasService,
+    // SEM forwardRef, de propósito: documentos depende do Prisma e do provedor
+    // de emissão, e de mais nada. Não há ciclo com pagamentos, e usar
+    // forwardRef onde não é preciso esconde o ciclo de verdade no dia em que
+    // ele aparecer — é o mesmo raciocínio já escrito em coletas.module.ts.
+    private readonly documentos: DocumentosService,
+    // Também SEM forwardRef, pela razão mais forte que existe: MensagensModule
+    // não tem array `imports`. Ele não importa módulo nenhum, logo não pode
+    // fechar ciclo com ninguém. Se um dia isto só compilar com forwardRef, a
+    // leitura certa não é acrescentá-lo — é procurar a dependência de volta
+    // que alguém criou do chat para o pagamento.
+    private readonly mensagensSistema: MensagensSistemaService,
+    // SEM forwardRef, e a verificação foi feita, não assumida:
+    // NotificacoesModule não tem array `imports` — não importa módulo nenhum,
+    // logo não pode fechar ciclo com pagamentos. O acesso dele ao Prisma vem
+    // de PrismaModule, que é `@Global`.
+    private readonly notificacoes: NotificacoesService,
   ) {}
 
   // ============================================================
@@ -807,6 +827,16 @@ export class PagamentosService {
    * Olhar a coleta deixava os dois discordarem — e aí ou se contratava um frete
    * que ninguém cobrou, ou se deixava de contratar o frete que foi cobrado. A
    * modalidade congelada é a única fonte da verdade do dinheiro.
+   *
+   * A EMISSÃO DOS DOCUMENTOS TAMBÉM ENTRA AQUI, E POR UM MOTIVO DE ROTA.
+   *
+   * Há DOIS caminhos de entrada em custódia, e os dois passam por esta função:
+   * `criar`, quando o cartão é aprovado na hora (chama `aoEntrarEmCustodia`), e
+   * `confirmarSimulado`, quando o Pix é compensado (chama esta função direto).
+   * Pendurar a emissão nos dois chamadores obrigaria a lembrar dos dois toda
+   * vez, e o caminho esquecido só apareceria como "a compra paga de cartão não
+   * tem nota" muito depois. Um ponto só, no lugar por onde o dinheiro sempre
+   * passa.
    */
   private async contrapartidaDaCustodia(pagamento: any) {
     await this.compras.registrarTransacaoDoPagamento({
@@ -820,6 +850,93 @@ export class PagamentosService {
         pagamento.coletaId,
         pagamento.compradorId,
       );
+    }
+
+    // A conversa recebe o marco do pagamento AQUI, e a posição é escolhida.
+    //
+    // Depois da contrapartida financeira: comissão e card de transporte já
+    // estão gravados, então esta chamada não tem como atrapalhar nenhum dos
+    // dois — e, se ela sumisse, o que se perde é um recado.
+    //
+    // E ANTES da emissão documental, que é o ponto menos óbvio: a emissão
+    // escreve o próprio evento `documentos_emitidos` na mesma conversa, e a
+    // ordem das linhas do chat é a ordem dos ids. Registrar o pagamento depois
+    // da emissão faria a conversa mostrar "documentos emitidos" ACIMA de
+    // "pagamento confirmado", contando a história ao contrário para quem lê.
+    //
+    // Isso NÃO desfaz a regra escrita logo abaixo. O que aquele bloco protege
+    // é que a emissão seja a última coisa que pode FALHAR antes do `update` de
+    // custódia; esta linha aqui não falha, por contrato do próprio serviço.
+    const dados = dadosDoPagamento(pagamento);
+    await this.registrarNaConversa(
+      dados.coletaId,
+      'pagamento_confirmado',
+      'Pagamento confirmado. O valor fica guardado pela plataforma até o comprador confirmar que recebeu o material, e o transporte já pode seguir.',
+      dados.compradorId ?? null,
+    );
+
+    // ------------------------------------------------------------
+    // DAQUI PARA BAIXO A REGRA DESTA FUNÇÃO SE INVERTE.
+    // ------------------------------------------------------------
+    //
+    // Tudo acima roda ANTES do `update` que grava `em_custodia` justamente para
+    // que uma falha derrube a requisição com a cobrança ainda `aguardando` (o
+    // porquê está escrito em `confirmarSimulado`). Essa garantia vale para a
+    // contrapartida FINANCEIRA: comissão não apurada e viagem não contratada
+    // deixariam dinheiro retido sem nada do outro lado, e desfazer é o certo.
+    //
+    // Para a emissão documental o certo é o oposto. Se a SEFAZ ou a FEAM
+    // estiverem fora do ar, se faltar credencial que a plataforma nunca teve,
+    // ou se o cadastro fiscal do vendedor estiver incompleto, nada disso é
+    // culpa de quem pagou — e nada disso se resolve cobrando o comprador de
+    // novo. Documento é consequência do pagamento, não condição dele.
+    //
+    // Daí as duas coisas abaixo, que não são zelo repetido:
+    //
+    //   1. A chamada é a ÚLTIMA da função. Se um dia ela passar a lançar,
+    //      pelo menos a comissão e o card de transporte já estarão gravados.
+    //   2. Ela está dentro de um `try` VAZIO de propósito, embora o
+    //      `DocumentosService` já prometa nunca lançar. A promessa é dele e
+    //      pode ser quebrada numa refatoração distante daqui; o efeito de
+    //      quebrá-la seria estornar o pagamento de um comprador por causa de
+    //      um XML. Depender da promessa de outro serviço para não derrubar um
+    //      pagamento é frágil demais para o preço de um try/catch.
+    //
+    // O catch é silencioso aqui e não em silêncio no sistema: quem registra a
+    // falha, grava a linha do documento e avisa as partes é o próprio
+    // `DocumentosService`. Logar de novo neste ponto só duplicaria o ruído.
+    try {
+      await this.documentos.emitirPorPagamento(pagamento);
+    } catch {
+      // Intencionalmente engolido. Ver o bloco acima.
+    }
+  }
+
+  /**
+   * A rede de segurança entre este serviço e o chat.
+   *
+   * `MensagensSistemaService.registrar` JÁ promete nunca lançar, e ainda assim
+   * toda chamada daqui passa por este try. O motivo é o mesmo já escrito em
+   * pagamentos.service.ts sobre a emissão de documentos: a promessa é DO OUTRO
+   * SERVIÇO e pode ser quebrada numa refatoração distante daqui, e o efeito de
+   * quebrá-la seria estornar o pagamento de um comprador por causa
+   * de um recado no chat. Depender da promessa alheia
+   * para não derrubar uma operação dessas é frágil demais para o preço de um
+   * try/catch.
+   *
+   * O catch é silencioso AQUI, e não no sistema: quem registra a falha no log
+   * é o próprio MensagensSistemaService. Logar de novo só duplicaria o ruído.
+   */
+  private async registrarNaConversa(
+    coletaId: number,
+    evento: MensagemEvento,
+    texto: string,
+    atorId?: number | null,
+  ) {
+    try {
+      await this.mensagensSistema.registrar(coletaId, evento, texto, atorId);
+    } catch {
+      // Intencionalmente engolido. Ver o bloco acima.
     }
   }
 
@@ -911,6 +1028,19 @@ export class PagamentosService {
     return paraReais(paraCentavos(valor)).toFixed(2).replace('.', ',');
   }
 
+  /**
+   * DELEGA para `NotificacoesService.criarSeQuiser` (issue #31).
+   *
+   * Este método era uma cópia literal do mesmo `prisma.notificacao.create`
+   * que existia em compras, transporte e documentos. Agora ele é só a ponte,
+   * e a assinatura ficou IGUAL de propósito: nenhuma das chamadas deste
+   * arquivo mudou.
+   *
+   * Vale a nota para quem mexer no dinheiro: `criarSeQuiser` NÃO LANÇA. Isso
+   * é o que já valia na prática aqui — toda chamada acontece depois de o
+   * pagamento já ter mudado de situação no banco, e uma exceção vinda do
+   * aviso derrubaria a resposta de uma cobrança que já foi processada.
+   */
   private async criarNotificacao(
     usuarioId: number,
     tipo: string,
@@ -918,15 +1048,13 @@ export class PagamentosService {
     mensagem: string,
     dados?: any,
   ) {
-    await this.prisma.notificacao.create({
-      data: {
-        usuarioId,
-        tipo: tipo as any,
-        titulo,
-        mensagem,
-        dados: dados || null,
-      },
-    });
+    await this.notificacoes.criarSeQuiser(
+      usuarioId,
+      tipo,
+      titulo,
+      mensagem,
+      dados,
+    );
   }
 
   /**
@@ -982,4 +1110,21 @@ export class PagamentosService {
       encerradoEm: p.encerradoEm,
     };
   }
+}
+
+/**
+ * Lê da linha de pagamento os dois campos que a conversa precisa, COM TIPO.
+ *
+ * Este arquivo recebe `pagamento: any` em toda a cadeia da custódia, herdado
+ * de antes dos tipos gerados. Ler `pagamento.coletaId` direto devolve `any`, e
+ * esse `any` entraria numa função que espera `number` sem o compilador
+ * conferir nada — que é exatamente onde um `undefined` viraria mensagem
+ * escrita na conversa de outra coleta.
+ *
+ * Não converte nada em tempo de execução: é recorte de tipo sobre o que já
+ * está ali. Existe para não AUMENTAR a dívida de `any` do arquivo; o conserto
+ * de verdade é tipar a cadeia da custódia, e isso é maior do que este lote.
+ */
+function dadosDoPagamento(pagamento: unknown) {
+  return pagamento as { coletaId: number; compradorId: number | null };
 }

@@ -37,7 +37,7 @@ import {
 const AVISO =
   'SIMULAÇÃO: nenhum pagamento real é processado e nenhum dinheiro é movimentado.';
 
-const VALIDADE_PIX_MINUTOS = 30;
+export const VALIDADE_PIX_MINUTOS = 30;
 const PARCELAS_MAXIMAS = 12;
 
 /**

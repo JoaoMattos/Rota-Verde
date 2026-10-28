@@ -92,10 +92,18 @@ export class ComprasController {
   async agendarColeta(
     @Param('coletaId', ParseIntPipe) coletaId: number,
     @Req() req: Request,
-    @Body() body: { disponibilidadeId: number },
+    @Body() body: { disponibilidadeId: number; tipoLogistica?: string },
   ) {
     const user = req.user as any;
-    return this.comprasService.agendarColeta(coletaId, user.id, body.disponibilidadeId);
+    // `tipoLogistica` é opcional: compra antiga e cliente com JS em cache não
+    // mandam o campo, e o serviço trata a ausência. O que ele NÃO faz é
+    // recusar o agendamento por causa dela.
+    return this.comprasService.agendarColeta(
+      coletaId,
+      user.id,
+      body.disponibilidadeId,
+      body.tipoLogistica,
+    );
   }
 
   // ============================================================

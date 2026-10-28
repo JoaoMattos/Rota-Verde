@@ -167,6 +167,39 @@ const App = () => {
         }
     }, [auth.token]);
 
+    // ================== Reconciliação de tema (issue #31) ==================
+    // O tema já é aplicado ao navegador antes de qualquer coisa (tema.js roda
+    // no <head>, direto do localStorage). Aqui só reconciliamos essa escolha
+    // rápida com a fonte verdadeira, que é a conta: se o servidor tiver uma
+    // preferência, ela vence (outro aparelho pode ter trocado por último); se
+    // não tiver (conta anterior a esta tela), o valor local sobe para lá — é
+    // isso que faz o tema PERSISTIR ENTRE VISITAS de verdade, e não só neste
+    // navegador. Usuário sem login (auth.token vazio) fica só com o
+    // localStorage, que é o que tema.js já cuida sozinho.
+    //
+    // Guarda typeof: sem build step, o navegador pode estar com uma versão
+    // em cache de api.js anterior a getPreferencias/salvarPreferencias.
+    useEffect(() => {
+        if (!auth.token) return;
+        if (!window.Tema || typeof window.Tema.reconciliar !== 'function') return;
+        if (typeof fakeApi.getPreferencias !== 'function') return;
+
+        let cancelado = false;
+        fakeApi.getPreferencias()
+            .then(prefs => {
+                if (cancelado) return;
+                const temaDoServidor = prefs && prefs.aparencia && prefs.aparencia.tema;
+                const resultado = window.Tema.reconciliar(temaDoServidor);
+                if (resultado.precisaSubir && typeof fakeApi.salvarPreferencias === 'function') {
+                    fakeApi.salvarPreferencias({ aparencia: { tema: resultado.valor } })
+                        .catch(err => console.warn('Não foi possível gravar o tema no servidor:', err.message));
+                }
+            })
+            .catch(err => console.warn('Não foi possível buscar preferências para reconciliar o tema:', err.message));
+
+        return () => { cancelado = true; };
+    }, [auth.token]);
+
     // ================== Polling de notificações (a cada 10s) ==================
     useEffect(() => {
         if (!auth.token || !auth.user) return;
@@ -193,6 +226,79 @@ const App = () => {
         }, 10000);
         return () => clearInterval(interval);
     }, [auth.token, auth.user]);
+
+    /**
+     * ATUALIZAÇÃO AUTOMÁTICA das telas de lista.
+     *
+     * O polling de notificações acima já recarregava as coletas — mas só
+     * quando chegava uma notificação DESTE usuário sobre UMA COMPRA DELE.
+     * Tudo o que acontece fora disso ficava parado até alguém recarregar a
+     * página: card novo publicado por outro vendedor no mapa, proposta que
+     * mudou de estado, compra que o vendedor aceitou. O autor descreveu o
+     * efeito em 20/09/2026 — "muito arcaico e ruim para o usuário", e é.
+     *
+     * Vale só nas três telas de lista, e não no app inteiro: recarregar a
+     * lista de coletas embaixo de quem está preenchendo o cadastro de resíduo
+     * ou lendo o chat é gastar rede para atrapalhar.
+     *
+     * As três regras são as mesmas do polling do chat, e pelas mesmas razões:
+     *   - só com a aba VISÍVEL, porque aba em segundo plano não tem ninguém
+     *     olhando e a Render é plano gratuito;
+     *   - recarrega NA HORA quando a aba volta a ficar visível, que é
+     *     exatamente quando o usuário quer ver o estado atual;
+     *   - limpa o timer ao trocar de tela, senão cada navegação deixa um
+     *     intervalo vivo e a página passa a disparar várias consultas por
+     *     ciclo.
+     *
+     * 20 s, e não os 5 s do chat: lista de compras não muda a cada segundo, e
+     * cada ciclo aqui é uma consulta que devolve todas as coletas.
+     */
+    useEffect(() => {
+        const TELAS_QUE_ATUALIZAM = ['gestao', 'minhas-compras', 'propostas-recebidas'];
+        if (!auth.token || !auth.user) return;
+        if (TELAS_QUE_ATUALIZAM.indexOf(currentView) === -1) return;
+
+        const INTERVALO_MS = 20000;
+        let timer = null;
+
+        const agendar = () => {
+            clearTimeout(timer);
+            timer = setTimeout(ciclo, INTERVALO_MS);
+        };
+
+        const ciclo = () => {
+            if (document.visibilityState !== 'visible') {
+                agendar();
+                return;
+            }
+            // `recarregarColetas` já engole o próprio erro e avança a marca de
+            // atualização: falha de rede aqui não pode virar mensagem na tela
+            // a cada 20 segundos.
+            recarregarColetas().finally(agendar);
+        };
+
+        const aoVoltarAVer = () => {
+            if (document.visibilityState !== 'visible') return;
+            clearTimeout(timer);
+            ciclo();
+        };
+
+        agendar();
+        document.addEventListener('visibilitychange', aoVoltarAVer);
+
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', aoVoltarAVer);
+        };
+    }, [auth.token, auth.user, currentView]);
+
+    // Diz ao registro de erros (js/registro-navegador.js) em que tela a
+    // pessoa está, para o erro chegar aos Logs com contexto. O painel de
+    // administração informa a própria tela (AdminLayout.jsx).
+    useEffect(() => {
+        if (appView === 'workspace' && ehAdministrador(auth.user)) return;
+        window.rotaVerdeTela = appView === 'workspace' ? currentView : appView;
+    }, [appView, currentView, auth.user]);
 
     // Compras minhas, com transporte terceirizado, que ainda não têm
     // transportadora definida: são as candidatas ao aviso de espera.
@@ -321,6 +427,21 @@ const App = () => {
         return <AuthPage onLoginSuccess={handleLoginSuccess} initialViewMode={authInitialView} onBackClick={() => setAppView('landing')} />;
     }
 
+    // Administrador ganha o painel de administração no lugar do app de
+    // usuário. Fica DEPOIS de todos os hooks (as regras dos hooks exigem a mesma
+    // ordem em toda renderização) e antes de qualquer coisa que dependa de
+    // coleta, rota ou proposta, que o painel não usa. Quem decide se a pessoa
+    // PODE ver os dados é o servidor; isto só escolhe a tela.
+    if (ehAdministrador(auth.user)) {
+        return (
+            <AdminApp
+                user={auth.user}
+                onLogout={() => handleLogout(false)}
+                onBackToSite={() => setAppView('landing')}
+            />
+        );
+    }
+
     const minhasColetas = coletas.filter(c => c.user_id === auth.user.id);
 
     // ================== HANDLER DE COMPRA (do mapa) ==================
@@ -356,8 +477,11 @@ const App = () => {
             // iniciar a entrega aparecer assim que o comprador paga, sem que
             // ele precise recarregar a página.
             case 'propostas-recebidas': return <PropostasRecebidas user={auth.user} coletas={coletas} onNavigateChat={abrirChat} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />;
-            case 'transportes': return <TransportesDisponiveis user={auth.user} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />;
+            case 'transportes': return temPapel(auth.user, 'transportadora')
+                ? <TransportesDisponiveis user={auth.user} onAtualizar={recarregarColetas} atualizadoEm={recarregadoEm} />
+                : <AvisoSemPerfilTransportadora />;
             case 'relatorios': return <Relatorios coletas={coletas} />;
+            case 'configuracoes': return <Configuracoes user={auth.user} onOpenEditProfile={handleOpenEditModal} />;
             case 'chat': return (
                 <div className="h-full flex flex-col">
                     <h2 className="text-3xl font-bold mb-6">Chat</h2>
@@ -383,7 +507,11 @@ const App = () => {
                 onBackToSite={() => setAppView('landing')}
                 headerExtra={currentView === 'gestao' ? <MapFilterBar coletas={coletas} onFilterChange={setMapFilters} /> : null}
             >
-                {renderView()}
+                {/* Uma tela que quebra vira um aviso com o menu ainda ao lado,
+                    em vez de levar o app inteiro junto. */}
+                <LimiteDeErro key={currentView} tela={currentView}>
+                    {renderView()}
+                </LimiteDeErro>
             </AppLayout>
 
             <EditProfileModal

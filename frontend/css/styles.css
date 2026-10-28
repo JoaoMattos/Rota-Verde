@@ -8,9 +8,33 @@ body,
     min-height: 100vh;
 }
 
-.nav-link.active {
+/* O ITEM ATIVO DO MENU LATERAL.
+ *
+ * Isto e CSS escrito a mao, nao Tailwind, e por isso ele NAO ganhou variante
+ * escura quando o tema entrou (#34). O resultado, visto pelo autor em
+ * 20/09/2026: no escuro a caixa continuava azul-clara enquanto a letra
+ * virava cinza-clara, pela variante dark:text-gray-200 do proprio link.
+ * Letra clara sobre fundo claro — o item selecionado era o unico ilegivel
+ * do menu inteiro.
+ *
+ * Por que html.dark e html:not(.dark), e nao so .nav-link.active:
+ *
+ * .nav-link.active tem especificidade 0-2-0, e a classe que o Tailwind gera
+ * para o modo escuro (.dark .dark\:text-gray-200) tem exatamente a mesma.
+ * Empate de especificidade e decidido pela ORDEM em que as folhas entram — e
+ * o Tailwind aqui e o Play CDN, que injeta um <style> em tempo de execucao.
+ * Depender dessa ordem e depender de um detalhe fora do nosso controle.
+ * Prefixar com html acrescenta um seletor de tipo, leva a especificidade a
+ * 0-2-1 e encerra a disputa nos dois temas. */
+html:not(.dark) .nav-link.active {
     background-color: #e0f2fe;
     color: #0c4a6e;
+    font-weight: bold;
+}
+
+html.dark .nav-link.active {
+    background-color: #0c4a6e;
+    color: #e0f2fe;
     font-weight: bold;
 }
 
@@ -61,4 +85,82 @@ body,
 .popup-value {
     font-size: 0.875rem;
     color: #374151;
+}
+
+/* ===================================================================
+   MAPA NO TEMA ESCURO
+   ===================================================================
+
+   O mapa continuava claro com o resto da tela escura — um retângulo
+   branco de tela cheia. Relatado pelo autor em 20/09/2026.
+
+   POR QUE FILTRO DE CSS E NÃO UM BASEMAP ESCURO
+
+   O basemap escuro do CARTO passou a exigir chave e carimbava
+   "API KEY REQUIRED" sobre cada tile; está registrado em
+   MapComponent.jsx. Stadia e Mapbox também pedem chave. O tile do
+   OpenStreetMap é livre e é o que o projeto usa — inverter o tile é o
+   único caminho que não introduz cadastro, chave nem custo.
+
+   `invert(1)` deixa o mapa escuro e `hue-rotate(180deg)` devolve o
+   matiz: sem ele, o azul da água vira laranja. `brightness` e
+   `contrast` tiram o branco estourado que sobra nas vias.
+
+   O FILTRO VALE SÓ PARA O PAINEL DE TILES, e isso é o ponto: aplicá-lo
+   no container inverteria também marcador, controle de zoom e popup —
+   os pinos ficariam com a cor trocada e o card sobre o mapa, ilegível.
+   No Leaflet, cada um desses vive num painel próprio.
+
+   O custo honesto: as cores do mapa não são as reais. Verde de parque
+   fica acinzentado. É aceitável para um mapa de apoio; não seria para
+   um mapa em que a cor carrega informação. */
+
+/* Contador de ofertas sobre o marcador da empresa (#35). E um tooltip
+   permanente do Leaflet; o estilo padrao dele e uma caixa branca com seta,
+   grande demais para um numero. Fica fora do painel de tiles, entao nao e
+   invertido pelo filtro do tema escuro e precisa das proprias cores. */
+.leaflet-tooltip.rv-contador-ofertas {
+    background: #16a34a;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 9999px;
+    padding: 0 6px;
+    min-width: 22px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.leaflet-tooltip.rv-contador-ofertas::before {
+    display: none;
+}
+
+html.dark .leaflet-tooltip.rv-contador-ofertas {
+    border-color: #1f2937;
+}
+
+html.dark .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+/* A atribuição do OpenStreetMap fica fora do painel de tiles, então não
+   é invertida junto — precisa da própria cor, senão vira texto escuro
+   sobre fundo escuro. Ela é obrigatória pela licença: não pode sumir. */
+html.dark .leaflet-control-attribution {
+    background: rgba(17, 24, 39, 0.85);
+    color: #9ca3af;
+}
+
+html.dark .leaflet-control-attribution a {
+    color: #d1d5db;
+}
+
+/* Os botões de zoom também vivem fora do painel de tiles. */
+html.dark .leaflet-bar a,
+html.dark .leaflet-bar a:hover {
+    background-color: #1f2937;
+    color: #e5e7eb;
+    border-bottom-color: #374151;
 }

@@ -10,6 +10,8 @@ import { GeocodingService } from '../geocoding/geocoding.service';
 import { FreteService } from '../frete/frete.service';
 import { ComprasService } from '../compras/compras.service';
 import { PagamentosService } from '../pagamentos/pagamentos.service';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import type { MensagemEvento } from '@prisma/client';
 import { TIPOS_LOGISTICA } from './dto/create-coleta.dto';
 import type { ColetaStatus } from '@prisma/client';
 
@@ -33,6 +35,9 @@ export class ColetasService {
     // do fluxo de compra. Quem sabe se existe valor em custódia é o módulo de
     // pagamentos — perguntar a ele evita uma segunda definição de "pago" aqui.
     private readonly pagamentos: PagamentosService,
+    // SEM forwardRef, pelo mesmo critério já escrito no cabeçalho deste
+    // módulo: MensagensModule não importa módulo nenhum, então não há ciclo.
+    private readonly mensagensSistema: MensagensSistemaService,
   ) {}
 
   /**
@@ -286,14 +291,22 @@ export class ColetasService {
    * não pode impedir a publicação do card, já que o valor que vale para a
    * operação é o que o vendedor informou.
    */
-  private sugerirFrete(materiais: any[], cepOrigem?: string): number | null {
+  private sugerirFrete(
+    materiais: any[],
+    cepOrigem?: string,
+    quantidadeEstimada?: string,
+  ): number | null {
     try {
+      // A quantidade aproximada vai junto pelo mesmo motivo que vai na tela:
+      // sem ela, o que fica gravado seria a conta com o peso padrão, diferente
+      // da sugestão que o vendedor viu.
       const { valorSugerido } = this.frete.sugerir({
         materiais: (materiais ?? []).map((m: any) => ({
           categoria: m.categoria,
           quantidadeEstimadaKg: m.quantidadeEstimadaKg ?? null,
         })),
         cepOrigem: cepOrigem ?? null,
+        quantidadeEstimada: quantidadeEstimada ?? null,
       });
       return valorSugerido;
     } catch (erro: any) {
@@ -405,7 +418,11 @@ export class ColetasService {
     coletaData.latOrigem = origem.latitude;
     coletaData.lngOrigem = origem.longitude;
 
-    const freteSugerido = this.sugerirFrete(materiais, cepOrigem);
+    const freteSugerido = this.sugerirFrete(
+      materiais,
+      cepOrigem,
+      coletaData.quantidadeEstimada,
+    );
 
     const coleta = await this.prisma.coleta.create({
       data: {
@@ -459,6 +476,34 @@ export class ColetasService {
       ...coleta,
       modalidadesEntrega: this.unirModalidades(coleta.disponibilidades),
     };
+  }
+
+  /**
+   * A rede de segurança entre este serviço e o chat.
+   *
+   * `MensagensSistemaService.registrar` JÁ promete nunca lançar, e ainda assim
+   * toda chamada daqui passa por este try. O motivo é o mesmo já escrito em
+   * pagamentos.service.ts sobre a emissão de documentos: a promessa é DO OUTRO
+   * SERVIÇO e pode ser quebrada numa refatoração distante daqui, e o efeito de
+   * quebrá-la seria devolver erro ao vendedor por uma mudança de
+   * status que JÁ aconteceu. Depender da promessa alheia
+   * para não derrubar uma operação dessas é frágil demais para o preço de um
+   * try/catch.
+   *
+   * O catch é silencioso AQUI, e não no sistema: quem registra a falha no log
+   * é o próprio MensagensSistemaService. Logar de novo só duplicaria o ruído.
+   */
+  private async registrarNaConversa(
+    coletaId: number,
+    evento: MensagemEvento,
+    texto: string,
+    atorId?: number | null,
+  ) {
+    try {
+      await this.mensagensSistema.registrar(coletaId, evento, texto, atorId);
+    } catch {
+      // Intencionalmente engolido. Ver o bloco acima.
+    }
   }
 
   async updateStatus(
@@ -599,6 +644,45 @@ export class ColetasService {
       },
     });
 
+    // OS EVENTOS DESTA ROTA SAEM DAQUI, DEPOIS DO UPDATE, E NÃO DE UM
+    // `status: 'em_transito'` PROCURADO NO ARQUIVO.
+    //
+    // Vale escrever porque já custou tempo a alguém: nesta rota a transição
+    // não é atribuição literal nenhuma. Ela é uma LINHA DA TABELA
+    // `statusTransitions` acima, aplicada por este único `update`. Quem
+    // procurar por `status: 'em_transito'` neste arquivo não acha nada e
+    // conclui, errado, que ninguém escreve esse status. Então os eventos se
+    // penduram no ponto por onde toda transição passa — aqui — e são
+    // escolhidos pela AÇÃO, que é o que o usuário de fato pediu.
+    //
+    // Depois do update, de propósito: se a escrita da mensagem falhar, a
+    // mudança de status já está feita e a resposta sai igual.
+    if (action === 'start_transit') {
+      await this.registrarNaConversa(
+        id,
+        'transporte_a_caminho',
+        'O material saiu para entrega e está a caminho. Quando chegar, o comprador confirma o recebimento em Minhas Compras.',
+        userId,
+      );
+    }
+
+    if (action === 'cancel') {
+      // `data` chega como `any` nesta rota. O motivo é texto livre vindo do
+      // corpo da requisição e vai DIRETO para dentro de uma frase lida por
+      // outra pessoa: lê-lo com tipo, e não do `any`, é o mínimo — e o
+      // `trim` evita a frase terminar em "Motivo:" seguido de nada quando
+      // alguém manda espaços em branco.
+      const motivo = motivoDoCorpo(data);
+      await this.registrarNaConversa(
+        id,
+        'compra_cancelada',
+        motivo
+          ? `Esta coleta foi cancelada. Motivo: ${motivo}`
+          : 'Esta coleta foi cancelada.',
+        userId,
+      );
+    }
+
     return updated;
   }
 
@@ -695,4 +779,19 @@ export class ColetasService {
       data: criadas,
     };
   }
+}
+
+/**
+ * O motivo do cancelamento, lido do corpo da requisição com tipo e limpo.
+ *
+ * A rota de status recebe `data: any`. Este recorte existe por dois motivos:
+ * tirar o `any` de uma string que vai ser MOSTRADA a outra pessoa na conversa,
+ * e garantir que um motivo só de espaços conte como ausente, em vez de
+ * produzir a frase "Esta coleta foi cancelada. Motivo: " com o fim faltando.
+ */
+function motivoDoCorpo(data: unknown): string | null {
+  const bruto = (data as { motivo?: unknown } | undefined)?.motivo;
+  if (typeof bruto !== 'string') return null;
+  const limpo = bruto.trim();
+  return limpo.length > 0 ? limpo : null;
 }

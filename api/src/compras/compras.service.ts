@@ -1,14 +1,18 @@
 import {
-  Injectable,
-  Inject,
-  forwardRef,
-  NotFoundException,
   BadRequestException,
   ForbiddenException,
   HttpException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  forwardRef,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PagamentosService } from '../pagamentos/pagamentos.service';
+import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
+import { NotificacoesService } from '../notificacoes/notificacoes.service';
+import type { MensagemEvento } from '@prisma/client';
 import { DefinirLogisticaDto } from './dto/definir-logistica.dto';
 import {
   calcularFechamento,
@@ -35,7 +39,7 @@ const TEMPO_EXPIRACAO_PROPOSTA_HORAS = 48;
  * operação legítima: quem demora é o outro lado, e o comprador perde a compra
  * sem ter feito nada. 48 h é o mesmo prazo já usado para propostas.
  */
-const PRAZO_ACEITE_VENDEDOR_HORAS = 48;
+export const PRAZO_ACEITE_VENDEDOR_HORAS = 48;
 
 /**
  * Mensagem única para quando a entrega é confirmada antes do pagamento.
@@ -55,6 +59,8 @@ const AVISO_PAGAMENTO_PENDENTE =
 
 @Injectable()
 export class ComprasService {
+  private readonly log = new Logger(ComprasService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     // forwardRef porque os dois módulos se chamam: compras libera o pagamento
@@ -62,7 +68,55 @@ export class ComprasService {
     // transporte quando o valor entra em custódia.
     @Inject(forwardRef(() => PagamentosService))
     private readonly pagamentos: PagamentosService,
+    // SEM forwardRef, de propósito: MensagensModule não importa módulo nenhum
+    // (não tem sequer array `imports`), então não há como ele fechar ciclo com
+    // compras. É o mesmo raciocínio já escrito em coletas.module.ts: usar
+    // forwardRef onde não é preciso esconde o ciclo de verdade no dia em que
+    // ele aparecer.
+    //
+    // O que entra aqui é SÓ o serviço de sistema, e não o MensagensService
+    // inteiro. Compras não tem o que fazer com `create` nem `findByColeta`; o
+    // único método que chega até aqui não lança e não devolve nada, então o
+    // chat não consegue, por acidente, derrubar uma compra.
+    private readonly mensagensSistema: MensagensSistemaService,
+    // SEM forwardRef, e a verificação foi feita, não assumida:
+    // NotificacoesModule não tem array `imports` — não importa módulo nenhum,
+    // logo não pode fechar ciclo com este nem com qualquer outro. (O acesso
+    // dele ao Prisma vem de PrismaModule, que é `@Global`.) Além disso
+    // ComprasModule JÁ importava NotificacoesModule antes desta entrega.
+    //
+    // Mesmo critério de MensagensModule, algumas linhas acima: forwardRef onde
+    // não é preciso esconde o ciclo de verdade no dia em que ele aparecer.
+    private readonly notificacoes: NotificacoesService,
   ) {}
+
+  /**
+   * A rede de segurança entre este serviço e o chat.
+   *
+   * `MensagensSistemaService.registrar` JÁ promete nunca lançar, e ainda assim
+   * toda chamada daqui passa por este try. O motivo é o mesmo já escrito em
+   * pagamentos.service.ts sobre a emissão de documentos: a promessa é DO OUTRO
+   * SERVIÇO e pode ser quebrada numa refatoração distante daqui, e o efeito de
+   * quebrá-la seria derrubar um aceite, um cancelamento ou uma confirmação de
+   * recebimento que JÁ estão gravados no banco. Depender da promessa alheia
+   * para não derrubar uma operação dessas é frágil demais para o preço de um
+   * try/catch.
+   *
+   * O catch é silencioso AQUI, e não no sistema: quem registra a falha no log
+   * é o próprio MensagensSistemaService. Logar de novo só duplicaria o ruído.
+   */
+  private async registrarNaConversa(
+    coletaId: number,
+    evento: MensagemEvento,
+    texto: string,
+    atorId?: number | null,
+  ) {
+    try {
+      await this.mensagensSistema.registrar(coletaId, evento, texto, atorId);
+    } catch {
+      // Intencionalmente engolido. Ver o bloco acima.
+    }
+  }
 
   // ============================================================
   // COMPRA DIRETA — Preço Fixo
@@ -465,7 +519,25 @@ export class ComprasService {
   // AGENDAMENTO (Sprint 2)
   // ============================================================
 
-  async agendarColeta(coletaId: number, compradorId: number, disponibilidadeId: number) {
+  /**
+   * O comprador escolhe data, hora E COMO O MATERIAL SAI, de uma vez só.
+   *
+   * O `tipoLogistica` passou a entrar aqui em 20/09/2026. Antes a escolha
+   * acontecia só depois do aceite do vendedor, numa segunda tela, e o autor
+   * relatou o efeito ao usar o sistema: ele escolhia a modalidade no card,
+   * esperava o vendedor aceitar, e o sistema perguntava de novo — como se a
+   * primeira resposta não tivesse existido.
+   *
+   * Quando a janela reservada oferece uma modalidade só, ela é adotada sem
+   * perguntar nada: não há escolha a fazer, e transformar isso numa pergunta
+   * é fabricar trabalho para o usuário.
+   */
+  async agendarColeta(
+    coletaId: number,
+    compradorId: number,
+    disponibilidadeId: number,
+    tipoLogistica?: string | null,
+  ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
     });
@@ -552,11 +624,33 @@ export class ComprasService {
     const expiraEm = new Date();
     expiraEm.setHours(expiraEm.getHours() + PRAZO_ACEITE_VENDEDOR_HORAS);
 
+    // A modalidade fica gravada JÁ AQUI, para não haver segunda pergunta.
+    //
+    // Duas fontes, nesta ordem: a que o comprador escolheu no card, e — se
+    // ele não escolheu — a única que a janela oferece. Se a janela oferece
+    // mais de uma e nada veio, aí sim fica nulo e a tela de Minhas Compras
+    // pergunta, porque aí existe uma escolha de verdade a fazer.
+    //
+    // Escolha fora do que a janela oferece é IGNORADA, não recusada: o
+    // agendamento segue, e a modalidade fica para a etapa seguinte. Recusar o
+    // agendamento inteiro por causa disso travava o comprador numa tela sem
+    // saída.
+    const escolhido = (tipoLogistica ?? '').trim();
+    const modalidadeDefinida =
+      escolhido && tiposLogistica.includes(escolhido)
+        ? escolhido
+        : tiposLogistica.length === 1
+          ? tiposLogistica[0]
+          : null;
+
     const updated = await this.prisma.coleta.update({
       where: { id: coletaId },
       data: {
         agendadaPara,
         expiraEm,
+        ...(modalidadeDefinida
+          ? { tipoLogistica: modalidadeDefinida as any }
+          : {}),
       },
       include: {
         materiais: true,
@@ -794,6 +888,18 @@ export class ComprasService {
         { coletaId },
       );
 
+      // A conversa registra o desfecho depois de a coleta já ter voltado ao
+      // mercado e de o comprador já ter sido avisado. Se a escrita falhar, o
+      // que se perde é uma linha informativa — a recusa em si está feita.
+      await this.registrarNaConversa(
+        coletaId,
+        'compra_cancelada',
+        motivo
+          ? `O vendedor não aceitou esta compra. Motivo: ${motivo}`
+          : 'O vendedor não aceitou esta compra. A coleta voltou a ficar disponível para outros compradores.',
+        geradorId,
+      );
+
       return { message: 'Compra recusada. A coleta voltou a ficar disponível.' };
     }
 
@@ -828,6 +934,20 @@ export class ComprasService {
       'Compra aceita!',
       'O vendedor aceitou sua compra. Escolha agora como o material será retirado ou entregue.',
       { coletaId },
+    );
+
+    // O MARCO QUE ABRE A CONVERSA.
+    //
+    // Antes do aceite as duas partes nem são participantes uma da outra; é
+    // daqui para a frente que o chat da coleta passa a fazer sentido, e esta
+    // linha é a primeira coisa que os dois leem lá dentro. Fica DEPOIS do
+    // update de status e das notificações, de propósito: o aceite já está
+    // gravado e nada abaixo desta linha pode desfazê-lo.
+    await this.registrarNaConversa(
+      coletaId,
+      'compra_aceita',
+      'Compra aceita pelo vendedor. O próximo passo é o comprador escolher como o material será retirado ou entregue e fazer o pagamento.',
+      geradorId,
     );
 
     // O comprador ainda não escolheu a modalidade, então o frete ainda não
@@ -938,9 +1058,23 @@ export class ComprasService {
         );
       }
 
+      // A janela NÃO barra mais a escolha da modalidade.
+      //
+      // Barrava, e o autor topou com isso em 20/09/2026: a compra parava com
+      // "Tipo de logística 'retirada' não está disponível neste horário", sem
+      // caminho nenhum para frente — a tela oferecia as três, o servidor
+      // recusava depois, e o comprador ficava preso.
+      //
+      // A decisão dele, e é a certa: o horário cadastrado pelo vendedor diz
+      // em que condições ELE consegue atender, e isso é motivo para impedir a
+      // CONFIRMAÇÃO de uma retirada fora de hora — não para impedir o
+      // comprador de escolher e seguir. A operação continua; a divergência
+      // fica registrada para quem for executá-la resolver com a outra parte.
       if (!tiposDisponiveis.includes(data.tipoLogistica)) {
-        throw new BadRequestException(
-          `Tipo de logística '${data.tipoLogistica}' não está disponível neste horário. Opções: ${tiposDisponiveis.join(', ')}`,
+        this.log.warn(
+          `Coleta ${coletaId}: modalidade '${data.tipoLogistica}' fora do que a ` +
+            `janela reservada oferece (${tiposDisponiveis.join(', ')}). ` +
+            'Seguindo assim mesmo, por decisão de produto.',
         );
       }
     }
@@ -1194,6 +1328,16 @@ export class ComprasService {
       { coletaId },
     );
 
+    // Último marco da conversa. Fica depois da liberação da custódia e do
+    // registro da transação: o dinheiro já mudou de lado quando esta linha é
+    // escrita, e uma falha aqui não pode voltar atrás nisso.
+    await this.registrarNaConversa(
+      coletaId,
+      'entrega_confirmada',
+      'O comprador confirmou o recebimento do material. O valor que estava guardado foi liberado para o vendedor e a compra está concluída.',
+      userId,
+    );
+
     return {
       message: 'Entrega finalizada com sucesso',
       coleta: updated,
@@ -1429,6 +1573,15 @@ export class ComprasService {
         );
       }
 
+      // Sem ator: ninguém cancelou, o prazo venceu sozinho. Passar o comprador
+      // aqui diria que ele desistiu, que é outra coisa e tem outra tela.
+      await this.registrarNaConversa(
+        coletaId,
+        'compra_cancelada',
+        'A compra expirou por falta de resposta dentro do prazo. A coleta voltou a ficar disponível para outros compradores.',
+        null,
+      );
+
       return true;
     }
 
@@ -1476,6 +1629,23 @@ export class ComprasService {
     return coleta;
   }
 
+  /**
+   * DELEGA para `NotificacoesService.criarSeQuiser` (issue #31).
+   *
+   * Este método era uma cópia literal do mesmo `prisma.notificacao.create`
+   * que existia em pagamentos, transporte e documentos — quatro cópias da
+   * mesma gravação. Agora ele é só a ponte: a assinatura ficou IGUAL de
+   * propósito, e por isso as chamadas deste arquivo não mudaram nenhuma.
+   *
+   * Era esse o ponto. A preferência de notificação passou a ser respeitada em
+   * 30 chamadas espalhadas por quatro serviços com quatro edições pequenas, em
+   * vez de trinta.
+   *
+   * O método continua existindo, em vez de as chamadas irem direto ao serviço
+   * novo: assim `this.notificacoes` tem um só ponto de uso por arquivo, e o
+   * dia em que a criação precisar de mais alguma coisa (um lote, um
+   * de-duplicador) tem um lugar óbvio para recebê-la.
+   */
   private async criarNotificacao(
     usuarioId: number,
     tipo: string,
@@ -1483,14 +1653,12 @@ export class ComprasService {
     mensagem: string,
     dados?: any,
   ) {
-    await this.prisma.notificacao.create({
-      data: {
-        usuarioId,
-        tipo: tipo as any,
-        titulo,
-        mensagem,
-        dados: dados || null,
-      },
-    });
+    await this.notificacoes.criarSeQuiser(
+      usuarioId,
+      tipo,
+      titulo,
+      mensagem,
+      dados,
+    );
   }
 }
