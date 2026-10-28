@@ -146,7 +146,7 @@ const LandingPage = ({ user, onLoginClick, onRegisterClick, onWorkspaceClick, on
             </header>
 
             {/* Hero Section */}
-            <section id="home" className="pt-32 pb-20 lg:pt-48 lg:pb-32 bg-gradient-to-br from-green-50 to-teal-100 dark:from-gray-900 dark:to-gray-800 overflow-hidden relative">
+            <section id="home" className="pt-32 pb-20 lg:pt-48 lg:pb-32 bg-j-tint-bg overflow-hidden relative">
                 <div className="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 20px 20px, #10b981 2px, transparent 0)', backgroundSize: '40px 40px' }}></div>
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 flex flex-col lg:flex-row items-center">
                     <div className="lg:w-1/2 text-center lg:text-left mb-12 lg:mb-0">
@@ -260,7 +260,7 @@ const LandingPage = ({ user, onLoginClick, onRegisterClick, onWorkspaceClick, on
             </section>
 
             {/* Suporte AI Section */}
-            <section id="suporte" className="py-24 bg-gradient-to-b from-white to-gray-50/50 dark:from-gray-900 dark:to-gray-900 border-t border-j-sep ">
+            <section id="suporte" className="py-24 bg-j-bg border-t border-j-sep">
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                     <h2 className="text-3xl font-bold text-center text-j-fg mb-12 relative inline-block left-1/2 transform -translate-x-1/2">
                         Precisa de Ajuda?

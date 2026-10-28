@@ -439,7 +439,7 @@ html .leaflet-control-attribution a { color: var(--j-blue); }
    peso 600 e altura mínima de toque; campo com o fundo do cartão. Com
    :where() a especificidade é zero, então qualquer classe da própria tela
    continua mandando. */
-:where(html) :where(button[class*="bg-j-tint"], button[class*="bg-j-bad"], button[class*="bg-j-fill"], button[class*="bg-j-blue"])[class*="py-"]:not(.j-btn) {
+:where(html) :where(button[class*="bg-j-tint"][class*="py-"]:not(.j-btn), button[class*="bg-j-bad"][class*="py-"]:not(.j-btn), button[class*="bg-j-fill"][class*="py-"]:not(.j-btn), button[class*="bg-j-blue"][class*="py-"]:not(.j-btn)) {
   border-radius: 14px; font-weight: 600; min-height: 2.75rem;
 }
 :where(html) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.j-field__input), select:not(.j-field__input), textarea:not(.j-field__input)) {

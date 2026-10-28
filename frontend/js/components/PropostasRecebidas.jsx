@@ -437,7 +437,7 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
             {/* VAZIO */}
             {propostas.length === 0 && comprasDiretas.length === 0 && aguardandoResposta.length === 0 && (
                 <Card className="text-center text-j-fg2 py-8">
-                    <i className="fas fa-inbox text-4xl mb-3 text-gray-300"></i>
+                    <i className="fas fa-inbox text-4xl mb-3 text-j-fg2"></i>
                     <p>Nenhuma proposta recebida ainda.</p>
                     <p className="text-sm mt-1">Quando compradores enviarem propostas para suas coletas, elas aparecerão aqui.</p>
                 </Card>

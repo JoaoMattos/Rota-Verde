@@ -367,11 +367,11 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
                                 {/* Prévia em miniatura: não depende da classe 'dark' da
                                     página, ela mesma simula o resultado. */}
                                 <div className={`h-12 rounded-xl mb-3 border flex items-center justify-end p-2 gap-1 ${
-                                    c.valor === 'escuro' ? 'bg-gray-800 border-j-sep'
-                                    : c.valor === 'claro' ? 'bg-j-fill border-j-sep'
-                                    : 'bg-gradient-to-r from-gray-50 to-gray-800 dark:from-gray-50 dark:to-gray-800 border-j-sep'
+                                    c.valor === 'escuro' ? 'bg-black border-j-sep'
+                                    : c.valor === 'claro' ? 'bg-[#F2F2F7] border-j-sep'
+                                    : 'bg-gradient-to-r from-[#F2F2F7] to-black border-j-sep'
                                 }`}>
-                                    <span className={`block w-3 h-3 rounded-full ${c.valor === 'escuro' ? 'bg-gray-500' : 'bg-j-fill'}`}></span>
+                                    <span className={`block w-3 h-3 rounded-full ${c.valor === 'escuro' ? 'bg-[#1C1C1E]' : 'bg-white'}`}></span>
                                 </div>
                                 <p className="font-semibold text-j-fg flex items-center gap-2">
                                     <i className={`fas ${c.icone} text-j-tint `}></i>

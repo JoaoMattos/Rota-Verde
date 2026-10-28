@@ -57,8 +57,8 @@ const UserProfileModal = ({ userId, onClose }) => {
         <>
             <div className="fixed inset-0 bg-j-dim bg-opacity-60 z-[1000] flex items-center justify-center p-4" onClick={handleBackdropClick}>
                 <div className="j-dialogo w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-                <div className="bg-gradient-to-r from-green-600 to-green-700 rounded-t-2xl p-6 text-white relative">
-                    <button onClick={onClose} className="absolute top-4 right-4 text-white/80 hover:text-white w-8 h-8 rounded-full hover:bg-j-card flex items-center justify-center">
+                <div className="bg-j-tint rounded-t-[24px] p-6 text-j-tint-ink relative">
+                    <button onClick={onClose} aria-label="Fechar" className="absolute top-4 right-4 j-circ">
                         <i className="fas fa-times"></i>
                     </button>
                     <div className="flex items-center">

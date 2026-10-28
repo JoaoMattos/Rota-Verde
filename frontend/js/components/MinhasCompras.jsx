@@ -474,7 +474,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
             {/* Lista de compras */}
             {comprasFiltradas.length === 0 ? (
                 <Card className="text-center text-j-fg2 py-8">
-                    <i className="fas fa-shopping-bag text-4xl mb-3 text-gray-300 dark:text-gray-600"></i>
+                    <i className="fas fa-shopping-bag text-4xl mb-3 text-j-fg2"></i>
                     <p>Nenhuma compra encontrada.</p>
                     <p className="text-sm mt-1">Acesse o mapa para comprar resíduos disponíveis.</p>
                 </Card>
@@ -783,7 +783,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                             Anexe uma foto do material recebido. Ela fica registrada como
                                             comprovação da entrega, e é ela que libera o pagamento da custódia.
                                         </p>
-                                        <input type="file" accept="image/*" className="text-sm dark:text-gray-300"
+                                        <input type="file" accept="image/*" className="text-sm text-j-fg"
                                             onChange={e => prepararImagem(e.target.files && e.target.files[0])} />
 
                                         {evidencia && (

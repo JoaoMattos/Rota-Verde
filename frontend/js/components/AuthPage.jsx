@@ -242,15 +242,15 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
     };
 
     return (
-        <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-green-400 to-teal-500 p-4 relative">
-            <button onClick={(e) => { e.preventDefault(); if(onBackClick) onBackClick(); }} className="absolute top-6 left-6 text-white hover:bg-j-dim px-4 py-2 rounded-xl backdrop-blur-sm transition-colors flex items-center ">
-                <i className="fas fa-arrow-left mr-2"></i> Voltar ao site
+        <div className="flex items-center justify-center min-h-screen bg-j-bg text-j-fg p-4 pt-20 relative">
+            <button onClick={(e) => { e.preventDefault(); if(onBackClick) onBackClick(); }} className="absolute top-6 left-6 j-btn j-btn--plain j-btn--sm">
+                <JIcon nome="chevron_left" /> Voltar ao site
             </button>
             <Card className="w-full max-w-md mx-auto z-10">
                 <div className="text-center mb-8">
-                    <h1 className="text-4xl font-bold text-j-tint mb-2"><i className="fas fa-seedling mr-2"></i>Rota Verde</h1>
-                    <h2 className="text-2xl font-semibold text-j-fg ">{titles[viewMode]}</h2>
-                    <p className="text-j-fg2 ">{subtitles[viewMode]}</p>
+                    <h1 className="j-display-lg text-j-tint mb-2 flex items-center justify-center gap-2"><JIcon nome="eco" cheio style={{ fontSize: "2.25rem" }} />Rota Verde</h1>
+                    <h2 className="j-title-lg text-j-fg">{titles[viewMode]}</h2>
+                    <p className="j-body-md text-j-fg2 mt-1">{subtitles[viewMode]}</p>
                 </div>
 
                 {error && <p className="bg-j-bad-bg text-j-bad p-3 rounded-xl mb-4 text-center">{error}</p>}
@@ -265,7 +265,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                 type="email"
                                 placeholder="Email"
                                 required
-                                className="w-full px-4 py-3 border rounded-xl"
+                                className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
                                 value={email}
                                 onChange={e => setEmail(e.target.value)}
                             />
@@ -275,7 +275,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                 <label className="block text-sm font-medium text-j-fg mb-1">Email</label>
                                 <input
                                     type="email"
-                                    className="w-full px-4 py-3 border rounded-xl bg-j-fill text-j-fg2 "
+                                    className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent bg-j-fill text-j-fg2 "
                                     value={email}
                                     disabled
                                     readOnly
@@ -286,7 +286,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                         {/* --- Campos de Senha (Login) --- */}
                         {viewMode === 'login' && (
                             <>
-                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 border rounded-xl" value={password} onChange={handlePasswordChange} />
+                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent" value={password} onChange={handlePasswordChange} />
                                 <div className="text-right text-sm">
                                     <a href="#" className="font-semibold text-j-tint hover:underline" onClick={showForgotView}>
                                         Esqueceu sua senha?
@@ -299,23 +299,23 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                         {viewMode === 'register' && (
                             <>
                                 {/* (O campo de Email já foi renderizado acima) */}
-                                <input type="text" placeholder="Nome Completo" required className="w-full px-4 py-3 border rounded-xl" value={fullName} onChange={e => setFullName(e.target.value)} />
-                                <select required className="w-full px-4 py-3 border rounded-xl bg-j-card " value={userType} onChange={e => setUserType(e.target.value)}>
+                                <input type="text" placeholder="Nome Completo" required className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent" value={fullName} onChange={e => setFullName(e.target.value)} />
+                                <select required className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent bg-j-card " value={userType} onChange={e => setUserType(e.target.value)}>
                                     <option value="Pessoa Fisica">Eu sou Pessoa Física (CPF)</option>
                                     <option value="Empresa">Eu sou uma Empresa (CNPJ)</option>
                                 </select>
                                 {userType === 'Pessoa Fisica' ? (
-                                    <input type="text" placeholder="CPF (Ex: 123.456.789-00)" required className="w-full px-4 py-3 border rounded-xl" value={cpf} onChange={handleCpfChange} maxLength="14" />
+                                    <input type="text" placeholder="CPF (Ex: 123.456.789-00)" required className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent" value={cpf} onChange={handleCpfChange} maxLength="14" />
                                 ) : (
-                                    <input type="text" placeholder="CNPJ (Ex: 12.345.678/0001-99)" required className="w-full px-4 py-3 border rounded-xl" value={cnpj} onChange={handleCnpjChange} maxLength="18" />
+                                    <input type="text" placeholder="CNPJ (Ex: 12.345.678/0001-99)" required className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent" value={cnpj} onChange={handleCnpjChange} maxLength="18" />
                                 )}
-                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 border rounded-xl" value={password} onChange={handlePasswordChange} />
+                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent" value={password} onChange={handlePasswordChange} />
                                 <PasswordValidator rules={passwordValidation} />
                                 <input
                                     type="text"
                                     placeholder={isFetchingCep ? "Buscando CEP..." : "CEP (Ex: 12345-678)"}
                                     required
-                                    className="w-full px-4 py-3 border rounded-xl"
+                                    className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
                                     value={cep}
                                     onChange={handleCepChange}
                                     maxLength="9"
@@ -325,7 +325,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                     type="text"
                                     placeholder="Endereço (Rua, Bairro, Cidade)"
                                     required
-                                    className="w-full px-4 py-3 border rounded-xl"
+                                    className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
                                     value={address}
                                     onChange={e => setAddress(e.target.value)}
                                     disabled={isFetchingCep || !address}
@@ -334,7 +334,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                     type="text"
                                     placeholder="Número"
                                     required
-                                    className="w-full px-4 py-3 border rounded-xl"
+                                    className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
                                     value={number}
                                     onChange={e => setNumber(e.target.value)}
                                 />
@@ -347,7 +347,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                 type="text"
                                 placeholder="Código de 6 dígitos"
                                 required
-                                className="w-full px-4 py-3 border rounded-xl"
+                                className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
                                 value={code}
                                 onChange={e => setCode(e.target.value)}
                                 maxLength="6"
@@ -361,7 +361,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                     type="password"
                                     placeholder="Nova Senha"
                                     required
-                                    className="w-full px-4 py-3 border rounded-xl"
+                                    className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
                                     value={newPassword}
                                     onChange={handleNewPasswordChange}
                                 />

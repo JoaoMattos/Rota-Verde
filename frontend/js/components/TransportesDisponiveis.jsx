@@ -346,14 +346,14 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
 
             {carregandoDisponiveis && disponiveis.length === 0 && !erroDisponiveis ? (
                 <Card className="text-center text-j-fg2 py-8">
-                    <i className="fas fa-spinner fa-spin text-3xl mb-3 text-gray-300"></i>
+                    <i className="fas fa-spinner fa-spin text-3xl mb-3 text-j-fg2"></i>
                     <p>Carregando fretes...</p>
                 </Card>
             ) : erroDisponiveis ? (
                 <AvisoErroTransporte mensagem={erroDisponiveis} onTentarDeNovo={carregarDisponiveis} />
             ) : disponiveis.length === 0 ? (
                 <Card className="text-center text-j-fg2 py-8">
-                    <i className="fas fa-truck text-4xl mb-3 text-gray-300"></i>
+                    <i className="fas fa-truck text-4xl mb-3 text-j-fg2"></i>
                     <p>Nenhum frete disponível no momento.</p>
                     <p className="text-sm mt-1">Assim que um comprador pagar um transporte da sua região, ele aparece aqui.</p>
                 </Card>
@@ -491,7 +491,7 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
 
             {carregandoPropostas && propostas.length === 0 && !erroPropostas ? (
                 <Card className="text-center text-j-fg2 py-6">
-                    <i className="fas fa-spinner fa-spin text-2xl mb-2 text-gray-300"></i>
+                    <i className="fas fa-spinner fa-spin text-2xl mb-2 text-j-fg2"></i>
                     <p className="text-sm">Carregando propostas...</p>
                 </Card>
             ) : erroPropostas ? (

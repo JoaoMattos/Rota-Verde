@@ -348,7 +348,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                     <h4 className="font-bold text-j-fg ">Escolha data e horário</h4>
                                     {carregandoJanelas ? (
                                         <div className="text-center py-8">
-                                            <i className="fas fa-spinner fa-spin text-gray-300 text-3xl mb-3"></i>
+                                            <i className="fas fa-spinner fa-spin text-j-fg2 text-3xl mb-3"></i>
                                             <p className="text-sm text-j-fg2 ">Carregando horários...</p>
                                         </div>
                                     ) : erroJanelas ? (
@@ -359,7 +359,7 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                         </div>
                                     ) : disponibilidades.length === 0 ? (
                                         <div className="text-center py-8">
-                                            <i className="fas fa-calendar-times text-gray-300 text-3xl mb-3"></i>
+                                            <i className="fas fa-calendar-times text-j-fg2 text-3xl mb-3"></i>
                                             <p className="text-sm text-j-fg2 ">Nenhum horário disponível.</p>
                                             <p className="text-xs text-j-fg2 mt-1">O vendedor precisa cadastrar disponibilidades.</p>
                                         </div>
