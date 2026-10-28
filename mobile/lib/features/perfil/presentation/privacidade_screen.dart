@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/app_scope.dart';
 import '../../../core/config/env.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
@@ -10,16 +11,20 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../auth/presentation/screens/termos_screen.dart';
+import '../../bloqueio/presentation/bloqueados_screen.dart';
 import 'excluir_conta_screen.dart';
+import 'exportar_dados_row.dart';
 
 /// Privacidade (tela 11.8): quais dados o aplicativo guarda e para quê, com o
-/// mesmo texto da web, o caminho para os termos e **excluir a conta**
-/// ([ExcluirContaScreen]).
+/// mesmo texto da web, o caminho para os termos, **excluir a conta**
+/// ([ExcluirContaScreen]), e, quando o servidor tem as rotas, **exportar os
+/// meus dados** ([ExportarMeusDados]) e as **pessoas bloqueadas**
+/// ([BloqueadosScreen]).
 ///
-/// **Exportar os meus dados não existe**: depende do registro de consentimentos
-/// (LGPD), que ainda não foi implementado. A tela diz isso como "previsto", sem
-/// botão que não faz nada. Os Termos de Uso e a Política de Privacidade
-/// completos também não foram publicados; a tela de termos diz isso.
+/// Enquanto o servidor não anuncia a exportação (`recursos.exportacaoDeDados`),
+/// a tela diz que ela está "prevista", sem botão que não faz nada. Os Termos de
+/// Uso e a Política de Privacidade completos também não foram publicados; a
+/// tela de termos diz isso.
 class PrivacidadeScreen extends StatelessWidget {
   const PrivacidadeScreen({
     super.key,
@@ -57,6 +62,12 @@ class PrivacidadeScreen extends StatelessWidget {
     ).push<void>(MaterialPageRoute(builder: (_) => const ExcluirContaScreen())),
   );
 
+  void _bloqueados(BuildContext context) => unawaited(
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const BloqueadosScreen())),
+  );
+
   Future<void> _copiarContato(BuildContext context) async {
     await Clipboard.setData(const ClipboardData(text: contato));
     if (context.mounted) showJToast(context, title: 'E-mail copiado');
@@ -65,6 +76,7 @@ class PrivacidadeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.j;
+    final conexao = AppScope.of(context).conexao;
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -123,26 +135,51 @@ class PrivacidadeScreen extends StatelessWidget {
                 ),
               ],
             ),
-            JGroup(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              children: [
-                JRow(
-                  title: 'Excluir minha conta',
-                  destructive: true,
-                  chevron: true,
-                  onTap: () => _excluirConta(context),
-                ),
-              ],
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: JBanner(
-                tone: JTone.info,
-                icon: Icons.science_rounded,
-                title: 'Previsto',
-                text:
-                    'Exportar os meus dados. Depende do registro de '
-                    'consentimentos (LGPD), ainda não implementado.',
+            // O que depende de uma parte do servidor aparece quando o servidor
+            // diz que a tem (`GET /health`); antes disso a tela explica.
+            ListenableBuilder(
+              listenable: conexao,
+              builder: (context, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (conexao.servidorBloqueia || conexao.servidorExportaDados)
+                    JGroup(
+                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      children: [
+                        if (conexao.servidorBloqueia)
+                          JRow(
+                            title: 'Pessoas bloqueadas',
+                            chevron: true,
+                            onTap: () => _bloqueados(context),
+                          ),
+                        if (conexao.servidorExportaDados)
+                          const ExportarMeusDados(),
+                      ],
+                    ),
+                  JGroup(
+                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    children: [
+                      JRow(
+                        title: 'Excluir minha conta',
+                        destructive: true,
+                        chevron: true,
+                        onTap: () => _excluirConta(context),
+                      ),
+                    ],
+                  ),
+                  if (!conexao.servidorExportaDados)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: JBanner(
+                        tone: JTone.info,
+                        icon: Icons.science_rounded,
+                        title: 'Previsto',
+                        text:
+                            'Exportar os meus dados. Depende do registro de '
+                            'consentimentos (LGPD), ainda não implementado.',
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

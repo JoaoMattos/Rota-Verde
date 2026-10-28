@@ -14,6 +14,7 @@ import '../../../core/ui/buttons.dart';
 import '../../../core/ui/feedback.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
+import '../../bloqueio/presentation/bloquear_sheet.dart';
 import '../../compra/presentation/minhas_compras_controller.dart'
     show EstadoDaLista;
 import '../../denuncia/data/denuncia.dart';
@@ -200,7 +201,42 @@ class _ConversaScreenState extends State<ConversaScreen>
     }
   }
 
-  /// Denuncia a conversa inteira (o botão da barra de cima).
+  /// O botão de cima: denunciar a conversa e, quando o servidor tem as rotas de
+  /// bloqueio, bloquear a outra parte. Sem o bloqueio, vai direto à denúncia.
+  Future<void> _opcoesDaConversa() async {
+    final partes = [
+      for (final r in _c!.recibos)
+        if (r.usuarioId != widget.usuarioId) r,
+    ];
+    if (!AppScope.of(context).conexao.servidorBloqueia || partes.isEmpty) {
+      await _denunciarConversa();
+      return;
+    }
+    final escolha = await showModalBottomSheet<Object>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: context.j.dim,
+      builder: (_) => _OpcoesDaConversa(partes: partes),
+    );
+    if (!mounted) return;
+    switch (escolha) {
+      case final ReciboDeLeitura parte:
+        final bloqueou = await mostrarBloqueio(
+          context,
+          usuarioId: parte.usuarioId,
+          nome: parte.nome.isEmpty ? 'esta pessoa' : parte.nome,
+          coletaId: widget.coletaId,
+        );
+        // A conversa deixa de ser dela: volta para a lista.
+        if (bloqueou && mounted) Navigator.of(context).pop();
+      case _DenunciarConversa():
+        await _denunciarConversa();
+      case _:
+        break;
+    }
+  }
+
+  /// Denuncia a conversa inteira.
   Future<void> _denunciarConversa() async {
     final enviou = await mostrarDenuncia(
       context,
@@ -237,7 +273,7 @@ class _ConversaScreenState extends State<ConversaScreen>
                 title: widget.nome ?? 'Coleta #${widget.coletaId}',
                 actions: [
                   JPressable(
-                    onTap: () => unawaited(_denunciarConversa()),
+                    onTap: () => unawaited(_opcoesDaConversa()),
                     semanticLabel: 'Denunciar a conversa',
                     child: Padding(
                       padding: const EdgeInsets.all(6),
@@ -1254,6 +1290,92 @@ class _OpcoesDeAnexo extends StatelessWidget {
               'Escolher da galeria',
               OrigemDaFoto.galeria,
             ),
+            const SizedBox(height: 4),
+            JButton(
+              'Cancelar',
+              kind: JButtonKind.alt,
+              size: JButtonSize.capsule,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A escolha "denunciar a conversa" da folha de [_OpcoesDaConversa]; bloquear
+/// devolve a própria parte.
+class _DenunciarConversa {
+  const _DenunciarConversa();
+}
+
+/// A folha do botão de cima da conversa: denunciar a conversa ou bloquear uma
+/// das outras partes. Só abre com o bloqueio no servidor.
+class _OpcoesDaConversa extends StatelessWidget {
+  const _OpcoesDaConversa({required this.partes});
+
+  final List<ReciboDeLeitura> partes;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    Widget opcao(IconData icone, String titulo, Object escolha, JTone tom) {
+      final cores = coresDoTom(p, tom);
+      return JPressable(
+        onTap: () => Navigator.of(context).pop(escolha),
+        semanticLabel: titulo,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              JTile(
+                icon: icone,
+                size: 40,
+                background: cores.fundo,
+                foreground: cores.texto,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  titulo,
+                  style: AppTypography.titleMedium.copyWith(color: p.fg),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return JSheetSurface(
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: 8,
+          bottom: MediaQuery.paddingOf(context).bottom + 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Denunciar ou bloquear',
+              style: AppTypography.displayMedium.copyWith(color: p.fg),
+            ),
+            const SizedBox(height: 4),
+            opcao(
+              Icons.flag_outlined,
+              'Denunciar a conversa',
+              const _DenunciarConversa(),
+              JTone.warn,
+            ),
+            for (final parte in partes)
+              opcao(
+                Icons.block_rounded,
+                'Bloquear ${parte.nome.isEmpty ? 'esta pessoa' : parte.nome}',
+                parte,
+                JTone.bad,
+              ),
             const SizedBox(height: 4),
             JButton(
               'Cancelar',

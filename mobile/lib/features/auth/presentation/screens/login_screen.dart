@@ -174,8 +174,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: _entrar,
                   ),
                   const SizedBox(height: 22),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         'Ainda não tem conta? ',

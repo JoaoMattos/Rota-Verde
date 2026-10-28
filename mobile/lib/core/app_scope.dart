@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../features/auth/presentation/controllers/auth_controller.dart';
 import 'api/api_client.dart';
 import 'api/endpoints/admin_api.dart';
+import 'api/endpoints/bloqueios_api.dart';
 import 'api/endpoints/coletas_api.dart';
 import 'api/endpoints/compras_api.dart';
 import 'api/endpoints/documentos_api.dart';
@@ -98,6 +99,7 @@ class AppServices {
   final AjustesDoAparelho ajustes;
 
   late final AdminApi admin = AdminApi(client);
+  late final BloqueiosApi bloqueios = BloqueiosApi(client);
   late final ColetasApi coletas = ColetasApi(client);
   late final ComprasApi compras = ComprasApi(client);
   late final DocumentosApi documentos = DocumentosApi(client);

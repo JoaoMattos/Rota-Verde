@@ -1,7 +1,7 @@
 # Testes do aplicativo (tarefa #78)
 
-Estado em **26/10/2026**: **1.453 testes** passam (mais 136 capturas de tela, que
-só rodam sob demanda), com **95,5 % das linhas** cobertas (18.968 de 19.861) e
+Estado em **28/10/2026**: **1.481 testes** passam (mais 136 capturas de tela, que
+só rodam sob demanda), com **95,5 % das linhas** cobertas (19.211 de 20.111) e
 `flutter analyze` sem aviso. A base era de 94 testes quando o desenvolvimento
 começou.
 
@@ -43,6 +43,15 @@ acesso ao Actions): na primeira execução, confira a versão do Flutter.
 - `AppHarness`: monta o app com cliente de API de mentira; `usarTelaDeCelular`
   dá a tela de iPhone (390 × 844 pt a 3×; `CAPTURAS_TELA=430x932` muda o tamanho
   só para gravar as imagens das lojas).
+- `ESCALA_DE_TEXTO=1.5` (ou `2.0`) faz `usarTelaDeCelular` rodar o teste com a
+  letra do aparelho ampliada, como em "texto maior" nos ajustes de
+  acessibilidade. Rodar a suíte inteira assim acusa tela que estoura (erro
+  `RenderFlex overflowed`). Os pontos achados a 150 % já estão corrigidos e
+  travados em `test/core/ui/letra_grande_test.dart`. **Nem todo teste passa
+  nessa escala**: restam testes que procuram um item que a letra maior empurrou
+  para fora da tela (lista preguiçosa) ou para fora de um filtro horizontal;
+  isso é do teste, não da tela. Use a variável para caçar `overflowed`, não
+  para exigir verde.
 - `ServidorDeMentira`: rotas registradas por `"MÉTODO caminho"`, rota não
   registrada responde 404 (acusa chamada inesperada) e `de('MÉTODO caminho')`
   devolve as chamadas feitas.

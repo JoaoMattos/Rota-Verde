@@ -28,4 +28,11 @@ class UsuariosApi {
   Future<void> excluirConta(String senha) async {
     await _client.request('DELETE', 'users/me', body: {'senha': senha});
   }
+
+  /// Os dados da própria conta (`GET /users/me/dados`), como o servidor os
+  /// guarda, para a pessoa levar uma cópia (LGPD, art. 18). Sem decodificar
+  /// dinheiro: é um retrato, não um cálculo. O app só chama isto quando o
+  /// servidor anuncia `recursos.exportacaoDeDados` no `GET /health`.
+  Future<dynamic> exportarMeusDados() =>
+      _client.get('users/me/dados', decodeMoney: false);
 }

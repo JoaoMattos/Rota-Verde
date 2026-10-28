@@ -482,8 +482,10 @@ class _ConteudoDaFolha extends StatelessWidget {
         JPressable(
           onTap: aoBuscar,
           semanticLabel: 'Buscar material ou empresa',
+          // Altura mínima, não fixa: com a letra do aparelho maior, o campo
+          // cresce em vez de cortar o texto.
           child: Container(
-            height: 36,
+            constraints: const BoxConstraints(minHeight: 36),
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               color: p.fill,
@@ -493,9 +495,13 @@ class _ConteudoDaFolha extends StatelessWidget {
               children: [
                 Icon(Icons.search_rounded, size: 20, color: p.fg2),
                 const SizedBox(width: 6),
-                Text(
-                  'Buscar material ou empresa',
-                  style: AppTypography.bodyLarge.copyWith(color: p.fg2),
+                Expanded(
+                  child: Text(
+                    'Buscar material ou empresa',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyLarge.copyWith(color: p.fg2),
+                  ),
                 ),
               ],
             ),

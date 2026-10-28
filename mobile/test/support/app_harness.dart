@@ -130,6 +130,10 @@ class AppHarness {
 /// altura, em pt) troca o tamanho: 430 × 932 dá os 1290 × 2796 px que a App
 /// Store pede para o iPhone 6,9", e 360 × 720 dá os 1080 × 2160 px (proporção
 /// 2:1) que a Google Play aceita. Sem a variável nada muda.
+///
+/// `ESCALA_DE_TEXTO=2.0` roda o teste com a letra do aparelho ampliada (o
+/// "texto maior" dos ajustes de acessibilidade): serve para achar tela que
+/// estoura com letra grande, rodando a suíte inteira com a variável.
 void usarTelaDeCelular(WidgetTester tester, {double largura = 390}) {
   var altura = 844.0;
   final tela = RegExp(
@@ -143,4 +147,9 @@ void usarTelaDeCelular(WidgetTester tester, {double largura = 390}) {
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  final escala = double.tryParse(Platform.environment['ESCALA_DE_TEXTO'] ?? '');
+  if (escala != null) {
+    tester.platformDispatcher.textScaleFactorTestValue = escala;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
 }

@@ -4,6 +4,7 @@ import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
 import 'package:rota_verde/core/cep/cep_service.dart';
 import 'package:rota_verde/core/device/abridor_de_links.dart';
+import 'package:rota_verde/core/device/compartilhador.dart';
 import 'package:rota_verde/core/theme/theme_controller.dart';
 
 import 'app_harness.dart';
@@ -75,6 +76,7 @@ Future<AppHarness> abrirTelaDoPerfil(
   Widget Function(User usuario, ThemeController tema) tela, {
   CepService? cep,
   AbridorDeLinks? abridor,
+  Compartilhador? compartilhador,
 }) async {
   usarTelaDeCelular(tester);
   final h = await AppHarness.criar(entrar: false, handler: servidor.atender);
@@ -93,6 +95,7 @@ Future<AppHarness> abrirTelaDoPerfil(
         theme: h.theme,
         cep: cep ?? cepDeMentira(),
         abridorDeLinks: abridor,
+        compartilhador: compartilhador,
       ),
     ),
   );

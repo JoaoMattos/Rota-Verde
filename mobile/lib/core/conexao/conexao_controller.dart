@@ -20,9 +20,10 @@ import '../format/versao.dart';
 /// **versão mínima do aplicativo** que ele aceita (`app.versaoMinima`). O app só
 /// liga o que depende de uma parte do servidor quando o servidor anuncia essa
 /// parte: a chave de idempotência (`recursos.idempotencia`, de que a fila de
-/// mensagens depende) e a exclusão de conta (`recursos.exclusaoDeConta`). O
-/// último valor lido fica no aparelho, para saber a resposta mesmo **sem**
-/// conexão.
+/// mensagens depende), a exclusão de conta (`recursos.exclusaoDeConta`), o
+/// bloqueio de pessoas (`recursos.bloqueio`) e a exportação dos dados da conta
+/// (`recursos.exportacaoDeDados`). O último valor lido fica no aparelho, para
+/// saber a resposta mesmo **sem** conexão.
 class ConexaoController extends ChangeNotifier {
   ConexaoController({
     required this._client,
@@ -32,7 +33,12 @@ class ConexaoController extends ChangeNotifier {
   }) : _agora = agora ?? DateTime.now;
 
   /// Os recursos do servidor que o app conhece (`recursos` do `GET /health`).
-  static const recursosConhecidos = ['idempotencia', 'exclusaoDeConta'];
+  static const recursosConhecidos = [
+    'idempotencia',
+    'exclusaoDeConta',
+    'bloqueio',
+    'exportacaoDeDados',
+  ];
 
   final ApiClient _client;
 
@@ -80,6 +86,14 @@ class ConexaoController extends ChangeNotifier {
   /// O servidor tem a rota de exclusão de conta (`DELETE /users/me`). Sem ela
   /// a tela explica e leva ao e-mail, em vez de um botão que não funciona.
   bool get servidorExcluiConta => _recursos['exclusaoDeConta'] == true;
+
+  /// O servidor tem as rotas de bloqueio (`/bloqueios`). Sem elas o app não
+  /// mostra "Bloquear": um botão que não funciona seria pior que nenhum.
+  bool get servidorBloqueia => _recursos['bloqueio'] == true;
+
+  /// O servidor entrega os dados da conta (`GET /users/me/dados`). Sem a rota, a
+  /// tela de privacidade diz que a exportação está prevista.
+  bool get servidorExportaDados => _recursos['exportacaoDeDados'] == true;
 
   /// A menor versão do aplicativo que o servidor aceita, ou `null` se ele não
   /// informou nenhuma (hoje não informa).

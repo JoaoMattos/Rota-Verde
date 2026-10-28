@@ -150,60 +150,70 @@ class JRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 44),
       child: Padding(
         padding: padding,
-        child: Row(
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 12)],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTypography.bodyLarge.copyWith(
-                      color: destructive ? p.bad : p.fg,
-                    ),
-                  ),
-                  if (subtitle != null)
+        // O valor da direita nunca passa de metade da linha: com a letra do
+        // aparelho maior (ou um e-mail comprido), ele quebra em vez de empurrar
+        // o título para fora da tela.
+        child: LayoutBuilder(
+          builder: (context, caixa) => Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      subtitle!,
-                      style: AppTypography.bodyMedium.copyWith(color: p.fg2),
+                      title,
+                      style: AppTypography.bodyLarge.copyWith(
+                        color: destructive ? p.bad : p.fg,
+                      ),
                     ),
-                ],
-              ),
-            ),
-            if (value != null || valueSub != null) ...[
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (value != null)
-                    Text(
-                      value!,
-                      style: AppTypography.bodyLarge.copyWith(color: p.fg2),
-                    ),
-                  if (valueSub != null)
-                    Text(
-                      valueSub!,
-                      style: AppTypography.bodySmall.copyWith(color: p.fg2),
-                    ),
-                ],
-              ),
-            ],
-            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-            if (chevron)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                // Encosta a seta na borda do cartão, como no iOS.
-                child: Transform.translate(
-                  offset: const Offset(6, 0),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 22,
-                    color: p.fg3,
-                  ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: AppTypography.bodyMedium.copyWith(color: p.fg2),
+                      ),
+                  ],
                 ),
               ),
-          ],
+              if (value != null || valueSub != null) ...[
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: caixa.maxWidth / 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (value != null)
+                        Text(
+                          value!,
+                          textAlign: TextAlign.end,
+                          style: AppTypography.bodyLarge.copyWith(color: p.fg2),
+                        ),
+                      if (valueSub != null)
+                        Text(
+                          valueSub!,
+                          textAlign: TextAlign.end,
+                          style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+              if (chevron)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  // Encosta a seta na borda do cartão, como no iOS.
+                  child: Transform.translate(
+                    offset: const Offset(6, 0),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 22,
+                      color: p.fg3,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -103,7 +103,12 @@ Você pode pedir **confirmação** de que tratamos seus dados, **acesso**,
 - **Os demais pedidos:** por e-mail, para `contato@rotaverde.com.br`, a partir do
   endereço do cadastro. [A DEFINIR: prazo de resposta.]
 - **Exportar seus dados** pelo aplicativo **ainda não existe**: o pedido é por
-  e-mail.
+  e-mail. [A ATUALIZAR quando o servidor tiver `GET /users/me/dados`: o
+  aplicativo já traz o botão em **Privacidade › Exportar meus dados**, que
+  aparece sozinho; este item passa a apontar para ele.]
+- **Bloquear alguém** no aplicativo só vale quando o servidor tiver a rota (o
+  aplicativo já traz o botão, escondido até lá). [A ATUALIZAR junto com a
+  rota, dizendo o que o bloqueio faz e o que não faz.]
 
 ## 6. Segurança
 

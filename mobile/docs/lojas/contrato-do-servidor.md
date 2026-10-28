@@ -1,0 +1,98 @@
+# O que o aplicativo espera do servidor
+
+O aplicativo já traz prontas as partes que dependem do servidor, mas **só liga
+cada uma quando o `GET /health` anuncia que o servidor a tem**. Este arquivo
+é o contrato: quem for implementar a rota no servidor (`api/`) deve seguir o
+que está aqui, e o app passa a funcionar sem nova versão.
+
+Nada disto existe no servidor hoje. O app não chama nenhuma destas rotas antes
+de ler o recurso correspondente como `true`.
+
+## `GET /health`
+
+```json
+{
+  "status": "ok",
+  "recursos": {
+    "idempotencia": true,
+    "exclusaoDeConta": true,
+    "bloqueio": true,
+    "exportacaoDeDados": true
+  },
+  "app": { "versaoMinima": "1.0.0" }
+}
+```
+
+- Cada recurso só vale `true` quando a rota existe **e** funciona. Ausente ou
+  `false` desliga a parte do app.
+- O app guarda o último valor lido por endereço de servidor, para saber a
+  resposta mesmo sem conexão.
+- `app.versaoMinima` (`1.2.3`, três números): abaixo dela, o app mostra a tela
+  "Atualização necessária" e não deixa usar. Um valor que não seja versão é
+  ignorado.
+
+## Recursos
+
+| Recurso no `/health` | O que liga no app | Rotas | Estado |
+|---|---|---|---|
+| `idempotencia` | mensagens entram na fila sem sinal | cabeçalho `Idempotency-Key` em toda rota que escreve | feito em `feat/api-idempotencia` (não publicado) |
+| `exclusaoDeConta` | formulário de excluir a conta | `DELETE /users/me` | **falta** |
+| `bloqueio` | "Bloquear" na conversa e a lista em Privacidade | `/bloqueios` | **falta** |
+| `exportacaoDeDados` | "Exportar meus dados" em Privacidade | `GET /users/me/dados` | **falta** |
+
+### `DELETE /users/me`
+
+- Corpo: `{ "senha": "…" }`. A senha é pedida de novo para que uma sessão
+  esquecida aberta não apague a conta.
+- **Senha errada responde `403`, nunca `401`**: o app lê `401` como sessão
+  vencida e desloga a pessoa.
+- Sucesso: `204` (ou `200`). O app sai da conta em seguida.
+- O que acontece com os dados (apagar, anonimizar, guardar o que a lei manda
+  guardar de documento fiscal e pagamento) é decisão jurídica e precisa estar
+  igual à política de privacidade publicada.
+
+### `/bloqueios`
+
+Pedido pela Apple (diretriz 1.2) para todo app com conteúdo de outras pessoas.
+
+- `GET /bloqueios` → `{ "data": [{ "usuarioId": 2, "nome": "…", "bloqueadoEm":
+  "2026-10-20T15:00:00.000Z" }] }`: só os bloqueios de quem chama.
+- `POST /bloqueios` `{ "usuarioId": 2, "coletaId": 11 }` → `201`. `coletaId` é
+  opcional (a conversa de onde a pessoa bloqueou, para a auditoria). Bloquear
+  quem já está bloqueado responde sucesso do mesmo jeito. Bloquear a si mesmo é
+  `400`.
+- `DELETE /bloqueios/:usuarioId` → `204`.
+
+O texto do app promete três coisas, e o servidor tem de cumpri-las:
+
+1. As mensagens novas da pessoa bloqueada **não chegam** a quem bloqueou, e a
+   conversa **sai** de `GET /mensagens/conversas` dela.
+2. **Compras e entregas em andamento não são canceladas**: o bloqueio é só de
+   mensagem.
+3. A pessoa bloqueada **não é avisada**.
+
+Além disso: o bloqueio entra na trilha de auditoria, e a equipe precisa de um
+jeito de ver quem foi bloqueado por muita gente (a Apple espera resposta a
+denúncias em até 24 horas).
+
+### `GET /users/me/dados`
+
+Exportação dos dados pessoais da conta (LGPD, art. 18, portabilidade).
+
+- Resposta: um JSON (objeto) com o que o servidor guarda **sobre a pessoa**:
+  cadastro e endereço, coletas em que participa, propostas, mensagens que
+  enviou, pagamentos (valores como o servidor guarda), notificações,
+  preferências e consentimentos.
+- **Sem** hash de senha, tokens nem dados de outras pessoas além do mínimo
+  (o nome da outra parte numa negociação).
+- O app entrega o arquivo como veio (`rota-verde-meus-dados-AAAA-MM-DD.json`)
+  à folha de compartilhamento do sistema, sem converter valores.
+- Sugestão de limite: uma exportação por minuto por conta.
+
+## O que o app ainda não tem por falta de rota ou de decisão
+
+Não há contrato aqui porque falta decidir antes: contraproposta do vendedor
+(a API só tem o estado), check-in com foto e GPS (rota e lugar para guardar a
+foto), push (serviço de envio e rota de token), foto do local e do perfil
+(onde guardar arquivos), número do pedido para o comprador e endereço de
+entrega. Estão em `Pendências e Decisões` no cofre do projeto.
