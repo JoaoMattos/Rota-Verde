@@ -1,0 +1,78 @@
+/* ===================================================================
+   TOKENS DO DESIGN J — o mesmo visual do app mobile
+
+   Valores copiados de mobile/lib/core/theme/j_palette.dart (aprovados pelo
+   João em 25/10/2026). A especificação inteira está no cofre, em
+   "Especificação do Design Web (igual ao Mobile)".
+
+   POR QUE VARIÁVEIS E NÃO CLASSES dark: — a mesma classe (bg-j-card,
+   text-j-fg...) serve aos dois temas: quem troca é a variável, pela classe
+   'dark' que o js/tema.js põe em <html> antes da primeira pintura. Isso
+   acaba com a disputa de especificidade contra o Play CDN do Tailwind (o
+   item ativo do menu ilegível de 20/09/2026) e com a cor fixa esquecida
+   num componente.
+
+   Carregado ANTES de styles.css e j-componentes.css, que usam estas
+   variáveis.
+   =================================================================== */
+:root {
+  --j-bg: #F2F2F7;                    /* fundo da página */
+  --j-card: #FFFFFF;                  /* cartão, campo, lista agrupada */
+  --j-fg: #000000;                    /* texto principal */
+  --j-fg-2: #66666B;                  /* texto secundário (contraste >= 4,5 sobre bg e card) */
+  --j-fg-3: rgba(60, 60, 67, 0.30);   /* marcador, placeholder, alça; NUNCA texto de leitura */
+  --j-sep: rgba(60, 60, 67, 0.16);    /* fio entre linhas */
+  --j-fill: rgba(118, 118, 128, 0.14);/* chip solto, botão cinza, campo de busca */
+  --j-seg-on: #FFFFFF;                /* segmento ligado */
+  --j-tint: #0E7A44;                  /* o verde da marca */
+  --j-tint-ink: #FFFFFF;              /* texto sobre o verde */
+  --j-tint-bg: rgba(14, 122, 68, 0.12);
+  --j-tint-halo: rgba(14, 122, 68, 0.22);
+  --j-warn: #9A5800;  --j-warn-bg: rgba(200, 120, 0, 0.14);
+  --j-bad: #D70015;   --j-bad-bg: rgba(215, 0, 21, 0.09);
+  --j-blue: #0A5BD0;  --j-blue-bg: rgba(10, 91, 208, 0.10);
+  --j-glass: rgba(255, 255, 255, 0.70);
+  --j-glass-2: rgba(248, 248, 250, 0.80);   /* folha */
+  --j-glass-line: rgba(255, 255, 255, 0.85);
+  --j-glass-hi: rgba(255, 255, 255, 0.95);
+  --j-cell: rgba(255, 255, 255, 0.72);      /* grupo translúcido dentro de folha */
+  --j-bar: rgba(255, 255, 255, 0.70);
+  --j-dim: rgba(0, 0, 0, 0.50);             /* cortina atrás de modal */
+  --j-bubble-received: #E9E9EB;             /* balão recebido no chat */
+  --j-vidro: #0B7C8A;  --j-vidro-bg: rgba(11, 124, 138, 0.14); /* o material "vidro" */
+  --j-sombra-vidro: 0 10px 24px -12px rgba(0, 0, 0, 0.20);
+  color-scheme: light;
+}
+
+html.dark {
+  --j-bg: #000000;
+  --j-card: #1C1C1E;
+  --j-fg: #FFFFFF;
+  --j-fg-2: #A8A8B0;
+  --j-fg-3: rgba(235, 235, 245, 0.30);
+  --j-sep: rgba(84, 84, 88, 0.55);
+  --j-fill: rgba(118, 118, 128, 0.28);
+  --j-seg-on: #636366;
+  --j-tint: #34D27B;
+  --j-tint-ink: #04210F;
+  --j-tint-bg: rgba(52, 210, 123, 0.20);
+  --j-tint-halo: rgba(52, 210, 123, 0.22);
+  --j-warn: #FFB340;  --j-warn-bg: rgba(255, 179, 64, 0.18);
+  --j-bad: #FF6961;   --j-bad-bg: rgba(255, 105, 97, 0.14);
+  --j-blue: #6AAEFF;  --j-blue-bg: rgba(106, 174, 255, 0.16);
+  --j-glass: rgba(44, 44, 48, 0.66);
+  --j-glass-2: rgba(30, 30, 34, 0.80);
+  --j-glass-line: rgba(255, 255, 255, 0.12);
+  --j-glass-hi: rgba(255, 255, 255, 0.14);
+  --j-cell: rgba(120, 120, 128, 0.22);
+  --j-bar: rgba(30, 30, 34, 0.70);
+  --j-dim: rgba(0, 0, 0, 0.62);
+  --j-bubble-received: #26262A;
+  --j-sombra-vidro: 0 10px 24px -12px rgba(0, 0, 0, 0.60);
+  color-scheme: dark;
+}
+
+/* O fundo mora no <html>, e body/#root ficam transparentes (armadilha nº 1
+   da especificação: o #root com id vence qualquer classe). */
+html { background-color: var(--j-bg); color: var(--j-fg); }
+html body, html #root { background-color: transparent; }

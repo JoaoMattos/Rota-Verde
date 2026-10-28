@@ -15,14 +15,14 @@
         quem escolheu escuro veria um lampejo branco de tela cheia a cada
         visita. O custo é bloquear o parse por um arquivo local pequeno.
     -->
-    <script src="js/tema.js?v=20261025a"></script>
+    <script src="js/tema.js?v=20261028a"></script>
 
     <!--
         Registro de erros do navegador (vai para Logs > Erros no navegador,
         no painel). Logo no começo de propósito: assim pega até o React ou
         o Babel que não carregaram da CDN. Ver o cabeçalho do arquivo.
     -->
-    <script src="js/registro-navegador.js?v=20261025a"></script>
+    <script src="js/registro-navegador.js?v=20261028a"></script>
 
     <!-- React (Produção) -->
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
@@ -50,8 +50,38 @@
         o sistema operacional no escuro — e a tela de Configurações
         perderia o sentido.
     -->
+    <!--
+        Cores j-* (design J, igual ao app mobile): cada uma aponta para uma
+        variável de css/j-tokens.css, que troca sozinha com a classe 'dark'.
+        Por isso as telas convertidas usam bg-j-card em vez do par
+        bg-white dark:bg-gray-800 — a mesma classe serve aos dois temas.
+        Uma cor por variável não aceita o modificador de opacidade do
+        Tailwind (bg-j-tint/50): os tons claros já existem prontos
+        (j-tint-bg, j-bad-bg...).
+    -->
     <script>
-        tailwind.config = { darkMode: 'class' };
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        j: {
+                            bg: 'var(--j-bg)', card: 'var(--j-card)', fg: 'var(--j-fg)', fg2: 'var(--j-fg-2)', fg3: 'var(--j-fg-3)',
+                            sep: 'var(--j-sep)', fill: 'var(--j-fill)', tint: 'var(--j-tint)', 'tint-ink': 'var(--j-tint-ink)',
+                            'tint-bg': 'var(--j-tint-bg)', warn: 'var(--j-warn)', 'warn-bg': 'var(--j-warn-bg)',
+                            bad: 'var(--j-bad)', 'bad-bg': 'var(--j-bad-bg)', blue: 'var(--j-blue)', 'blue-bg': 'var(--j-blue-bg)',
+                            glass: 'var(--j-glass)', 'glass-2': 'var(--j-glass-2)', cell: 'var(--j-cell)', bar: 'var(--j-bar)',
+                            dim: 'var(--j-dim)', vidro: 'var(--j-vidro)', 'vidro-bg': 'var(--j-vidro-bg)',
+                            bubble: 'var(--j-bubble-received)'
+                        }
+                    },
+                    // Borda sem cor (border, border-b, divide-y) usa o fio do app em
+                    // vez do cinza-200 do Tailwind, que no escuro virava uma linha clara.
+                    borderColor: { DEFAULT: 'var(--j-sep)' },
+                    fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] }
+                }
+            }
+        };
     </script>
 
     <!-- Font Awesome -->
@@ -85,7 +115,24 @@
         Licao que vale alem deste arquivo: conferir que o arquivo subiu NAO
         e o mesmo que conferir que o navegador vai busca-lo.
     -->
-    <link rel="stylesheet" href="css/styles.css?v=20261025a" />
+    <!--
+        Design J (o mesmo visual do app mobile). Fonte Inter, como o app, e
+        Material Symbols Rounded para os ícones da moldura e dos componentes
+        J (o app usa Material Icons Rounded). O Font Awesome continua até a
+        última tela trocar os ícones dela. display=block nos símbolos: sem
+        isso, enquanto a fonte não chega, o nome do ícone ("map") aparece
+        escrito no lugar dele.
+
+        j-tokens.css ANTES de styles.css e j-componentes.css: os dois usam as
+        variáveis que ele define. Mesma regra do ?v= do comentário abaixo.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" />
+    <link rel="stylesheet" href="css/j-tokens.css?v=20261028a" />
+    <link rel="stylesheet" href="css/styles.css?v=20261028a" />
+    <link rel="stylesheet" href="css/j-componentes.css?v=20261028a" />
 
     <!--
         Painel de administração (tema escuro fixo, classes `adm-`). Folha
@@ -97,10 +144,8 @@
         As fontes IBM Plex são do painel; se não carregarem, o CSS cai em
         system-ui e monospace e a tela continua legível.
     -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
-    <link rel="stylesheet" href="css/admin.css?v=20261025a" />
+    <link rel="stylesheet" href="css/admin.css?v=20261028a" />
 
     <!--
         Fundo da página — precisa vir DEPOIS de css/styles.css.
@@ -123,14 +168,19 @@
 
         color-scheme faz a barra de rolagem, os campos de formulário e os
         controles nativos do navegador acompanharem o tema escuro.
+
+        Desde o design J (28/10/2026) as cores vêm dos tokens de
+        css/j-tokens.css (#F2F2F7 no claro, preto no escuro). Os valores
+        literais continuam aqui só como reserva para a primeira pintura, caso
+        a folha de tokens demore: são os mesmos dos tokens.
     -->
     <style>
         html {
-            background-color: #f0f2f5;
+            background-color: var(--j-bg, #F2F2F7);
         }
 
         html.dark {
-            background-color: #111827; /* cinza-900 do Tailwind */
+            background-color: var(--j-bg, #000000);
             color-scheme: dark;
         }
 
@@ -139,31 +189,20 @@
             background-color: transparent;
         }
     </style>
-
-    <!-- Toast animation -->
-    <style>
-        @keyframes slideIn {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
-        }
-        .animate-slide-in { animation: slideIn 0.3s ease-out; }
-    </style>
 </head>
 
 <!--
-    As classes abaixo repetem, em Tailwind, as mesmas cores do bloco
-    acima. Servem para o caso de alguma regra futura tornar o <body>
-    opaco de novo: o fundo continuaria respondendo ao tema, e com o
-    valor idêntico, sem o pulo de cor que apareceria se usássemos
-    bg-gray-50 (#f9fafb) no lugar do #f0f2f5 atual.
+    bg-j-bg repete o fundo do <html> pelo token: se alguma regra futura
+    tornar o <body> opaco de novo, ele continua respondendo ao tema, com o
+    valor idêntico.
 -->
-<body class="bg-[#f0f2f5] dark:bg-[#111827]">
+<body class="bg-j-bg text-j-fg">
     <div id="root"></div>
 
     <!-- API Real (conexão com backend NestJS) -->
-    <script src="js/api.js?v=20261025a"></script>
+    <script src="js/api.js?v=20261028a"></script>
     <!-- Loader: carrega e compila todos os componentes JSX -->
-    <script src="js/loader.js?v=20261025a"></script>
+    <script src="js/loader.js?v=20261028a"></script>
 </body>
 
 </html>

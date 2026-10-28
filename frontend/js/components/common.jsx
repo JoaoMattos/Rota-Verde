@@ -1,8 +1,297 @@
 // ============================
 // COMPONENTES DA UI (Comuns)
 // ============================
+
+// ===================================================================
+// DESIGN J — componentes comuns (o mesmo visual do app mobile)
+//
+// Par React das classes de css/j-componentes.css. Moram aqui porque
+// common.jsx é o PRIMEIRO arquivo da lista do loader: tudo o que vem
+// depois pode usá-los. Cada um espelha um componente do app
+// (mobile/lib/core/ui), com as mesmas medidas; a especificação completa
+// está no cofre, em "Especificação do Design Web (igual ao Mobile)".
+//
+// Nada aqui chama a API nem decide regra de negócio: é só aparência.
+// ===================================================================
+
+// Ícone do Material Symbols Rounded (o app usa Material Icons Rounded).
+// `cheio` liga o preenchimento, como o ícone da aba ativa no app.
+const JIcon = ({ nome, cheio = false, className = '', style, titulo }) => (
+    <span
+        className={`j-ico ${cheio ? 'j-ico--cheio' : ''} ${className}`}
+        style={style}
+        aria-hidden={titulo ? undefined : 'true'}
+        role={titulo ? 'img' : undefined}
+        aria-label={titulo}
+    >{nome}</span>
+);
+
+// Botão. tipo: primary | tonal | alt | danger | plain.
+// tamanho: lg (50) | capsula (50, cápsula) | md (42) | sm (36).
+// Carregando: o spinner toma o lugar do ícone e o clique é ignorado.
+const JButton = ({ tipo = 'primary', tamanho = 'lg', icone, carregando = false, block = false, className = '', children, type = 'button', disabled, onClick, ...resto }) => {
+    const classeTamanho = tamanho === 'lg' ? '' : (tamanho === 'capsula' ? 'j-btn--capsula' : `j-btn--${tamanho}`);
+    return (
+        <button
+            type={type}
+            className={`j-btn j-btn--${tipo} ${classeTamanho} ${block ? 'j-btn--block' : ''} ${carregando ? 'j-btn--carregando' : ''} ${className}`}
+            disabled={disabled}
+            aria-busy={carregando ? 'true' : undefined}
+            onClick={carregando ? undefined : onClick}
+            {...resto}
+        >
+            {carregando ? <span className="j-spin" aria-hidden="true"></span> : (icone ? <JIcon nome={icone} /> : null)}
+            {children !== undefined && children !== null && children !== false && <span className="j-btn__txt">{children}</span>}
+        </button>
+    );
+};
+
+// Selo de estado. tom: ok | warn | bad | info | neutral. Sempre com texto:
+// estado nunca vai só na cor.
+const JPill = ({ tom = 'neutral', icone, children, className = '' }) => (
+    <span className={`j-pill j-pill--${tom} ${className}`}>
+        {icone && <JIcon nome={icone} />}{children}
+    </span>
+);
+
+// A tarja SIMULADO de pagamento, documentos e painel financeiro. Nunca some.
+const JSimulado = ({ children = 'Simulado', titulo = 'Ambiente de demonstração: nenhum valor ou documento é real' }) => (
+    <span className="j-simulado" title={titulo}><JIcon nome="science" style={{ fontSize: '0.8125rem' }} />{children}</span>
+);
+
+// Chip de filtro: solto (cinza) ou ligado (verde).
+const JChip = ({ ligado = false, icone, ponto = false, onClick, children, className = '', ...resto }) => (
+    <button type="button" className={`j-chip ${ligado ? 'j-chip--on' : ''} ${className}`} aria-pressed={ligado ? 'true' : 'false'} onClick={onClick} {...resto}>
+        {ponto && <span className="j-chip__ponto" aria-hidden="true"></span>}
+        {icone && <JIcon nome={icone} />}
+        {children}
+    </button>
+);
+
+// Controle segmentado: opcoes = [{ valor, rotulo }].
+const JSegmented = ({ opcoes, valor, onChange, rotulo }) => (
+    <div className="j-seg" role="group" aria-label={rotulo}>
+        {opcoes.map(o => (
+            <button key={o.valor} type="button" aria-pressed={valor === o.valor ? 'true' : 'false'} onClick={() => onChange(o.valor)}>{o.rotulo}</button>
+        ))}
+    </div>
+);
+
+// Aviso. tom: ok | warn | bad | info | neutral. Erro vira role="alert".
+const ICONE_DO_TOM = { ok: 'check_circle', warn: 'warning', bad: 'error', info: 'info', neutral: 'info' };
+const JBanner = ({ tom = 'info', titulo, icone, acao, onAcao, children, className = '' }) => (
+    <div className={`j-banner j-banner--${tom} ${className}`} role={tom === 'bad' ? 'alert' : 'status'}>
+        <JIcon nome={icone || ICONE_DO_TOM[tom] || 'info'} cheio />
+        <div className="j-banner__txt">
+            {titulo && <div className="j-banner__titulo">{titulo}</div>}
+            {children && <div>{children}</div>}
+            {acao && onAcao && <button type="button" className="j-banner__acao" onClick={onAcao}>{acao}</button>}
+        </div>
+    </div>
+);
+
+// Lista agrupada (cartão de raio 12 com fios entre as linhas).
+const JSectionHeader = ({ children, className = '' }) => <div className={`j-section-header ${className}`}>{children}</div>;
+const JSectionFooter = ({ children }) => <div className="j-section-footer">{children}</div>;
+const JGroup = ({ children, icones = false, className = '', ...resto }) => (
+    <div className={`j-group ${icones ? 'j-group--icones' : ''} ${className}`} {...resto}>{children}</div>
+);
+
+// Linha de lista: ícone/quadrinho à esquerda, título e subtítulo, valor e
+// seta à direita. Com onClick vira botão; destrutiva pinta o título de vermelho.
+const JRow = ({ icone, tom = 'neutral', inicio, titulo, subtitulo, valor, fim, onClick, seta, destrutiva = false, className = '', ...resto }) => {
+    const Tag = onClick ? 'button' : 'div';
+    const mostrarSeta = seta === undefined ? !!onClick : seta;
+    return (
+        <Tag type={onClick ? 'button' : undefined} className={`j-row ${destrutiva ? 'j-row--destrutiva' : ''} ${className}`} onClick={onClick} {...resto}>
+            {inicio || (icone ? <span className={`j-tile j-tile--sm j-tom-${tom}`}><JIcon nome={icone} /></span> : null)}
+            <span className="j-row__txt">
+                <span className="j-row__titulo" style={{ display: 'block' }}>{titulo}</span>
+                {subtitulo && <span className="j-row__sub" style={{ display: 'block' }}>{subtitulo}</span>}
+            </span>
+            {valor !== undefined && valor !== null && <span className="j-row__valor">{valor}</span>}
+            {fim}
+            {mostrarSeta && <JIcon nome="chevron_right" className="j-row__seta" />}
+        </Tag>
+    );
+};
+
+// Campo de texto do app: rótulo pequeno em cima, valor embaixo, anel de
+// 2 px (verde com foco, vermelho com erro). Com erro, a mensagem toma o
+// lugar do rótulo. `como` troca o elemento: 'input' | 'textarea' | 'select'.
+let contadorDeCamposJ = 0;
+const JField = ({ rotulo, erro, como = 'input', id, className = '', children, disabled, ...resto }) => {
+    const idFinal = React.useMemo(() => id || ('jf-' + (++contadorDeCamposJ)), [id]);
+    const Tag = como;
+    return (
+        <label htmlFor={idFinal} className={`j-field ${erro ? 'j-field--erro' : ''} ${disabled ? 'j-field--desabilitado' : ''} ${className}`}>
+            <span className="j-field__rotulo" aria-live={erro ? 'polite' : undefined}>{erro || rotulo}</span>
+            <Tag id={idFinal} className="j-field__input" disabled={disabled} aria-invalid={erro ? 'true' : undefined} {...resto}>{children}</Tag>
+        </label>
+    );
+};
+const JFieldGroup = ({ children, className = '' }) => <div className={`j-field-group ${className}`}>{children}</div>;
+
+// Estado vazio: ícone, título, frase que diz o que fazer, ação opcional.
+const JEmpty = ({ icone = 'inbox', titulo, children, acao, onAcao, iconeAcao }) => (
+    <div className="j-empty">
+        <JIcon nome={icone} />
+        {titulo && <div className="j-empty__titulo">{titulo}</div>}
+        {children && <div className="j-empty__texto">{children}</div>}
+        {acao && onAcao && <JButton tamanho="md" icone={iconeAcao} onClick={onAcao}>{acao}</JButton>}
+    </div>
+);
+
+const JLoading = ({ rotulo = 'Carregando…' }) => (
+    <div className="j-loading" role="status"><span className="j-spin" aria-hidden="true"></span>{rotulo}</div>
+);
+
+// Título grande de página (34 pt no app) com subtítulo e ações à direita.
+const JLargeTitle = ({ titulo, subtitulo, acoes, children }) => (
+    <div className="j-large-title">
+        <div className="j-large-title__txt">
+            <h1 className="j-display-lg">{titulo}</h1>
+            {subtitulo && <p className="j-body-md">{subtitulo}</p>}
+            {children}
+        </div>
+        {acoes && <div className="j-large-title__acoes">{acoes}</div>}
+    </div>
+);
+
+const JTile = ({ icone, tom = 'neutral', pequeno = false, className = '' }) => (
+    <span className={`j-tile ${pequeno ? 'j-tile--sm' : ''} j-tom-${tom} ${className}`}><JIcon nome={icone} /></span>
+);
+
+// Avatar com iniciais; a cor sai do nome, para a mesma pessoa ter sempre a mesma.
+const iniciaisDe = (nome) => {
+    const partes = String(nome || '').trim().split(/\s+/).filter(Boolean);
+    if (partes.length === 0) return '?';
+    return ((partes[0][0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+};
+const JAvatar = ({ nome, grande = false }) => {
+    const tons = ['ok', 'info', 'warn'];
+    const soma = String(nome || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+    return <span className={`j-avatar ${grande ? 'j-avatar--lg' : ''} j-tom-${tons[soma % 3]}`} aria-hidden="true">{iniciaisDe(nome)}</span>;
+};
+
+// Botão redondo (34) com selo numérico opcional: fechar, notificações, filtros.
+const JCircleButton = ({ icone, rotulo, selo, vidro = false, onClick, className = '', ...resto }) => (
+    <button type="button" className={`j-circ ${vidro ? 'j-circ--vidro' : ''} ${className}`} aria-label={selo ? `${rotulo} (${selo} novas)` : rotulo} title={rotulo} onClick={onClick} {...resto}>
+        <JIcon nome={icone} />
+        {selo ? <span className="j-badge" aria-hidden="true">{selo > 99 ? '99+' : selo}</span> : null}
+    </button>
+);
+
+// Pares rótulo -> valor: itens = [[rotulo, valor], ...]; valor vazio some.
+const JKeyValues = ({ itens, className = '' }) => (
+    <dl className={`j-kv ${className}`}>
+        {itens.filter(par => par && par[1] !== undefined && par[1] !== null && par[1] !== '').map(([rotulo, valor]) => (
+            <React.Fragment key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></React.Fragment>
+        ))}
+    </dl>
+);
+
+// Material do resíduo -> ícone e tom (tabela 7.2 da especificação). A web
+// recebe o material escrito ("Papelão", "Plástico PET"); a comparação
+// ignora acento e caixa. Papelão vem antes de papel de propósito: "papelao"
+// contém "papel". Desconhecido cai em "Outro" e nunca quebra a lista.
+const MATERIAIS_J = [
+    { chave: 'plastico', icone: 'recycling', tom: 'info' },
+    { chave: 'papelao', icone: 'inventory_2', tom: 'warn' },
+    { chave: 'papel', icone: 'description', tom: 'warn' },
+    { chave: 'vidro', icone: 'wine_bar', tom: 'vidro' },
+    { chave: 'metal', icone: 'hardware', tom: 'neutral' },
+    { chave: 'aluminio', icone: 'hardware', tom: 'neutral' },
+    { chave: 'oleo', icone: 'oil_barrel', tom: 'neutral' },
+    { chave: 'eletronico', icone: 'memory', tom: 'neutral' },
+    { chave: 'organico', icone: 'compost', tom: 'ok' }
+];
+const materialJ = (texto) => {
+    const limpo = String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    return MATERIAIS_J.find(m => limpo.indexOf(m.chave) !== -1) || { chave: 'outro', icone: 'category', tom: 'neutral' };
+};
+
+// Miniatura colorida pelo material, com o ícone dele (72 ou 56). Com foto,
+// mostra a foto no mesmo quadrado.
+const JThumb = ({ material, pequena = false, foto }) => {
+    const m = materialJ(material);
+    if (foto) {
+        return <img src={foto} alt="" className={`j-thumb ${pequena ? 'j-thumb--sm' : ''}`} style={{ objectFit: 'cover' }} />;
+    }
+    return <span className={`j-thumb ${pequena ? 'j-thumb--sm' : ''} j-tom-${m.tom}`} aria-hidden="true"><JIcon nome={m.icone} /></span>;
+};
+
+// Folha (celular: sobe de baixo, com alça) ou diálogo (tablet e desktop:
+// centralizado). Esc fecha, o foco entra na folha ao abrir e volta para
+// quem a abriu ao fechar; Tab fica preso dentro dela.
+const JSheet = ({ aberto = true, onFechar, titulo, subtitulo, tag, largura, rodape, children, rotulo, semCabecalho = false, fecharNaCortina = true }) => {
+    const folhaRef = useRef(null);
+    const onFecharRef = useRef(onFechar);
+    onFecharRef.current = onFechar;
+    useEffect(() => {
+        if (!aberto) return undefined;
+        const anterior = document.activeElement;
+        const folha = folhaRef.current;
+        if (folha) folha.focus({ preventScroll: true });
+        const aoTeclar = (e) => {
+            if (e.key === 'Escape' && onFecharRef.current) { e.stopPropagation(); onFecharRef.current(); return; }
+            if (e.key !== 'Tab' || !folhaRef.current) return;
+            const focaveis = Array.from(folhaRef.current.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+            if (focaveis.length === 0) return;
+            const primeiro = focaveis[0];
+            const ultimo = focaveis[focaveis.length - 1];
+            if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+            else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+        };
+        document.addEventListener('keydown', aoTeclar);
+        return () => {
+            document.removeEventListener('keydown', aoTeclar);
+            if (anterior && typeof anterior.focus === 'function' && document.contains(anterior)) {
+                try { anterior.focus({ preventScroll: true }); } catch (e) { /* elemento saiu da tela */ }
+            }
+        };
+    }, [aberto]);
+
+    if (!aberto) return null;
+    return (
+        <div className="j-cortina" onMouseDown={(e) => { if (fecharNaCortina && e.target === e.currentTarget && onFechar) onFechar(); }}>
+            <div ref={folhaRef} className={`j-sheet ${largura ? 'j-sheet--' + largura : ''}`} role="dialog" aria-modal="true" aria-label={rotulo || (typeof titulo === 'string' ? titulo : undefined)} tabIndex={-1}>
+                <div className="j-sheet__alca" aria-hidden="true"></div>
+                {!semCabecalho && (
+                    <div className="j-sheet__header">
+                        <div className="j-sheet__titulos">
+                            <h2 className="j-sheet__titulo">{titulo}{tag}</h2>
+                            {subtitulo && <p className="j-sheet__sub">{subtitulo}</p>}
+                        </div>
+                        {onFechar && <JCircleButton icone="close" rotulo="Fechar" onClick={onFechar} />}
+                    </div>
+                )}
+                <div className="j-sheet__corpo">{children}</div>
+                {rodape && <div className="j-sheet__rodape">{rodape}</div>}
+            </div>
+        </div>
+    );
+};
+
+// Preço do lote em destaque (44 pt). O preço nunca encolhe nem vira
+// reticências: quem cede é a legenda ao lado, que quebra de linha.
+const formatoReaisJ = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const JPrecoDoLote = ({ valor, legenda = 'preço fixo do lote', medio = false, nota }) => (
+    <div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' }}>
+            <span className={medio ? 'j-money-md' : 'j-money'} style={{ color: 'var(--j-fg)' }}>{typeof valor === 'number' ? formatoReaisJ.format(valor) : valor}</span>
+            {legenda && <span className="j-footnote" style={{ color: 'var(--j-fg-2)' }}>{legenda}</span>}
+        </div>
+        {nota && <div className="j-footnote" style={{ color: 'var(--j-fg-2)', marginTop: '2px' }}>{nota}</div>}
+    </div>
+);
+
+
+// Cartão das telas antigas. Mantido por compatibilidade, já no visual J:
+// fundo do token (troca sozinho com o tema), raio 16 e sem sombra — no app
+// os cartões são planos sobre o fundo cinza.
 const Card = ({ children, className = '' }) => (
-    <div className={`bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md ${className}`}>{children}</div>
+    <div className={`bg-j-card text-j-fg p-6 rounded-2xl ${className}`}>{children}</div>
 );
 
 // ===================================================================
@@ -68,23 +357,19 @@ class LimiteDeErro extends React.Component {
             );
         }
 
+        // Tela de erro do app (12.7): cartão com ícone âmbar, o texto de
+        // sempre e as duas saídas.
         return (
-            <div className={variante === 'pagina' ? 'min-h-screen flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-900' : 'py-8'}>
-                <div role="alert" className="max-w-lg w-full mx-auto bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md text-center">
-                    <i className="fas fa-triangle-exclamation text-3xl text-amber-500 mb-3" aria-hidden="true"></i>
-                    <h2 className="text-xl font-bold mb-2 text-gray-900 dark:text-gray-100">Algo deu errado nesta tela</h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-300 mb-5">
+            <div className={variante === 'pagina' ? 'min-h-screen flex items-center justify-center p-4 bg-j-bg' : 'py-8'}>
+                <div role="alert" className="max-w-lg w-full mx-auto j-card p-6 text-center">
+                    <span className="j-tile j-tom-warn mb-3"><JIcon nome="warning" cheio /></span>
+                    <h2 className="j-title-lg mb-2 text-j-fg">Algo deu errado nesta tela</h2>
+                    <p className="j-body-md text-j-fg2 mb-5">
                         O problema foi registrado para a equipe do Rota Verde. O que você já tinha salvo continua salvo.
                     </p>
                     <div className="flex gap-2 justify-center flex-wrap">
-                        <button type="button" onClick={this.tentarDeNovo}
-                            className="px-4 py-2 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700">
-                            Tentar de novo
-                        </button>
-                        <button type="button" onClick={() => window.location.reload()}
-                            className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
-                            Recarregar a página
-                        </button>
+                        <JButton tamanho="md" icone="refresh" onClick={this.tentarDeNovo}>Tentar de novo</JButton>
+                        <JButton tamanho="md" tipo="alt" onClick={() => window.location.reload()}>Recarregar a página</JButton>
                     </div>
                 </div>
             </div>
@@ -92,20 +377,20 @@ class LimiteDeErro extends React.Component {
     }
 }
 
+// Selo de estado das coletas, agora como o JPill do app: o tom sai da
+// tabela 7.1 da especificação (ok = concluído/disponível, warn = esperando
+// alguém, info = em andamento, neutral = cancelado/expirado). O texto
+// continua o que o servidor manda, só com a primeira letra maiúscula.
+const TOM_DO_STATUS = {
+    recolhida: 'ok', finalizada: 'ok', concluida: 'ok', 'concluída': 'ok', disponivel: 'ok', 'disponível': 'ok', aceita: 'ok',
+    agendada: 'info', 'em transito': 'info', 'em trânsito': 'info', pagamento: 'info',
+    pendente: 'warn', negociando: 'warn', aguardando: 'warn',
+    recusada: 'bad', cancelada: 'neutral', expirada: 'neutral'
+};
 const StatusBadge = ({ status }) => {
-    // Fundo claro + texto escuro no tema claro; no escuro invertemos para fundo escuro do
-    // proprio tom (ex.: green-900) com texto claro (ex.: green-300), senao o texto some.
-    const styles = {
-        Recolhida: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300",
-        Agendada: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300",
-        Pendente: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300"
-    };
-    const statusText = status.charAt(0).toUpperCase() + status.slice(1);
-    return (
-        <span className={`px-3 py-1 text-sm font-medium rounded-full ${styles[statusText] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'}`}>
-            {statusText}
-        </span>
-    );
+    const texto = String(status || '');
+    const statusText = texto.charAt(0).toUpperCase() + texto.slice(1);
+    return <JPill tom={TOM_DO_STATUS[texto.toLowerCase()] || 'neutral'}>{statusText}</JPill>;
 };
 
 const PasswordValidator = ({ rules }) => {
@@ -116,10 +401,10 @@ const PasswordValidator = ({ rules }) => {
         { id: 'hasSpecial', text: 'Um caractere especial (!@#...)', met: rules.hasSpecial }
     ];
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-300 mt-2 mb-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 j-body-sm text-j-fg2 mt-2 mb-2">
             {ruleItems.map(rule => (
-                <span key={rule.id} className={rule.met ? 'text-green-600 dark:text-green-400 font-medium' : 'text-gray-500 dark:text-gray-400'}>
-                    <i className={`fas ${rule.met ? 'fa-check-circle' : 'fa-times-circle'} mr-1.5`}></i>
+                <span key={rule.id} className={`flex items-center gap-1.5 ${rule.met ? 'text-j-tint font-medium' : 'text-j-fg2'}`}>
+                    <JIcon nome={rule.met ? 'check_circle' : 'cancel'} cheio={rule.met} style={{ fontSize: '1rem' }} />
                     {rule.text}
                 </span>
             ))}
