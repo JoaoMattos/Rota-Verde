@@ -60,20 +60,20 @@ const AdminHistogramaApi = ({ resumo }) => {
     return (
         <svg viewBox="0 0 980 106" width="100%" style={{ padding: '8px 12px 4px' }} role="img"
             aria-label="Chamadas registradas por hora nas últimas 24 horas; em vermelho, as que deram erro">
-            <line x1="10" y1="80" x2="970" y2="80" stroke="#223229" />
+            <line x1="10" y1="80" x2="970" y2="80" style={{ stroke: 'var(--j-sep)' }} />
             {total.map((n, i) => {
                 const h = (n / maximo) * ALTURA;
                 const hErro = Math.min(h, (erros[i] / maximo) * ALTURA);
                 const x = 20 + i * 40;
                 return (
                     <g key={i}>
-                        <rect x={x} y={80 - h} width="28" height={h} fill="#60a5fa" opacity={i === total.length - 1 ? 0.55 : 1} />
-                        {hErro > 0 ? <rect x={x} y={80 - hErro} width="28" height={Math.max(hErro, 3)} fill="#f87171" /> : null}
+                        <rect x={x} y={80 - h} width="28" height={h} style={{ fill: 'var(--j-blue)' }} opacity={i === total.length - 1 ? 0.55 : 1} />
+                        {hErro > 0 ? <rect x={x} y={80 - hErro} width="28" height={Math.max(hErro, 3)} style={{ fill: 'var(--j-bad)' }} /> : null}
                     </g>
                 );
             })}
             {resumo.horas.map((iso, i) => (i % 4 === 0 || i === total.length - 1) ? (
-                <text key={i} x={34 + i * 40} y="98" fill="#8fa59a" fontSize="11" textAnchor="middle" fontFamily="IBM Plex Mono, monospace">
+                <text key={i} x={34 + i * 40} y="98" style={{ fill: 'var(--j-fg-2)' }} fontSize="11" textAnchor="middle" fontFamily="ui-monospace, monospace">
                     {String(new Date(iso).getHours()).padStart(2, '0')}h
                 </text>
             ) : null)}
@@ -161,7 +161,7 @@ const AdminLogsApi = ({ inicial, aoAbrirPedido, aoAbrirConta }) => {
                         <div className="adm-pad">
                             {r.rotasComMaisErros.map(x => (
                                 <div key={x.rota} className="adm-regra">
-                                    <button className="adm-link" style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 12 }}
+                                    <button className="adm-link" style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }}
                                         onClick={() => {
                                             // "POST /api/coletas/:id/status" → método POST, caminho começando por /api/coletas, só erros.
                                             const partes = x.rota.split(' ');

@@ -40,7 +40,7 @@ const AdminGraficoReceita = ({ serie, periodo }) => {
     return (
         <svg viewBox="0 -8 520 250" width="100%" role="img"
             aria-label={`Receita da plataforma por faixa do período, empilhada por origem da comissão. Total: ${admReais(serie.reduce((s, f) => s + f.total, 0))}`}>
-            <line x1="20" y1="210" x2="500" y2="210" stroke="#223229" />
+            <line x1="20" y1="210" x2="500" y2="210" style={{ stroke: 'var(--j-sep)' }} />
             {serie.map((f, i) => {
                 const x = 20 + i * espaco + (espaco - largura) / 2;
                 const hC = (f.comprador / maximo) * ALTURA;
@@ -49,16 +49,16 @@ const AdminGraficoReceita = ({ serie, periodo }) => {
                 const topo = 210 - hC - hV - hT;
                 return (
                     <g key={f.inicio}>
-                        <rect x={x} y={210 - hC} width={largura} height={hC} fill="#0f9f6e" />
-                        <rect x={x} y={210 - hC - hV} width={largura} height={hV} fill="#6ee7b7" />
-                        <rect x={x} y={topo} width={largura} height={hT} fill="#fbbf24" />
+                        <rect x={x} y={210 - hC} width={largura} height={hC} style={{ fill: 'var(--j-tint)' }} />
+                        <rect x={x} y={210 - hC - hV} width={largura} height={hV} style={{ fill: 'var(--adm-verde-2)' }} />
+                        <rect x={x} y={topo} width={largura} height={hT} style={{ fill: 'var(--j-warn)' }} />
                         {f.total > 0 ? (
                             <text x={x + largura / 2} y={Math.max(topo - 5, 6)} textAnchor="middle" fontSize="11"
-                                fontWeight="600" fill="#e6efe9" fontFamily="IBM Plex Mono, monospace">
+                                fontWeight="600" style={{ fill: 'var(--j-fg)' }} fontFamily="ui-monospace, monospace">
                                 {admNumero(Math.round(f.total))}
                             </text>
                         ) : null}
-                        <text x={x + largura / 2} y="228" textAnchor="middle" fontSize="10.5" fill="#8fa59a" fontFamily="IBM Plex Mono, monospace">
+                        <text x={x + largura / 2} y="228" textAnchor="middle" fontSize="10.5" style={{ fill: 'var(--j-fg-2)' }} fontFamily="ui-monospace, monospace">
                             {admRotuloFaixa(periodo, f.inicio)}
                         </text>
                     </g>
@@ -119,10 +119,10 @@ const AdminFinanceiro = ({ user }) => {
                 <div className="adm-p">
                     <div className="adm-ph">Receita por faixa <small>origem da comissão</small></div>
                     <div className="adm-pad">
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, color: '#c5d6cc', marginBottom: 4 }}>
-                            <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#0f9f6e', marginRight: 6 }}></i>Comprador 1%</span>
-                            <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#6ee7b7', marginRight: 6 }}></i>Vendedor 1%</span>
-                            <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#fbbf24', marginRight: 6 }}></i>Transporte 1% do frete</span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, color: 'var(--j-fg)', marginBottom: 4 }}>
+                            <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: 'var(--j-tint)', marginRight: 6 }}></i>Comprador 1%</span>
+                            <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: 'var(--adm-verde-2)', marginRight: 6 }}></i>Vendedor 1%</span>
+                            <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: 'var(--j-warn)', marginRight: 6 }}></i>Transporte 1% do frete</span>
                         </div>
                         <AdminGraficoReceita serie={d && d.serie} periodo={periodo} />
                     </div>
@@ -131,13 +131,13 @@ const AdminFinanceiro = ({ user }) => {
                 <div className="adm-p">
                     <div className="adm-ph">Funil do pagamento <small>criados no período</small></div>
                     <div className="adm-pad">
-                        <AdminBarra rotulo="Aguardando" valor={admNumero(funil.aguardando)} largura={((funil.aguardando || 0) / maiorFunil) * 100} cor="#fbbf24" />
-                        <AdminBarra rotulo="Em custódia" valor={admNumero(funil.em_custodia)} largura={((funil.em_custodia || 0) / maiorFunil) * 100} cor="#60a5fa" />
-                        <AdminBarra rotulo="Liberado" valor={admNumero(funil.liberado)} largura={((funil.liberado || 0) / maiorFunil) * 100} cor="#34d399" />
-                        <AdminBarra sub rotulo="Expirado" valor={admNumero(funil.expirado)} largura={((funil.expirado || 0) / maiorFunil) * 100} cor="#fbbf24" />
-                        <AdminBarra sub rotulo="Recusado" valor={admNumero(funil.recusado)} largura={((funil.recusado || 0) / maiorFunil) * 100} cor="#f87171" />
-                        <AdminBarra sub rotulo="Estornado" valor={admNumero(funil.estornado)} largura={((funil.estornado || 0) / maiorFunil) * 100} cor="#a78bfa" />
-                        <AdminBarra sub rotulo="Cancelado" valor={admNumero(funil.cancelado)} largura={((funil.cancelado || 0) / maiorFunil) * 100} cor="#8fa59a" />
+                        <AdminBarra rotulo="Aguardando" valor={admNumero(funil.aguardando)} largura={((funil.aguardando || 0) / maiorFunil) * 100} cor="var(--j-warn)" />
+                        <AdminBarra rotulo="Em custódia" valor={admNumero(funil.em_custodia)} largura={((funil.em_custodia || 0) / maiorFunil) * 100} cor="var(--j-blue)" />
+                        <AdminBarra rotulo="Liberado" valor={admNumero(funil.liberado)} largura={((funil.liberado || 0) / maiorFunil) * 100} cor="var(--j-tint)" />
+                        <AdminBarra sub rotulo="Expirado" valor={admNumero(funil.expirado)} largura={((funil.expirado || 0) / maiorFunil) * 100} cor="var(--j-warn)" />
+                        <AdminBarra sub rotulo="Recusado" valor={admNumero(funil.recusado)} largura={((funil.recusado || 0) / maiorFunil) * 100} cor="var(--j-bad)" />
+                        <AdminBarra sub rotulo="Estornado" valor={admNumero(funil.estornado)} largura={((funil.estornado || 0) / maiorFunil) * 100} cor="var(--adm-violeta)" />
+                        <AdminBarra sub rotulo="Cancelado" valor={admNumero(funil.cancelado)} largura={((funil.cancelado || 0) / maiorFunil) * 100} cor="var(--j-fg-2)" />
                     </div>
                 </div>
 
@@ -145,9 +145,9 @@ const AdminFinanceiro = ({ user }) => {
                     <div className="adm-p">
                         <div className="adm-ph">Meio de pagamento</div>
                         <div className="adm-pad">
-                            <AdminBarra rotulo="Pix" valor={`${Math.round(((meios.pix || 0) / totalMeios) * 100)}%`} largura={((meios.pix || 0) / totalMeios) * 100} cor="#34d399" />
-                            <AdminBarra rotulo="Crédito" valor={`${Math.round(((meios.credito || 0) / totalMeios) * 100)}%`} largura={((meios.credito || 0) / totalMeios) * 100} cor="#60a5fa" />
-                            <AdminBarra rotulo="Débito" valor={`${Math.round(((meios.debito || 0) / totalMeios) * 100)}%`} largura={((meios.debito || 0) / totalMeios) * 100} cor="#a78bfa" />
+                            <AdminBarra rotulo="Pix" valor={`${Math.round(((meios.pix || 0) / totalMeios) * 100)}%`} largura={((meios.pix || 0) / totalMeios) * 100} cor="var(--j-tint)" />
+                            <AdminBarra rotulo="Crédito" valor={`${Math.round(((meios.credito || 0) / totalMeios) * 100)}%`} largura={((meios.credito || 0) / totalMeios) * 100} cor="var(--j-blue)" />
+                            <AdminBarra rotulo="Débito" valor={`${Math.round(((meios.debito || 0) / totalMeios) * 100)}%`} largura={((meios.debito || 0) / totalMeios) * 100} cor="var(--adm-violeta)" />
                         </div>
                     </div>
                     <div className="adm-p">

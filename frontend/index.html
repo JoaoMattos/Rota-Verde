@@ -135,16 +135,13 @@
     <link rel="stylesheet" href="css/j-componentes.css?v=20261028a" />
 
     <!--
-        Painel de administração (tema escuro fixo, classes `adm-`). Folha
-        própria e não mais regras em styles.css: o painel é a única parte do
-        app que NÃO segue o tema do usuário, e misturá-lo ao CSS do tema
-        claro/escuro tornaria difícil ver o que vale para quem. O ?v= segue a
-        regra do comentário acima.
-
-        As fontes IBM Plex são do painel; se não carregarem, o CSS cai em
-        system-ui e monospace e a tela continua legível.
+        Painel de administração (classes `adm-`). Folha própria, e não regras
+        em styles.css, porque a estrutura dele (grades, tabelas, gaveta) é só
+        dele. Desde o design J (28/10/2026) as cores são os tokens do app e o
+        painel segue o tema da pessoa, como no app mobile; as fontes IBM Plex
+        saíram (Inter, como o resto). Vem DEPOIS de j-tokens.css, de que
+        depende. O ?v= segue a regra do comentário acima.
     -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="css/admin.css?v=20261028a" />
 
     <!--

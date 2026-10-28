@@ -7,10 +7,10 @@
 // ===================================================================
 
 const ADM_STATUS_MAPA = {
-    disponivel:  { rotulo: 'Disponível',  cor: '#34d399' },
-    negociando:  { rotulo: 'Negociando',  cor: '#fbbf24' },
-    agendada:    { rotulo: 'Agendada',    cor: '#60a5fa' },
-    em_transito: { rotulo: 'Em trânsito', cor: '#22d3ee' }
+    disponivel:  { rotulo: 'Disponível',  cor: 'var(--j-tint)' },
+    negociando:  { rotulo: 'Negociando',  cor: 'var(--j-warn)' },
+    agendada:    { rotulo: 'Agendada',    cor: 'var(--j-blue)' },
+    em_transito: { rotulo: 'Em trânsito', cor: 'var(--j-vidro)' }
 };
 
 const ADM_TIPO_EVENTO = {
@@ -78,13 +78,21 @@ const AdminTorre = ({ user }) => {
             isFinite(p.lat) && isFinite(p.lng)
         );
 
+        // O Leaflet escreve a cor como atributo do SVG, que não entende
+        // var(): lê o valor do token no tema de agora. Trocar o tema muda as
+        // cores na próxima atualização do mapa (a cada 10 s).
+        const estilo = getComputedStyle(document.querySelector('.adm-app') || document.documentElement);
+        const resolver = (cor) => {
+            const m = /^var\((--[\w-]+)\)$/.exec(cor || '');
+            return m ? (estilo.getPropertyValue(m[1]).trim() || cor) : cor;
+        };
         pontos.forEach(p => {
-            const info = ADM_STATUS_MAPA[p.status] || { rotulo: p.status, cor: '#8fa59a' };
+            const info = ADM_STATUS_MAPA[p.status] || { rotulo: p.status, cor: 'var(--j-fg-2)' };
             L.circleMarker([p.lat, p.lng], {
                 radius: p.status === 'em_transito' ? 7 : 5,
-                color: '#0a0f0d',
+                color: resolver('var(--j-card)'),
                 weight: 1,
-                fillColor: info.cor,
+                fillColor: resolver(info.cor),
                 fillOpacity: 0.9
             }).bindTooltip(`Coleta #${p.id} · ${info.rotulo}`).addTo(camada);
         });
@@ -175,22 +183,22 @@ const AdminTorre = ({ user }) => {
                 <div className="adm-p adm-s">
                     <span>Requisições na última hora</span>
                     <b>{dados ? admNumero(soma(dados.series.requisicoesPorMinuto)) : '—'}</b>
-                    <AdminSparkline valores={dados && dados.series.requisicoesPorMinuto} cor="#34d399" rotulo="Requisições por minuto na última hora" />
+                    <AdminSparkline valores={dados && dados.series.requisicoesPorMinuto} cor="var(--j-tint)" rotulo="Requisições por minuto na última hora" />
                 </div>
                 <div className="adm-p adm-s">
                     <span>Novos pedidos nas últimas 12 h</span>
                     <b>{dados ? admNumero(soma(dados.series.novosPedidosPorHora)) : '—'}</b>
-                    <AdminSparkline valores={dados && dados.series.novosPedidosPorHora} cor="#60a5fa" rotulo="Novos pedidos por hora" />
+                    <AdminSparkline valores={dados && dados.series.novosPedidosPorHora} cor="var(--j-blue)" rotulo="Novos pedidos por hora" />
                 </div>
                 <div className="adm-p adm-s">
                     <span>Pagamentos em custódia nas últimas 12 h</span>
                     <b>{dados ? admNumero(soma(dados.series.pagamentosPorHora)) : '—'}</b>
-                    <AdminSparkline valores={dados && dados.series.pagamentosPorHora} cor="#a78bfa" rotulo="Pagamentos que entraram em custódia por hora" />
+                    <AdminSparkline valores={dados && dados.series.pagamentosPorHora} cor="var(--adm-violeta)" rotulo="Pagamentos que entraram em custódia por hora" />
                 </div>
                 <div className="adm-p adm-s">
                     <span>Erros 5xx na última hora</span>
                     <b>{dados ? admNumero(soma(dados.series.erros5xxPorMinuto)) : '—'}</b>
-                    <AdminSparkline valores={dados && dados.series.erros5xxPorMinuto} cor="#f87171" rotulo="Erros 5xx por minuto" />
+                    <AdminSparkline valores={dados && dados.series.erros5xxPorMinuto} cor="var(--j-bad)" rotulo="Erros 5xx por minuto" />
                 </div>
             </section>
 
