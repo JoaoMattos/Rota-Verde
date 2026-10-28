@@ -177,13 +177,13 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
 
     const getStatusColor = (status) => {
         const colors = {
-            'pendente': 'bg-yellow-100 text-yellow-800',
-            'aceita': 'bg-green-100 text-green-800',
-            'recusada': 'bg-red-100 text-red-800',
-            'expirada': 'bg-gray-100 text-gray-800',
-            'contra_proposta': 'bg-blue-100 text-blue-800'
+            'pendente': 'bg-j-warn-bg text-j-warn',
+            'aceita': 'bg-j-tint-bg text-j-tint',
+            'recusada': 'bg-j-bad-bg text-j-bad',
+            'expirada': 'bg-j-fill text-j-fg',
+            'contra_proposta': 'bg-j-blue-bg text-j-blue'
         };
-        return colors[status] || 'bg-gray-100 text-gray-800';
+        return colors[status] || 'bg-j-fill text-j-fg';
     };
 
     const getStatusLabel = (status) => {
@@ -209,7 +209,7 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
     if (isLoading) {
         return (
             <div className="flex items-center justify-center p-8">
-                <div className="text-gray-500 dark:text-gray-400">Carregando propostas...</div>
+                <div className="text-j-fg2 ">Carregando propostas...</div>
             </div>
         );
     }
@@ -217,51 +217,51 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
     return (
         <div>
             <h2 className="text-3xl font-bold mb-2">Propostas Recebidas</h2>
-            <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">Gerencie as propostas de compra que você recebeu nas suas coletas.</p>
+            <p className="text-j-fg2 text-sm mb-6">Gerencie as propostas de compra que você recebeu nas suas coletas.</p>
 
-            {error && <p className="bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 p-3 rounded-lg mb-4 text-sm">{error}</p>}
+            {error && <p className="bg-j-bad-bg text-j-bad p-3 rounded-xl mb-4 text-sm">{error}</p>}
 
             {/* PENDENTES */}
             {pendentes.length > 0 && (
                 <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-yellow-700 mb-3 flex items-center gap-2">
+                    <h3 className="text-lg font-semibold text-j-warn mb-3 flex items-center gap-2">
                         <i className="fas fa-clock"></i>
                         Aguardando sua resposta ({pendentes.length})
                     </h3>
                     <div className="space-y-4">
                         {pendentes.map(proposta => (
-                            <Card key={proposta.id} className="border-l-4 border-l-yellow-400">
+                            <Card key={proposta.id} className="border-l-4 border-l-j-warn">
                                 <div className="flex justify-between items-start">
                                     <div className="flex-1">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <span className="text-lg font-bold text-green-700 dark:text-green-300">
+                                            <span className="text-lg font-bold text-j-tint ">
                                                 R$ {Number(proposta.valorProposto).toFixed(2).replace('.', ',')}
                                             </span>
                                             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(proposta.status)}`}>
                                                 {getStatusLabel(proposta.status)}
                                             </span>
                                             {proposta.rodada > 1 && (
-                                                <span className="text-xs text-gray-400 dark:text-gray-500">Rodada {proposta.rodada}/5</span>
+                                                <span className="text-xs text-j-fg2 ">Rodada {proposta.rodada}/5</span>
                                             )}
                                         </div>
-                                        <p className="text-sm text-gray-700 dark:text-gray-300 font-medium">
-                                            <i className="fas fa-user mr-1 text-gray-400 dark:text-gray-500"></i>
+                                        <p className="text-sm text-j-fg font-medium">
+                                            <i className="fas fa-user mr-1 text-j-fg2 "></i>
                                             {proposta.proponente?.nomeCompleto || 'Comprador'}
                                             {proposta.proponente?.cidade && (
-                                                <span className="text-gray-400 dark:text-gray-500 ml-1">— {proposta.proponente.cidade}/{proposta.proponente.estado}</span>
+                                                <span className="text-j-fg2 ml-1">— {proposta.proponente.cidade}/{proposta.proponente.estado}</span>
                                             )}
                                         </p>
                                         {proposta.justificativa && (
-                                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 italic">"{proposta.justificativa}"</p>
+                                            <p className="text-xs text-j-fg2 mt-1 italic">"{proposta.justificativa}"</p>
                                         )}
                                     </div>
-                                    <div className="text-right text-xs text-gray-400 dark:text-gray-500">
+                                    <div className="text-right text-xs text-j-fg2 ">
                                         {formatDate(proposta.criadoEm)}
                                     </div>
                                 </div>
 
                                 {/* Info da coleta */}
-                                <div className="mt-3 pt-3 border-t text-xs text-gray-500 dark:text-gray-400">
+                                <div className="mt-3 pt-3 border-t text-xs text-j-fg2 ">
                                     <p><strong>Coleta:</strong> {proposta.coleta?.enderecoOrigem || 'N/D'}</p>
                                     {proposta.coleta?.materiais && (
                                         <p><strong>Materiais:</strong> {proposta.coleta.materiais.map(m => m.descricao).join(', ')}</p>
@@ -276,14 +276,14 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                                     <button
                                         onClick={() => handleAceitar(proposta.id)}
                                         disabled={actionLoading === proposta.id}
-                                        className="flex-1 px-4 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors"
+                                        className="flex-1 px-4 py-2.5 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-40 transition-colors"
                                     >
                                         {actionLoading === proposta.id ? 'Processando...' : '✓ Aceitar Proposta'}
                                     </button>
                                     <button
                                         onClick={() => handleRecusar(proposta.id)}
                                         disabled={actionLoading === proposta.id}
-                                        className="flex-1 px-4 py-2.5 border border-red-300 text-red-600 dark:text-red-400 text-sm font-semibold rounded-lg hover:bg-red-50 disabled:bg-gray-100 transition-colors"
+                                        className="flex-1 px-4 py-2.5 border border-j-bad text-j-bad text-sm font-semibold rounded-xl hover:bg-j-bad-bg disabled:opacity-40 transition-colors"
                                     >
                                         {actionLoading === proposta.id ? '...' : '✕ Recusar'}
                                     </button>
@@ -297,7 +297,7 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
             {/* HISTÓRICO */}
             {historico.length > 0 && (
                 <div>
-                    <h3 className="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-3 flex items-center gap-2">
+                    <h3 className="text-lg font-semibold text-j-fg2 mb-3 flex items-center gap-2">
                         <i className="fas fa-history"></i>
                         Histórico ({historico.length})
                     </h3>
@@ -307,18 +307,18 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                                 <div className="flex justify-between items-center">
                                     <div>
                                         <div className="flex items-center gap-2">
-                                            <span className="text-base font-bold text-gray-700 dark:text-gray-300">
+                                            <span className="text-base font-bold text-j-fg ">
                                                 R$ {Number(proposta.valorProposto).toFixed(2).replace('.', ',')}
                                             </span>
                                             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(proposta.status)}`}>
                                                 {getStatusLabel(proposta.status)}
                                             </span>
                                         </div>
-                                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                                        <p className="text-sm text-j-fg2 mt-0.5">
                                             {proposta.proponente?.nomeCompleto || 'Comprador'}
                                         </p>
                                     </div>
-                                    <div className="text-xs text-gray-400 dark:text-gray-500">
+                                    <div className="text-xs text-j-fg2 ">
                                         {formatDate(proposta.respondidaEm || proposta.criadoEm)}
                                     </div>
                                 </div>
@@ -331,40 +331,40 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
             {/* COMPRAS AGUARDANDO A DECISÃO DO VENDEDOR */}
             {aguardandoResposta.length > 0 && (
                 <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                    <h3 className="text-lg font-semibold mb-1 text-j-fg ">
                         Aguardando sua resposta ({aguardandoResposta.length})
                     </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+                    <p className="text-sm text-j-fg2 mb-3">
                         Um comprador escolheu data e hora. Aceite para seguir com a operação,
                         ou recuse — a coleta volta a ficar disponível.
                     </p>
                     {aguardandoResposta.map(c => (
-                        <Card key={c.collection_id} className="mb-3 border-l-4 border-l-yellow-400">
+                        <Card key={c.collection_id} className="mb-3 border-l-4 border-l-j-warn">
                             <div className="flex justify-between items-start gap-4 flex-wrap">
                                 <div>
-                                    <p className="font-semibold text-gray-800 dark:text-gray-100">
+                                    <p className="font-semibold text-j-fg ">
                                         {c.materiais ? c.materiais.join(', ') : 'Coleta'} — {c.quantidade || 'N/D'}
                                     </p>
-                                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5">{c.address}</p>
+                                    <p className="text-sm text-j-fg2 mt-0.5">{c.address}</p>
                                     {c.scheduled_date && (
-                                        <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">
+                                        <p className="text-sm text-j-fg mt-1">
                                             Data escolhida: <strong>{c.scheduled_date.split('-').reverse().join('/')}</strong>
                                         </p>
                                     )}
                                 </div>
                                 <div className="text-right shrink-0">
-                                    <p className="text-lg font-bold text-green-700 dark:text-green-300 mb-2">
+                                    <p className="text-lg font-bold text-j-tint mb-2">
                                         R$ {Number(c.preco_final || c.preco_sugerido || 0).toFixed(2).replace('.', ',')}
                                     </p>
                                     <div className="flex gap-2">
                                         <button onClick={() => responder(c.collection_id, true)}
                                             disabled={respondendo === c.collection_id}
-                                            className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg disabled:bg-gray-300">
+                                            className="px-4 py-2 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl disabled:opacity-40">
                                             {respondendo === c.collection_id ? '...' : 'Aceitar'}
                                         </button>
                                         <button onClick={() => responder(c.collection_id, false)}
                                             disabled={respondendo === c.collection_id}
-                                            className="px-4 py-2 border border-red-400 text-red-600 dark:text-red-400 text-sm font-semibold rounded-lg disabled:opacity-50">
+                                            className="px-4 py-2 border border-j-bad text-j-bad text-sm font-semibold rounded-xl disabled:opacity-50">
                                             Recusar
                                         </button>
                                     </div>
@@ -378,29 +378,29 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
             {/* COMPRAS DIRETAS PELO PRECO ANUNCIADO */}
             {comprasDiretas.length > 0 && (
                 <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-3 text-gray-700 dark:text-gray-300">
+                    <h3 className="text-lg font-semibold mb-3 text-j-fg ">
                         Compradas pelo preço anunciado ({comprasDiretas.length})
                     </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+                    <p className="text-sm text-j-fg2 mb-3">
                         Estas coletas foram adquiridas pelo valor que você publicou, sem negociação.
                     </p>
                     {comprasDiretas.map(c => (
                         <Card key={c.collection_id} className="mb-3">
                             <div className="flex justify-between items-start gap-4">
                                 <div>
-                                    <p className="font-semibold text-gray-800 dark:text-gray-100">
+                                    <p className="font-semibold text-j-fg ">
                                         {c.materiais ? c.materiais.join(', ') : 'Coleta'} — {c.quantidade || 'N/D'}
                                     </p>
-                                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5">{c.address}</p>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Situação: {c.status}</p>
+                                    <p className="text-sm text-j-fg2 mt-0.5">{c.address}</p>
+                                    <p className="text-xs text-j-fg2 mt-1">Situação: {c.status}</p>
                                 </div>
                                 <div className="text-right shrink-0">
-                                    <p className="text-lg font-bold text-green-700 dark:text-green-300">
+                                    <p className="text-lg font-bold text-j-tint ">
                                         R$ {Number(c.preco_final || c.preco_sugerido || 0).toFixed(2).replace('.', ',')}
                                     </p>
                                     {onNavigateChat && (
                                         <button onClick={() => onNavigateChat(c.collection_id)}
-                                            className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-1 block ml-auto">
+                                            className="text-sm text-j-blue hover:underline mt-1 block ml-auto">
                                             Abrir conversa
                                         </button>
                                     )}
@@ -415,11 +415,11 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                                         vendaEstaPaga(c) ? (
                                             <button onClick={() => iniciarEntrega(c.collection_id)}
                                                 disabled={iniciando === c.collection_id}
-                                                className="mt-2 px-3 py-2 bg-green-600 text-white text-xs font-semibold rounded-lg disabled:bg-gray-300">
+                                                className="mt-2 px-3 py-2 bg-j-tint text-j-tint-ink text-xs font-semibold rounded-xl disabled:opacity-40">
                                                 {iniciando === c.collection_id ? 'Iniciando...' : 'Iniciar entrega'}
                                             </button>
                                         ) : (
-                                            <p className="mt-2 text-xs text-amber-700 text-right max-w-[16rem] ml-auto">
+                                            <p className="mt-2 text-xs text-j-warn text-right max-w-[16rem] ml-auto">
                                                 <i className="fas fa-hourglass-half mr-1"></i>
                                                 {pagamentosCarregados
                                                     ? 'Aguardando o pagamento do comprador. A entrega libera assim que o valor entrar em custódia.'
@@ -436,7 +436,7 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
 
             {/* VAZIO */}
             {propostas.length === 0 && comprasDiretas.length === 0 && aguardandoResposta.length === 0 && (
-                <Card className="text-center text-gray-500 dark:text-gray-400 py-8">
+                <Card className="text-center text-j-fg2 py-8">
                     <i className="fas fa-inbox text-4xl mb-3 text-gray-300"></i>
                     <p>Nenhuma proposta recebida ainda.</p>
                     <p className="text-sm mt-1">Quando compradores enviarem propostas para suas coletas, elas aparecerão aqui.</p>

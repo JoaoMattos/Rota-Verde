@@ -359,43 +359,43 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             <div className="flex items-center justify-between mb-6 text-sm">
                 {['Informações', 'Preço', 'Disponibilidade', 'Pagamento', 'Confirmar'].map((label, i) => (
                     <div key={i} className={`flex items-center ${i < 4 ? 'flex-1' : ''}`}>
-                        <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${etapa > i + 1 ? 'bg-green-600 text-white' : etapa === i + 1 ? 'bg-green-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}`}>
+                        <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${etapa > i + 1 ? 'bg-j-tint text-j-tint-ink' : etapa === i + 1 ? 'bg-j-tint text-j-tint-ink' : 'bg-j-fill text-j-fg2 '}`}>
                             {etapa > i + 1 ? '✓' : i + 1}
                         </div>
-                        <span className={`ml-1 hidden sm:inline ${etapa === i + 1 ? 'text-green-700 dark:text-green-300 font-medium' : 'text-gray-400 dark:text-gray-500'}`}>{label}</span>
-                        {i < 4 && <div className={`flex-1 h-0.5 mx-2 ${etapa > i + 1 ? 'bg-green-600' : 'bg-gray-200 dark:bg-gray-700'}`}></div>}
+                        <span className={`ml-1 hidden sm:inline ${etapa === i + 1 ? 'text-j-tint font-medium' : 'text-j-fg2 '}`}>{label}</span>
+                        {i < 4 && <div className={`flex-1 h-0.5 mx-2 ${etapa > i + 1 ? 'bg-j-tint' : 'bg-j-fill '}`}></div>}
                     </div>
                 ))}
             </div>
 
-            {error && <p className="bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 p-3 rounded-lg mb-4 text-center text-sm">{error}</p>}
+            {error && <p className="bg-j-bad-bg text-j-bad p-3 rounded-xl mb-4 text-center text-sm">{error}</p>}
 
             {/* ETAPA 1: Informações */}
             {etapa === 1 && (
                 <div className="space-y-5">
                     <div>
-                        <label className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-2">Tipos de Materiais *</label>
+                        <label className="block text-base font-medium text-j-fg mb-2">Tipos de Materiais *</label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {materialTypes.map(material => (
-                                <label key={material} className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer">
-                                    <input type="checkbox" className="h-4 w-4 text-green-600 rounded" checked={selectedMaterials.has(material)} onChange={() => handleMaterialChange(material)} />
-                                    <span className="text-sm text-gray-700 dark:text-gray-300">{material}</span>
+                                <label key={material} className="flex items-center space-x-3 p-3 border rounded-xl hover:bg-j-fill cursor-pointer">
+                                    <input type="checkbox" className="h-4 w-4 text-j-tint rounded" checked={selectedMaterials.has(material)} onChange={() => handleMaterialChange(material)} />
+                                    <span className="text-sm text-j-fg ">{material}</span>
                                 </label>
                             ))}
                         </div>
                     </div>
                     {selectedMaterials.size > 0 && (
                         <div>
-                            <label className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">Peso por material (kg) — opcional</label>
-                            <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
+                            <label className="block text-base font-medium text-j-fg mb-1">Peso por material (kg) — opcional</label>
+                            <p className="text-xs text-j-fg2 mb-2">
                                 Em branco, o frete usa o peso escrito na quantidade aproximada
                                 (ex.: 50 kg) e, se ela não disser o peso, um valor padrão.
                             </p>
                             <div className="space-y-2">
                                 {Array.from(selectedMaterials).map(material => (
                                     <div key={material} className="flex items-center gap-3">
-                                        <span className="flex-1 text-sm text-gray-700 dark:text-gray-300">{material}</span>
-                                        <input type="number" min="0" step="0.1" className="w-32 px-3 py-2 border rounded-lg text-sm"
+                                        <span className="flex-1 text-sm text-j-fg ">{material}</span>
+                                        <input type="number" min="0" step="0.1" className="w-32 px-3 py-2 border rounded-xl text-sm"
                                             placeholder="kg"
                                             value={pesosMateriais[material] || ''}
                                             onChange={e => setPesoMaterial(material, e.target.value)} />
@@ -405,32 +405,32 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                         </div>
                     )}
                     <div>
-                        <label className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-2">Quantidade Aproximada *</label>
-                        <input type="text" className="w-full px-4 py-3 border rounded-lg" placeholder="Ex: Aprox. 50kg, 2 sacolas" value={quantidade} onChange={e => setQuantidade(e.target.value)} />
+                        <label className="block text-base font-medium text-j-fg mb-2">Quantidade Aproximada *</label>
+                        <input type="text" className="w-full px-4 py-3 border rounded-xl" placeholder="Ex: Aprox. 50kg, 2 sacolas" value={quantidade} onChange={e => setQuantidade(e.target.value)} />
                     </div>
                     <div>
-                        <label className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-2">Endereço *</label>
+                        <label className="block text-base font-medium text-j-fg mb-2">Endereço *</label>
                         <div className="flex gap-2 mb-2">
-                            <input type="text" className="w-40 px-4 py-3 border rounded-lg" placeholder="CEP" value={cep}
+                            <input type="text" className="w-40 px-4 py-3 border rounded-xl" placeholder="CEP" value={cep}
                                 onChange={e => setCep(e.target.value)}
                                 onBlur={e => buscarCep(e.target.value)} />
-                            <span className="self-center text-xs text-gray-500 dark:text-gray-400">
+                            <span className="self-center text-xs text-j-fg2 ">
                                 {buscandoCep ? 'Buscando endereço...' : 'O CEP define a posição no mapa.'}
                             </span>
                         </div>
                         <div className="flex gap-2 mb-3">
-                            <input type="text" className="flex-1 px-4 py-3 border rounded-lg" placeholder="Rua, Bairro, Cidade" value={endereco} onChange={e => setEndereco(e.target.value)} />
-                            <input type="text" className="w-24 px-4 py-3 border rounded-lg" placeholder="Nº" value={numero} onChange={e => setNumero(e.target.value)} />
+                            <input type="text" className="flex-1 px-4 py-3 border rounded-xl" placeholder="Rua, Bairro, Cidade" value={endereco} onChange={e => setEndereco(e.target.value)} />
+                            <input type="text" className="w-24 px-4 py-3 border rounded-xl" placeholder="Nº" value={numero} onChange={e => setNumero(e.target.value)} />
                         </div>
-                        <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
+                        <p className="text-xs text-j-fg2 mb-2">
                             Confirme no mapa onde o comprador deve chegar. Arraste o pino se ele
                             não estiver exatamente no local.
                         </p>
                         <SeletorDeLocal cep={cep} valorInicial={local} onConfirmar={setLocal} />
                     </div>
                     <div>
-                        <label className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-2">Observações (Opcional)</label>
-                        <textarea rows="2" className="w-full px-4 py-3 border rounded-lg" placeholder="Ex: Material limpo, separado por tipo..." value={observacoes} onChange={e => setObservacoes(e.target.value)}></textarea>
+                        <label className="block text-base font-medium text-j-fg mb-2">Observações (Opcional)</label>
+                        <textarea rows="2" className="w-full px-4 py-3 border rounded-xl" placeholder="Ex: Material limpo, separado por tipo..." value={observacoes} onChange={e => setObservacoes(e.target.value)}></textarea>
                     </div>
                 </div>
             )}
@@ -438,113 +438,113 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             {/* ETAPA 2: Preço */}
             {etapa === 2 && (
                 <div className="space-y-5">
-                    <p className="text-gray-600 dark:text-gray-300 text-sm">Defina como será o preço do seu resíduo.</p>
+                    <p className="text-j-fg2 text-sm">Defina como será o preço do seu resíduo.</p>
                     <div className="space-y-3">
-                        <label className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer ${modeloPreco === 'fixo' ? 'border-green-500 bg-green-50 dark:bg-green-950' : 'hover:bg-gray-50 dark:hover:bg-gray-700'}`}>
-                            <input type="radio" name="modeloPreco" value="fixo" checked={modeloPreco === 'fixo'} onChange={() => setModeloPreco('fixo')} className="mt-1 h-4 w-4 text-green-600" />
+                        <label className={`flex items-start gap-3 p-4 border rounded-xl cursor-pointer ${modeloPreco === 'fixo' ? 'border-j-tint bg-j-tint-bg ' : 'hover:bg-j-fill '}`}>
+                            <input type="radio" name="modeloPreco" value="fixo" checked={modeloPreco === 'fixo'} onChange={() => setModeloPreco('fixo')} className="mt-1 h-4 w-4 text-j-tint" />
                             <div>
-                                <p className="font-medium text-gray-800 dark:text-gray-100">Preço fixo</p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400">Você define o valor. Compradores aceitam ou não.</p>
+                                <p className="font-medium text-j-fg ">Preço fixo</p>
+                                <p className="text-xs text-j-fg2 ">Você define o valor. Compradores aceitam ou não.</p>
                             </div>
                         </label>
-                        <label className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer ${modeloPreco === 'fixo_negociavel' ? 'border-green-500 bg-green-50 dark:bg-green-950' : 'hover:bg-gray-50 dark:hover:bg-gray-700'}`}>
-                            <input type="radio" name="modeloPreco" value="fixo_negociavel" checked={modeloPreco === 'fixo_negociavel'} onChange={() => setModeloPreco('fixo_negociavel')} className="mt-1 h-4 w-4 text-green-600" />
+                        <label className={`flex items-start gap-3 p-4 border rounded-xl cursor-pointer ${modeloPreco === 'fixo_negociavel' ? 'border-j-tint bg-j-tint-bg ' : 'hover:bg-j-fill '}`}>
+                            <input type="radio" name="modeloPreco" value="fixo_negociavel" checked={modeloPreco === 'fixo_negociavel'} onChange={() => setModeloPreco('fixo_negociavel')} className="mt-1 h-4 w-4 text-j-tint" />
                             <div>
-                                <p className="font-medium text-gray-800 dark:text-gray-100">Preço fixo + aceitar propostas</p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400">Você define um preço, mas aceita propostas de outros valores.</p>
+                                <p className="font-medium text-j-fg ">Preço fixo + aceitar propostas</p>
+                                <p className="text-xs text-j-fg2 ">Você define um preço, mas aceita propostas de outros valores.</p>
                             </div>
                         </label>
-                        <label className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer ${modeloPreco === 'negociavel' ? 'border-green-500 bg-green-50 dark:bg-green-950' : 'hover:bg-gray-50 dark:hover:bg-gray-700'}`}>
-                            <input type="radio" name="modeloPreco" value="negociavel" checked={modeloPreco === 'negociavel'} onChange={() => setModeloPreco('negociavel')} className="mt-1 h-4 w-4 text-green-600" />
+                        <label className={`flex items-start gap-3 p-4 border rounded-xl cursor-pointer ${modeloPreco === 'negociavel' ? 'border-j-tint bg-j-tint-bg ' : 'hover:bg-j-fill '}`}>
+                            <input type="radio" name="modeloPreco" value="negociavel" checked={modeloPreco === 'negociavel'} onChange={() => setModeloPreco('negociavel')} className="mt-1 h-4 w-4 text-j-tint" />
                             <div>
-                                <p className="font-medium text-gray-800 dark:text-gray-100">Apenas aceitar propostas</p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400">Sem preço definido. Compradores enviam propostas de valor.</p>
+                                <p className="font-medium text-j-fg ">Apenas aceitar propostas</p>
+                                <p className="text-xs text-j-fg2 ">Sem preço definido. Compradores enviam propostas de valor.</p>
                             </div>
                         </label>
                     </div>
                     {(modeloPreco === 'fixo' || modeloPreco === 'fixo_negociavel') && (
                         <div>
-                            <label className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-2">Preço (R$) *</label>
-                            <input type="number" min="0" step="0.01" className="w-full px-4 py-3 border rounded-lg" placeholder="Ex: 150.00" value={precoSugerido} onChange={e => setPrecoSugerido(e.target.value)} />
+                            <label className="block text-base font-medium text-j-fg mb-2">Preço (R$) *</label>
+                            <input type="number" min="0" step="0.01" className="w-full px-4 py-3 border rounded-xl" placeholder="Ex: 150.00" value={precoSugerido} onChange={e => setPrecoSugerido(e.target.value)} />
                         </div>
                     )}
 
                     {/* FRETE — definido aqui porque na hora da compra não há mais quem cote */}
                     <div className="border-t pt-5">
-                        <label className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">Preço do frete (R$) *</label>
-                        <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
+                        <label className="block text-base font-medium text-j-fg mb-1">Preço do frete (R$) *</label>
+                        <p className="text-xs text-j-fg2 mb-2">
                             Cobrado do comprador quando ele escolhe entrega ou transportadora. Na
                             retirada ninguém paga frete, mas o card precisa ter o valor definido.
                         </p>
-                        <input type="number" min="0" step="0.01" className="w-full px-4 py-3 border rounded-lg" placeholder="Ex: 80.00" value={precoFrete} onChange={e => setPrecoFrete(e.target.value)} />
+                        <input type="number" min="0" step="0.01" className="w-full px-4 py-3 border rounded-xl" placeholder="Ex: 80.00" value={precoFrete} onChange={e => setPrecoFrete(e.target.value)} />
 
-                        <div className="mt-3 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                        <div className="mt-3 bg-j-fill border border-j-sep rounded-xl p-4">
                             <div className="flex items-center justify-between mb-2">
-                                <p className="text-sm font-medium text-gray-800 dark:text-gray-100">Sugestão do sistema</p>
-                                <button type="button" onClick={buscarSugestaoFrete} disabled={buscandoFrete} className="text-xs text-green-700 dark:text-green-300 hover:underline disabled:text-gray-400 disabled:no-underline">
+                                <p className="text-sm font-medium text-j-fg ">Sugestão do sistema</p>
+                                <button type="button" onClick={buscarSugestaoFrete} disabled={buscandoFrete} className="text-xs text-j-tint hover:underline disabled:opacity-40 disabled:no-underline">
                                     {buscandoFrete ? 'Calculando...' : 'Recalcular'}
                                 </button>
                             </div>
 
                             {buscandoFrete && (
-                                <p className="text-xs text-gray-500 dark:text-gray-400">Consultando o serviço de frete...</p>
+                                <p className="text-xs text-j-fg2 ">Consultando o serviço de frete...</p>
                             )}
 
                             {!buscandoFrete && erroFrete && (
-                                <p className="text-xs text-red-600 dark:text-red-400">
+                                <p className="text-xs text-j-bad ">
                                     Não foi possível calcular agora ({erroFrete}). Informe o valor do frete manualmente.
                                 </p>
                             )}
 
                             {!buscandoFrete && !erroFrete && !sugestaoFrete && (
-                                <p className="text-xs text-gray-500 dark:text-gray-400">Clique em recalcular para ver a sugestão do sistema.</p>
+                                <p className="text-xs text-j-fg2 ">Clique em recalcular para ver a sugestão do sistema.</p>
                             )}
 
                             {!buscandoFrete && !erroFrete && sugestaoFrete && (
                                 <div>
                                     <div className="flex items-center justify-between gap-3">
-                                        <p className="text-xl font-bold text-green-700 dark:text-green-300">
+                                        <p className="text-xl font-bold text-j-tint ">
                                             {temSugestaoFrete ? emReais(valorSugeridoFrete) : 'Sem valor'}
                                         </p>
                                         {temSugestaoFrete && (
-                                            <button type="button" onClick={() => setPrecoFrete(Number(valorSugeridoFrete).toFixed(2))} className="px-3 py-1.5 bg-green-600 text-white text-xs font-semibold rounded-lg hover:bg-green-700">
+                                            <button type="button" onClick={() => setPrecoFrete(Number(valorSugeridoFrete).toFixed(2))} className="px-3 py-1.5 bg-j-tint text-j-tint-ink text-xs font-semibold rounded-xl hover:opacity-90">
                                                 Usar este valor
                                             </button>
                                         )}
                                     </div>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                    <p className="text-xs text-j-fg2 mt-2">
                                         É uma sugestão: o valor que vale é o que ficar no campo acima.
                                         Como o sistema chegou nele:
                                     </p>
-                                    <ul className="mt-1 space-y-1.5 text-xs text-gray-600 dark:text-gray-300">
+                                    <ul className="mt-1 space-y-1.5 text-xs text-j-fg2 ">
                                         {(memoriaFrete && memoriaFrete.itens ? memoriaFrete.itens : []).map(item => (
                                             <li key={item.rotulo}>
                                                 <div className="flex justify-between gap-2">
-                                                    <span className="text-gray-700 dark:text-gray-300">{item.rotulo}</span>
-                                                    <span className="font-medium text-gray-800 dark:text-gray-100">{emReais(item.valor)}</span>
+                                                    <span className="text-j-fg ">{item.rotulo}</span>
+                                                    <span className="font-medium text-j-fg ">{emReais(item.valor)}</span>
                                                 </div>
-                                                {item.detalhe && <p className="text-gray-500 dark:text-gray-400">{item.detalhe}</p>}
+                                                {item.detalhe && <p className="text-j-fg2 ">{item.detalhe}</p>}
                                             </li>
                                         ))}
                                     </ul>
                                     {memoriaFrete && Number.isFinite(Number(memoriaFrete.bruto)) && (
-                                        <div className="flex justify-between gap-2 text-xs text-gray-700 dark:text-gray-300 border-t mt-2 pt-2">
+                                        <div className="flex justify-between gap-2 text-xs text-j-fg border-t mt-2 pt-2">
                                             <span>Soma antes do arredondamento</span>
                                             <span className="font-medium">{emReais(memoriaFrete.bruto)}</span>
                                         </div>
                                     )}
                                     {memoriaFrete && memoriaFrete.arredondamento && (
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{memoriaFrete.arredondamento}</p>
+                                        <p className="text-xs text-j-fg2 mt-1">{memoriaFrete.arredondamento}</p>
                                     )}
 
                                     {parametrosDaSugestao().length > 0 && (
                                         <div className="mt-3 border-t pt-2">
-                                            <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Parâmetros usados</p>
-                                            <ul className="space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                                            <p className="text-xs font-medium text-j-fg mb-1">Parâmetros usados</p>
+                                            <ul className="space-y-1 text-xs text-j-fg2 ">
                                                 {parametrosDaSugestao().map(linha => (
                                                     <li key={linha.rotulo} className="flex justify-between gap-2">
                                                         <span>{linha.rotulo}</span>
-                                                        <span className="font-medium text-gray-800 dark:text-gray-100">{linha.texto}</span>
+                                                        <span className="font-medium text-j-fg ">{linha.texto}</span>
                                                     </li>
                                                 ))}
                                             </ul>
@@ -552,11 +552,11 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                                     )}
 
                                     {memoriaFrete && memoriaFrete.origemDosParametros && (
-                                        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 italic">{memoriaFrete.origemDosParametros}</p>
+                                        <p className="mt-2 text-xs text-j-fg2 italic">{memoriaFrete.origemDosParametros}</p>
                                     )}
 
                                     {estimouPeso && (
-                                        <p className="mt-3 text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-700 rounded p-2">
+                                        <p className="mt-3 text-xs text-j-warn bg-j-warn-bg border border-j-sep rounded p-2">
                                             {sugestaoFrete.aviso || 'Nenhum peso foi informado nos materiais e o sistema assumiu um peso padrão.'}
                                             {' '}Os dois campos ficam na etapa de informações: use Voltar.
                                         </p>
@@ -571,34 +571,34 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             {/* ETAPA 3: Disponibilidade */}
             {etapa === 3 && (
                 <div className="space-y-5">
-                    <p className="text-gray-600 dark:text-gray-300 text-sm">Informe os dias e horários que você está disponível para entrega/retirada.</p>
-                    <p className="text-xs text-gray-700 dark:text-gray-300 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg p-3">
+                    <p className="text-j-fg2 text-sm">Informe os dias e horários que você está disponível para entrega/retirada.</p>
+                    <p className="text-xs text-j-fg bg-j-tint-bg border border-j-sep rounded-xl p-3">
                         Cada horário precisa de pelo menos uma modalidade marcada. O comprador só
                         poderá escolher entre as modalidades do horário que ele reservar — o que
                         não estiver marcado aqui não aparece para ele.
                     </p>
                     {disponibilidades.map((d, index) => (
-                        <div key={index} className="border rounded-lg p-4 space-y-3 relative">
-                            <button onClick={() => removeDisponibilidade(index)} className="absolute top-2 right-2 text-red-400 hover:text-red-600 text-sm">✕</button>
+                        <div key={index} className="border rounded-xl p-4 space-y-3 relative">
+                            <button onClick={() => removeDisponibilidade(index)} className="absolute top-2 right-2 text-j-bad hover:text-j-bad text-sm">✕</button>
                             <div className="grid grid-cols-3 gap-2">
                                 <div>
-                                    <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Data</label>
-                                    <input type="date" className="w-full px-3 py-2 border rounded-lg text-sm" value={d.dia} onChange={e => updateDisponibilidade(index, 'dia', e.target.value)} />
+                                    <label className="block text-xs text-j-fg2 mb-1">Data</label>
+                                    <input type="date" className="w-full px-3 py-2 border rounded-xl text-sm" value={d.dia} onChange={e => updateDisponibilidade(index, 'dia', e.target.value)} />
                                 </div>
                                 <div>
-                                    <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Início</label>
-                                    <input type="time" className="w-full px-3 py-2 border rounded-lg text-sm" value={d.horaInicio} onChange={e => updateDisponibilidade(index, 'horaInicio', e.target.value)} />
+                                    <label className="block text-xs text-j-fg2 mb-1">Início</label>
+                                    <input type="time" className="w-full px-3 py-2 border rounded-xl text-sm" value={d.horaInicio} onChange={e => updateDisponibilidade(index, 'horaInicio', e.target.value)} />
                                 </div>
                                 <div>
-                                    <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Fim</label>
-                                    <input type="time" className="w-full px-3 py-2 border rounded-lg text-sm" value={d.horaFim} onChange={e => updateDisponibilidade(index, 'horaFim', e.target.value)} />
+                                    <label className="block text-xs text-j-fg2 mb-1">Fim</label>
+                                    <input type="time" className="w-full px-3 py-2 border rounded-xl text-sm" value={d.horaFim} onChange={e => updateDisponibilidade(index, 'horaFim', e.target.value)} />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Modalidades que o comprador poderá escolher neste horário: *</label>
+                                <label className="block text-xs text-j-fg2 mb-1">Modalidades que o comprador poderá escolher neste horário: *</label>
                                 <div className="flex flex-wrap gap-2">
                                     {OPCOES_LOGISTICA.map(tipo => (
-                                        <label key={tipo.id} className={`flex items-center gap-1 px-3 py-1.5 border rounded-full text-xs cursor-pointer ${d.tiposLogistica.includes(tipo.id) ? 'bg-green-100 dark:bg-green-900 border-green-400 text-green-800 dark:text-green-300' : 'bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'}`}>
+                                        <label key={tipo.id} className={`flex items-center gap-1 px-3 py-1.5 border rounded-full text-xs cursor-pointer ${d.tiposLogistica.includes(tipo.id) ? 'bg-j-tint-bg border-j-tint text-j-tint ' : 'bg-j-fill border-j-sep text-j-fg2 '}`}>
                                             <input type="checkbox" className="hidden" checked={d.tiposLogistica.includes(tipo.id)} onChange={() => toggleLogistica(index, tipo.id)} />
                                             <span>{tipo.icon}</span> {tipo.label}
                                         </label>
@@ -607,7 +607,7 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                             </div>
                         </div>
                     ))}
-                    <button onClick={addDisponibilidade} className="w-full py-3 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-gray-500 dark:text-gray-400 hover:border-green-400 hover:text-green-600 transition-colors">
+                    <button onClick={addDisponibilidade} className="w-full py-3 border-2 border-dashed border-j-sep rounded-xl text-j-fg2 hover:border-j-tint hover:text-j-tint transition-colors">
                         + Adicionar horário
                     </button>
                 </div>
@@ -616,13 +616,13 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             {/* ETAPA 4: Pagamento */}
             {etapa === 4 && (
                 <div className="space-y-5">
-                    <p className="text-gray-600 dark:text-gray-300 text-sm">Selecione as formas de pagamento que você aceita.</p>
+                    <p className="text-j-fg2 text-sm">Selecione as formas de pagamento que você aceita.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {[{id: 'pix', label: 'PIX', icon: '💳'}, {id: 'transferencia', label: 'Transferência Bancária', icon: '🏦'}, {id: 'boleto', label: 'Boleto', icon: '📄'}, {id: 'dinheiro', label: 'Dinheiro', icon: '💵'}, {id: 'cartao', label: 'Cartão', icon: '💳'}].map(forma => (
-                            <label key={forma.id} className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer ${formasPagamento.has(forma.id) ? 'border-green-500 bg-green-50 dark:bg-green-950' : 'hover:bg-gray-50 dark:hover:bg-gray-700'}`}>
-                                <input type="checkbox" className="h-4 w-4 text-green-600 rounded" checked={formasPagamento.has(forma.id)} onChange={() => handlePagamentoChange(forma.id)} />
+                            <label key={forma.id} className={`flex items-center gap-3 p-4 border rounded-xl cursor-pointer ${formasPagamento.has(forma.id) ? 'border-j-tint bg-j-tint-bg ' : 'hover:bg-j-fill '}`}>
+                                <input type="checkbox" className="h-4 w-4 text-j-tint rounded" checked={formasPagamento.has(forma.id)} onChange={() => handlePagamentoChange(forma.id)} />
                                 <span className="text-lg">{forma.icon}</span>
-                                <span className="text-sm text-gray-700 dark:text-gray-300">{forma.label}</span>
+                                <span className="text-sm text-j-fg ">{forma.label}</span>
                             </label>
                         ))}
                     </div>
@@ -632,14 +632,14 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             {/* ETAPA 5: Confirmação */}
             {etapa === 5 && (
                 <div className="space-y-4">
-                    <p className="text-gray-600 dark:text-gray-300 text-sm mb-4">Revise as informações antes de publicar.</p>
-                    <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 space-y-2 text-sm">
+                    <p className="text-j-fg2 text-sm mb-4">Revise as informações antes de publicar.</p>
+                    <div className="bg-j-fill rounded-xl p-4 space-y-2 text-sm">
                         <p><strong>Materiais:</strong> {Array.from(selectedMaterials).join(', ')}</p>
                         <p><strong>Quantidade:</strong> {quantidade}</p>
                         <p><strong>Endereço:</strong> {endereco}, {numero}</p>
                         {observacoes && <p><strong>Observações:</strong> {observacoes}</p>}
                         <p><strong>Preço:</strong> {modeloPreco === 'fixo' ? `R$ ${precoSugerido} (fixo)` : modeloPreco === 'fixo_negociavel' ? `R$ ${precoSugerido} (aceita propostas)` : 'Apenas propostas'}</p>
-                        <p><strong>Frete:</strong> {emReais(parseFloat(String(precoFrete).replace(',', '.')) || 0)} <span className="text-gray-500 dark:text-gray-400">(cobrado só em entrega ou transportadora)</span></p>
+                        <p><strong>Frete:</strong> {emReais(parseFloat(String(precoFrete).replace(',', '.')) || 0)} <span className="text-j-fg2 ">(cobrado só em entrega ou transportadora)</span></p>
                         <p><strong>Disponibilidades:</strong> {disponibilidades.length} horário(s)</p>
                         <p><strong>Modalidades oferecidas:</strong> {modalidadesOferecidas().length > 0 ? modalidadesOferecidas().map(rotuloLogistica).join(', ') : 'Nenhuma'}</p>
                         <p><strong>Pagamento:</strong> {Array.from(formasPagamento).map(f => f.charAt(0).toUpperCase() + f.slice(1)).join(', ')}</p>
@@ -650,12 +650,12 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             {/* Botões de navegação */}
             <div className="flex justify-between mt-6 pt-4 border-t">
                 {etapa > 1 ? (
-                    <button onClick={voltar} className="px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">Voltar</button>
+                    <button onClick={voltar} className="px-6 py-3 border border-j-sep text-j-fg rounded-xl hover:bg-j-fill ">Voltar</button>
                 ) : <div></div>}
                 {etapa < 5 ? (
-                    <button onClick={avancar} className="px-6 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700">Próximo</button>
+                    <button onClick={avancar} className="px-6 py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90">Próximo</button>
                 ) : (
-                    <button onClick={handleSubmit} disabled={isLoading} className="px-6 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                    <button onClick={handleSubmit} disabled={isLoading} className="px-6 py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90 disabled:opacity-40">
                         {isLoading ? 'Publicando...' : 'Publicar Resíduo'}
                     </button>
                 )}

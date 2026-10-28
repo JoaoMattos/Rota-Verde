@@ -340,14 +340,14 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
 
     const getStatusColor = (status) => {
         const colors = {
-            'Pendente': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
-            'Negociando': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
-            'Agendada': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
-            'Em Trânsito': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300',
-            'Recolhida': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
-            'Cancelada': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
+            'Pendente': 'bg-j-warn-bg text-j-warn  ',
+            'Negociando': 'bg-j-warn-bg text-j-warn  ',
+            'Agendada': 'bg-j-blue-bg text-j-blue  ',
+            'Em Trânsito': 'bg-j-vidro-bg text-j-vidro  ',
+            'Recolhida': 'bg-j-tint-bg text-j-tint  ',
+            'Cancelada': 'bg-j-bad-bg text-j-bad  '
         };
-        return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
+        return colors[status] || 'bg-j-fill text-j-fg  ';
     };
 
     const INFO_MODALIDADE = {
@@ -446,7 +446,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
 
     return (
         <div>
-            <h2 className="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-100">Minhas Compras</h2>
+            <h2 className="text-3xl font-bold mb-6 text-j-fg ">Minhas Compras</h2>
 
             {/* Filtros */}
             <div className="flex flex-wrap gap-2 mb-6">
@@ -462,8 +462,8 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                         onClick={() => setFiltroStatus(f.key)}
                         className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                             filtroStatus === f.key
-                                ? 'bg-green-600 text-white'
-                                : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                                ? 'bg-j-tint text-j-tint-ink'
+                                : 'bg-j-fill text-j-fg2 hover:bg-j-fill '
                         }`}
                     >
                         {f.label} {contadores[f.key] > 0 && `(${contadores[f.key]})`}
@@ -473,7 +473,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
 
             {/* Lista de compras */}
             {comprasFiltradas.length === 0 ? (
-                <Card className="text-center text-gray-500 dark:text-gray-400 py-8">
+                <Card className="text-center text-j-fg2 py-8">
                     <i className="fas fa-shopping-bag text-4xl mb-3 text-gray-300 dark:text-gray-600"></i>
                     <p>Nenhuma compra encontrada.</p>
                     <p className="text-sm mt-1">Acesse o mapa para comprar resíduos disponíveis.</p>
@@ -506,20 +506,20 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                 <div className="flex justify-between items-start">
                                     <div className="flex-1">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">{compra.empresa}</h3>
+                                            <h3 className="text-lg font-bold text-j-fg ">{compra.empresa}</h3>
                                             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(compra.status)}`}>
                                                 {compra.status}
                                             </span>
                                         </div>
-                                        <p className="text-sm text-gray-500 dark:text-gray-400">{compra.address}</p>
+                                        <p className="text-sm text-j-fg2 ">{compra.address}</p>
                                     </div>
                                     {compra.preco_final && (
                                         <div className="text-right">
-                                            <p className="text-lg font-bold text-green-700 dark:text-green-400">
+                                            <p className="text-lg font-bold text-j-tint ">
                                                 {emReais(compra.preco_final)}
                                             </p>
                                             {frete > 0 && (
-                                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                <p className="text-xs text-j-fg2 ">
                                                     + {emReais(frete)} de frete se houver entrega
                                                 </p>
                                             )}
@@ -527,26 +527,26 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                     )}
                                 </div>
 
-                                <div className="mt-3 pt-3 border-t dark:border-gray-700">
+                                <div className="mt-3 pt-3 border-t ">
                                     <div className="grid grid-cols-2 gap-2 text-sm">
                                         <div>
-                                            <span className="text-gray-500 dark:text-gray-400">Materiais:</span>
-                                            <span className="ml-1 text-gray-800 dark:text-gray-100">{compra.materiais ? compra.materiais.join(', ') : 'N/D'}</span>
+                                            <span className="text-j-fg2 ">Materiais:</span>
+                                            <span className="ml-1 text-j-fg ">{compra.materiais ? compra.materiais.join(', ') : 'N/D'}</span>
                                         </div>
                                         <div>
-                                            <span className="text-gray-500 dark:text-gray-400">Quantidade:</span>
-                                            <span className="ml-1 text-gray-800 dark:text-gray-100">{compra.quantidade || 'N/D'}</span>
+                                            <span className="text-j-fg2 ">Quantidade:</span>
+                                            <span className="ml-1 text-j-fg ">{compra.quantidade || 'N/D'}</span>
                                         </div>
                                         {compra.scheduled_date && (
                                             <div>
-                                                <span className="text-gray-500 dark:text-gray-400">Agendada:</span>
-                                                <span className="ml-1 text-gray-800 dark:text-gray-100">{new Date(compra.scheduled_date).toLocaleDateString('pt-BR')}</span>
+                                                <span className="text-j-fg2 ">Agendada:</span>
+                                                <span className="ml-1 text-j-fg ">{new Date(compra.scheduled_date).toLocaleDateString('pt-BR')}</span>
                                             </div>
                                         )}
                                         {compra.tipo_logistica && (
                                             <div>
-                                                <span className="text-gray-500 dark:text-gray-400">Entrega:</span>
-                                                <span className="ml-1 text-gray-800 dark:text-gray-100">
+                                                <span className="text-j-fg2 ">Entrega:</span>
+                                                <span className="ml-1 text-j-fg ">
                                                     {INFO_MODALIDADE[compra.tipo_logistica]
                                                         ? INFO_MODALIDADE[compra.tipo_logistica].icone + ' ' + INFO_MODALIDADE[compra.tipo_logistica].label
                                                         : compra.tipo_logistica}
@@ -557,31 +557,31 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                 </div>
 
                                 {/* Etapa atual: onde a compra está e o que falta. */}
-                                <div className="mt-3 pt-3 border-t dark:border-gray-700">
+                                <div className="mt-3 pt-3 border-t ">
                                     <div className="flex items-center gap-2 text-sm flex-wrap">
-                                        <span className="font-medium text-blue-700 dark:text-blue-400">{etapa.rotulo}</span>
+                                        <span className="font-medium text-j-blue ">{etapa.rotulo}</span>
                                         {etapa.passo > 0 && (
-                                            <span className="text-xs text-gray-400 dark:text-gray-400">
+                                            <span className="text-xs text-j-fg2 ">
                                                 etapa {etapa.passo} de {PASSOS_TOTAIS}
                                             </span>
                                         )}
                                     </div>
                                     {etapa.instrucao && (
-                                        <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">{etapa.instrucao}</p>
+                                        <p className="text-sm text-j-fg2 mt-1">{etapa.instrucao}</p>
                                     )}
                                 </div>
 
                                 {/* Ações da etapa */}
-                                <div className="mt-3 pt-3 border-t dark:border-gray-700">
+                                <div className="mt-3 pt-3 border-t ">
                                     {etapa.chave === 'escolher_data' && (
-                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                        <p className="text-sm text-j-fg2 ">
                                             <i className="fas fa-map-location-dot mr-1"></i>
                                             A escolha da data é feita no card do resíduo, no mapa.
                                         </p>
                                     )}
 
                                     {etapa.chave === 'aguardando_vendedor' && (
-                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                        <p className="text-sm text-j-fg2 ">
                                             <i className="fas fa-hourglass-half mr-1"></i>
                                             Aguardando o vendedor aceitar. Você é avisado assim que ele responder.
                                         </p>
@@ -590,7 +590,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                     {etapa.chave === 'escolher_transporte' && !escolhendo && (
                                         <button
                                             onClick={() => abrirEscolhaTransporte(compra.collection_id)}
-                                            className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700"
+                                            className="px-4 py-2 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl hover:opacity-90"
                                         >
                                             <i className="fas fa-truck mr-1"></i> Escolher o transporte
                                         </button>
@@ -601,30 +601,30 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                             {/* O pagamento é portão: sem ele o transporte não
                                                 começa. Isso precisa estar escrito, não só
                                                 implícito no botão. */}
-                                            <div className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded-lg p-3">
-                                                <p className="text-sm text-amber-900 dark:text-amber-200 font-medium">
+                                            <div className="bg-j-warn-bg border border-j-sep rounded-xl p-3">
+                                                <p className="text-sm text-j-warn font-medium">
                                                     <i className="fas fa-lock mr-1"></i>
                                                     O transporte só segue depois do pagamento.
                                                 </p>
-                                                <p className="text-xs text-amber-800 dark:text-amber-300 mt-1">
+                                                <p className="text-xs text-j-warn mt-1">
                                                     O valor fica em custódia e só é liberado ao vendedor quando
                                                     você confirmar o recebimento do material.
                                                 </p>
                                             </div>
                                             <button
                                                 onClick={() => setPagando(compra.collection_id)}
-                                                className="px-5 py-2.5 bg-green-600 text-white text-sm font-bold rounded-lg hover:bg-green-700 shadow"
+                                                className="px-5 py-2.5 bg-j-tint text-j-tint-ink text-sm font-bold rounded-xl hover:opacity-90 "
                                             >
                                                 <i className="fas fa-credit-card mr-1"></i>
                                                 Pagar agora{emReais(valorAPagar) ? ' — ' + emReais(valorAPagar) : ''}
                                             </button>
                                             {situacaoDe(pag) === 'aguardando' && (
-                                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                <p className="text-xs text-j-fg2 ">
                                                     Há uma cobrança em aberto para esta compra.
                                                 </p>
                                             )}
                                             {situacaoDe(pag) === 'recusado' && (
-                                                <p className="text-xs text-red-600 dark:text-red-400">
+                                                <p className="text-xs text-j-bad ">
                                                     A última tentativa foi recusada. Abra o pagamento para tentar outro meio.
                                                 </p>
                                             )}
@@ -632,14 +632,14 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                     )}
 
                                     {etapa.chave === 'aguardando_transportadora' && (
-                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                        <p className="text-sm text-j-fg2 ">
                                             <i className="fas fa-truck mr-1"></i>
                                             Solicitação enviada às transportadoras da região.
                                         </p>
                                     )}
 
                                     {etapa.chave === 'aguardando_transporte' && (
-                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                        <p className="text-sm text-j-fg2 ">
                                             <i className="fas fa-box mr-1"></i>
                                             Aguardando o vendedor iniciar a entrega.
                                         </p>
@@ -648,7 +648,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                     {etapa.chave === 'em_transito' && confirmando !== compra.collection_id && (
                                         <button
                                             onClick={() => { setConfirmando(compra.collection_id); setEvidencia(null); setErroEvidencia(''); }}
-                                            className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700"
+                                            className="px-4 py-2 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl hover:opacity-90"
                                         >
                                             <i className="fas fa-camera mr-1"></i> Confirmar recebimento
                                         </button>
@@ -656,12 +656,12 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
 
                                     {etapa.chave === 'concluida' && (
                                         <div className="flex items-center gap-3 flex-wrap">
-                                            <span className="text-sm text-green-700 dark:text-green-400 font-medium">
+                                            <span className="text-sm text-j-tint font-medium">
                                                 <i className="fas fa-circle-check mr-1"></i> Compra concluída
                                             </span>
                                             <button
                                                 onClick={() => onNavigateChat && onNavigateChat(compra.collection_id)}
-                                                className="px-4 py-2 border border-green-600 text-green-600 dark:text-green-400 text-sm font-semibold rounded-lg hover:bg-green-50 dark:hover:bg-green-900/30"
+                                                className="px-4 py-2 border border-j-tint text-j-tint text-sm font-semibold rounded-xl hover:bg-j-tint-bg "
                                             >
                                                 <i className="fas fa-comment mr-1"></i> Mensagem
                                             </button>
@@ -676,7 +676,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                     mostrar (nem pendente vale a pena listar, porque o
                                     card de "pagar" já ocupa este espaço). */}
                                 {estaPago(pag) && (
-                                    <div className="mt-3 pt-3 border-t dark:border-gray-700">
+                                    <div className="mt-3 pt-3 border-t ">
                                         <DocumentosDaCompra
                                             coletaId={compra.collection_id}
                                             documentos={documentosDe(compra)}
@@ -693,23 +693,23 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                     fluxo: o comprador não pode descobrir que a entrega
                                     encarece a compra só na hora de pagar. */}
                                 {escolhendo && (
-                                    <div className="mt-3 pt-3 border-t dark:border-gray-700 space-y-3">
-                                        <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">Como o material chega até você?</p>
+                                    <div className="mt-3 pt-3 border-t space-y-3">
+                                        <p className="text-sm font-semibold text-j-fg ">Como o material chega até você?</p>
 
                                         {frete > 0 ? (
-                                            <div className="bg-amber-50 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 rounded-lg p-3">
-                                                <p className="text-sm text-amber-900 dark:text-amber-200 font-semibold">
+                                            <div className="bg-j-warn-bg border border-j-warn rounded-xl p-3">
+                                                <p className="text-sm text-j-warn font-semibold">
                                                     <i className="fas fa-triangle-exclamation mr-1"></i>
                                                     Entrega tem frete de {emReais(frete)}.
                                                 </p>
-                                                <p className="text-xs text-amber-800 dark:text-amber-300 mt-1">
+                                                <p className="text-xs text-j-warn mt-1">
                                                     Esse valor é somado ao preço final da compra. Retirar no local
                                                     não tem frete.
                                                 </p>
                                             </div>
                                         ) : (
-                                            <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3">
-                                                <p className="text-xs text-gray-600 dark:text-gray-300">
+                                            <div className="bg-j-fill border border-j-sep rounded-xl p-3">
+                                                <p className="text-xs text-j-fg2 ">
                                                     O valor do frete é confirmado pelo servidor ao definir a entrega.
                                                 </p>
                                             </div>
@@ -725,24 +725,24 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                                         onClick={() => setTipoEscolhido(tipo)}
                                                         className={`w-full p-3 border rounded-xl text-left transition-all ${
                                                             selecionado
-                                                                ? 'border-green-500 bg-green-50 dark:bg-green-900/30 ring-2 ring-green-200 dark:ring-green-800'
-                                                                : 'border-gray-200 dark:border-gray-700 hover:border-green-300 hover:bg-gray-50 dark:hover:bg-gray-900'
+                                                                ? 'border-j-tint bg-j-tint-bg ring-2 ring-j-tint-bg '
+                                                                : 'border-j-sep hover:border-j-tint hover:bg-j-fill '
                                                         }`}
                                                     >
                                                         <div className="flex items-center justify-between gap-3">
                                                             <div className="flex items-center gap-3">
                                                                 <span className="text-2xl">{info.icone}</span>
                                                                 <div>
-                                                                    <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm">{info.label}</p>
-                                                                    <p className="text-xs text-gray-500 dark:text-gray-400">{info.desc}</p>
+                                                                    <p className="font-semibold text-j-fg text-sm">{info.label}</p>
+                                                                    <p className="text-xs text-j-fg2 ">{info.desc}</p>
                                                                 </div>
                                                             </div>
                                                             {info.temFrete && frete > 0 ? (
-                                                                <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
+                                                                <span className="text-xs font-semibold text-j-warn whitespace-nowrap">
                                                                     + {emReais(frete)}
                                                                 </span>
                                                             ) : (
-                                                                <span className="text-xs text-gray-400 dark:text-gray-400 whitespace-nowrap">sem frete</span>
+                                                                <span className="text-xs text-j-fg2 whitespace-nowrap">sem frete</span>
                                                             )}
                                                         </div>
                                                     </button>
@@ -750,26 +750,26 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                             })}
                                         </div>
 
-                                        <p className="text-xs text-gray-400 dark:text-gray-400">
+                                        <p className="text-xs text-j-fg2 ">
                                             As opções vêm da janela de horário que você reservou. O servidor
                                             confere a escolha antes de gravar.
                                         </p>
 
                                         {erroLogistica && (
-                                            <p className="text-sm text-red-600 dark:text-red-400">{erroLogistica}</p>
+                                            <p className="text-sm text-j-bad ">{erroLogistica}</p>
                                         )}
 
                                         <div className="flex gap-2">
                                             <button
                                                 onClick={() => salvarLogistica(compra.collection_id)}
                                                 disabled={!tipoEscolhido || salvandoLogistica}
-                                                className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-300 dark:disabled:bg-gray-600"
+                                                className="px-4 py-2 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-40 "
                                             >
                                                 {salvandoLogistica ? 'Salvando...' : 'Confirmar e ir para o pagamento'}
                                             </button>
                                             <button
                                                 onClick={() => { setEscolhendoTransporte(null); setTipoEscolhido(null); setErroLogistica(''); }}
-                                                className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-100 text-sm rounded-lg"
+                                                className="px-4 py-2 border border-j-sep text-j-fg text-sm rounded-xl"
                                             >
                                                 Cancelar
                                             </button>
@@ -778,8 +778,8 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                 )}
 
                                 {confirmando === compra.collection_id && (
-                                    <div className="mt-3 pt-3 border-t dark:border-gray-700 space-y-3">
-                                        <p className="text-sm text-gray-700 dark:text-gray-300">
+                                    <div className="mt-3 pt-3 border-t space-y-3">
+                                        <p className="text-sm text-j-fg ">
                                             Anexe uma foto do material recebido. Ela fica registrada como
                                             comprovação da entrega, e é ela que libera o pagamento da custódia.
                                         </p>
@@ -788,19 +788,19 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
 
                                         {evidencia && (
                                             <img src={evidencia} alt="Evidência do recebimento"
-                                                style={{ maxHeight: '180px' }} className="rounded-lg border dark:border-gray-700" />
+                                                style={{ maxHeight: '180px' }} className="rounded-xl border " />
                                         )}
                                         {erroEvidencia && (
-                                            <p className="text-sm text-red-600 dark:text-red-400">{erroEvidencia}</p>
+                                            <p className="text-sm text-j-bad ">{erroEvidencia}</p>
                                         )}
 
                                         <div className="flex gap-2">
                                             <button onClick={confirmarRecebimento} disabled={!evidencia || enviando}
-                                                className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg disabled:bg-gray-300 dark:disabled:bg-gray-600">
+                                                className="px-4 py-2 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl disabled:opacity-40 ">
                                                 {enviando ? 'Enviando...' : 'Confirmar e concluir'}
                                             </button>
                                             <button onClick={() => { setConfirmando(null); setEvidencia(null); setErroEvidencia(''); }}
-                                                className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-100 text-sm rounded-lg">
+                                                className="px-4 py-2 border border-j-sep text-j-fg text-sm rounded-xl">
                                                 Cancelar
                                             </button>
                                         </div>

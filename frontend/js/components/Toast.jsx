@@ -1,9 +1,14 @@
 // ===================================================================
-// TOAST NOTIFICATIONS — Sistema de notificações bonitas
+// TOAST — o aviso flutuante do app (showJToast)
+//
+// Vidro, raio 18, cai do alto em 220 ms e fica 4 s, com ícone, título e
+// texto. No celular aparece centralizado no topo; no computador, no canto
+// superior direito. O tom fica no ícone (e no texto), nunca só na cor.
+// A interface (useToast, window.showToast) é a mesma de antes.
 // ===================================================================
 const ToastContainer = ({ toasts, onRemove }) => {
     return (
-        <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-3 max-w-sm w-full pointer-events-none">
+        <div className="j-toasts" aria-live="polite">
             {toasts.map(toast => (
                 <ToastItem key={toast.id} toast={toast} onRemove={onRemove} />
             ))}
@@ -19,32 +24,23 @@ const ToastItem = ({ toast, onRemove }) => {
         return () => clearTimeout(timer);
     }, [toast.id, toast.duration, onRemove]);
 
-    const typeStyles = {
-        success: 'bg-green-600 border-green-700',
-        error: 'bg-red-600 border-red-700',
-        warning: 'bg-yellow-500 border-yellow-600',
-        info: 'bg-blue-600 border-blue-700'
+    const tipos = {
+        success: { icone: 'check_circle', cor: 'var(--j-tint)' },
+        error: { icone: 'error', cor: 'var(--j-bad)' },
+        warning: { icone: 'warning', cor: 'var(--j-warn)' },
+        info: { icone: 'info', cor: 'var(--j-blue)' }
     };
-
-    const typeIcons = {
-        success: 'fa-check-circle',
-        error: 'fa-exclamation-circle',
-        warning: 'fa-exclamation-triangle',
-        info: 'fa-info-circle'
-    };
-
-    const style = typeStyles[toast.type] || typeStyles.info;
-    const icon = typeIcons[toast.type] || typeIcons.info;
+    const tipo = tipos[toast.type] || tipos.info;
 
     return (
-        <div className={`pointer-events-auto ${style} text-white px-4 py-3 rounded-lg shadow-lg border-l-4 flex items-start gap-3 animate-slide-in`}>
-            <i className={`fas ${icon} text-lg mt-0.5 flex-shrink-0`}></i>
-            <div className="flex-1 min-w-0">
-                {toast.title && <p className="font-semibold text-sm">{toast.title}</p>}
-                <p className="text-sm opacity-95">{toast.message}</p>
+        <div className="j-toast" role={toast.type === 'error' ? 'alert' : 'status'}>
+            <JIcon nome={tipo.icone} cheio style={{ color: tipo.cor }} />
+            <div className="j-toast__txt">
+                {toast.title && <p className="j-toast__titulo">{toast.title}</p>}
+                <p>{toast.message}</p>
             </div>
-            <button onClick={() => onRemove(toast.id)} className="text-white opacity-70 hover:opacity-100 flex-shrink-0">
-                <i className="fas fa-times text-sm"></i>
+            <button type="button" onClick={() => onRemove(toast.id)} className="j-toast__fechar" aria-label="Fechar aviso">
+                <JIcon nome="close" />
             </button>
         </div>
     );

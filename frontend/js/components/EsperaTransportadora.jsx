@@ -36,15 +36,15 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
         return (
             <button
                 onClick={() => setMinimizado(false)}
-                className="fixed bottom-4 right-4 z-40 flex items-center gap-2 bg-white dark:bg-gray-800 border border-purple-200 shadow-lg rounded-full pl-3 pr-4 py-2 hover:bg-purple-50"
+                className="fixed bottom-4 right-4 z-40 flex items-center gap-2 bg-j-card border border-j-vidro shadow-lg rounded-full pl-3 pr-4 py-2 hover:bg-j-vidro-bg"
                 title="Aguardando transportadora"
             >
                 <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-purple-600"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-j-vidro opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-j-vidro"></span>
                 </span>
-                <i className="fas fa-truck text-purple-700"></i>
-                <span className="text-sm font-semibold text-purple-800">
+                <i className="fas fa-truck text-j-vidro"></i>
+                <span className="text-sm font-semibold text-j-vidro">
                     {lista.length === 1 ? 'Aguardando transportadora' : `${lista.length} aguardando transportadora`}
                 </span>
             </button>
@@ -54,8 +54,8 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
     return (
         <div
             style={{ maxWidth: 'calc(100vw - 2rem)' }}
-            className="fixed bottom-4 right-4 z-40 w-80 bg-white dark:bg-gray-800 border border-purple-200 rounded-xl shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between bg-purple-600 text-white px-4 py-2.5">
+            className="fixed bottom-4 right-4 z-40 w-80 bg-j-card border border-j-vidro rounded-xl shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between bg-j-vidro text-white px-4 py-2.5">
                 <div className="flex items-center gap-2">
                     <i className="fas fa-truck"></i>
                     <span className="text-sm font-semibold">Procurando transportadora</span>
@@ -76,11 +76,11 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
                     transportadoras a encontram lá. Ninguém é avisado um a um.
                     Dizer "enviada" faz o comprador esperar por um telefone que
                     não vai tocar. */}
-                <p className="text-sm text-gray-700 dark:text-gray-300">
+                <p className="text-sm text-j-fg ">
                     O pagamento está em custódia e a viagem já está publicada para as
                     transportadoras. Assim que uma aceitar, a compra anda sozinha.
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-j-fg2 ">
                     Pode continuar usando o sistema normalmente: este aviso não trava nada.
                 </p>
 
@@ -91,12 +91,12 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
                             <button
                                 key={id}
                                 onClick={() => onAbrirCompra && onAbrirCompra(id)}
-                                className="w-full text-left border rounded-lg px-3 py-2 hover:bg-purple-50 hover:border-purple-300"
+                                className="w-full text-left border rounded-xl px-3 py-2 hover:bg-j-vidro-bg hover:border-j-vidro"
                             >
-                                <p className="text-sm font-medium text-gray-800 dark:text-gray-100 truncate">
+                                <p className="text-sm font-medium text-j-fg truncate">
                                     {compra.empresa || compra.cliente || 'Compra'}
                                 </p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                <p className="text-xs text-j-fg2 truncate">
                                     {compra.address || 'Endereço não informado'}
                                 </p>
                             </button>
@@ -105,11 +105,11 @@ const EsperaTransportadora = ({ compras, atualizadoEm, onAbrirCompra, onAtualiza
                 </div>
 
                 <div className="flex items-center justify-between pt-1 border-t">
-                    <span className="text-xs text-gray-400 dark:text-gray-500">Verificado às {horaVerificacao}</span>
+                    <span className="text-xs text-j-fg2 ">Verificado às {horaVerificacao}</span>
                     {onAtualizarAgora && (
                         <button
                             onClick={onAtualizarAgora}
-                            className="text-xs font-medium text-purple-700 hover:text-purple-900"
+                            className="text-xs font-medium text-j-vidro hover:text-j-vidro"
                         >
                             <i className="fas fa-rotate-right mr-1"></i> Verificar agora
                         </button>

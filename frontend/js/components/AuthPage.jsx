@@ -243,18 +243,18 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
 
     return (
         <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-green-400 to-teal-500 p-4 relative">
-            <button onClick={(e) => { e.preventDefault(); if(onBackClick) onBackClick(); }} className="absolute top-6 left-6 text-white hover:bg-black/10 px-4 py-2 rounded-lg backdrop-blur-sm transition-colors flex items-center shadow-sm">
+            <button onClick={(e) => { e.preventDefault(); if(onBackClick) onBackClick(); }} className="absolute top-6 left-6 text-white hover:bg-j-dim px-4 py-2 rounded-xl backdrop-blur-sm transition-colors flex items-center ">
                 <i className="fas fa-arrow-left mr-2"></i> Voltar ao site
             </button>
             <Card className="w-full max-w-md mx-auto z-10">
                 <div className="text-center mb-8">
-                    <h1 className="text-4xl font-bold text-green-600 mb-2"><i className="fas fa-seedling mr-2"></i>Rota Verde</h1>
-                    <h2 className="text-2xl font-semibold text-gray-700 dark:text-gray-300">{titles[viewMode]}</h2>
-                    <p className="text-gray-500 dark:text-gray-400">{subtitles[viewMode]}</p>
+                    <h1 className="text-4xl font-bold text-j-tint mb-2"><i className="fas fa-seedling mr-2"></i>Rota Verde</h1>
+                    <h2 className="text-2xl font-semibold text-j-fg ">{titles[viewMode]}</h2>
+                    <p className="text-j-fg2 ">{subtitles[viewMode]}</p>
                 </div>
 
-                {error && <p className="bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 p-3 rounded-lg mb-4 text-center">{error}</p>}
-                {successMessage && <p className="bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 p-3 rounded-lg mb-4 text-center">{successMessage}</p>}
+                {error && <p className="bg-j-bad-bg text-j-bad p-3 rounded-xl mb-4 text-center">{error}</p>}
+                {successMessage && <p className="bg-j-tint-bg text-j-tint p-3 rounded-xl mb-4 text-center">{successMessage}</p>}
 
                 <form onSubmit={handleAuth}>
                     <div className="space-y-4">
@@ -265,17 +265,17 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                 type="email"
                                 placeholder="Email"
                                 required
-                                className="w-full px-4 py-3 border rounded-lg"
+                                className="w-full px-4 py-3 border rounded-xl"
                                 value={email}
                                 onChange={e => setEmail(e.target.value)}
                             />
                         )}
                         {(viewMode === 'verifyCode' || viewMode === 'resetPassword') && (
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+                                <label className="block text-sm font-medium text-j-fg mb-1">Email</label>
                                 <input
                                     type="email"
-                                    className="w-full px-4 py-3 border rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
+                                    className="w-full px-4 py-3 border rounded-xl bg-j-fill text-j-fg2 "
                                     value={email}
                                     disabled
                                     readOnly
@@ -286,9 +286,9 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                         {/* --- Campos de Senha (Login) --- */}
                         {viewMode === 'login' && (
                             <>
-                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 border rounded-lg" value={password} onChange={handlePasswordChange} />
+                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 border rounded-xl" value={password} onChange={handlePasswordChange} />
                                 <div className="text-right text-sm">
-                                    <a href="#" className="font-semibold text-green-600 hover:underline" onClick={showForgotView}>
+                                    <a href="#" className="font-semibold text-j-tint hover:underline" onClick={showForgotView}>
                                         Esqueceu sua senha?
                                     </a>
                                 </div>
@@ -299,23 +299,23 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                         {viewMode === 'register' && (
                             <>
                                 {/* (O campo de Email já foi renderizado acima) */}
-                                <input type="text" placeholder="Nome Completo" required className="w-full px-4 py-3 border rounded-lg" value={fullName} onChange={e => setFullName(e.target.value)} />
-                                <select required className="w-full px-4 py-3 border rounded-lg bg-white dark:bg-gray-800" value={userType} onChange={e => setUserType(e.target.value)}>
+                                <input type="text" placeholder="Nome Completo" required className="w-full px-4 py-3 border rounded-xl" value={fullName} onChange={e => setFullName(e.target.value)} />
+                                <select required className="w-full px-4 py-3 border rounded-xl bg-j-card " value={userType} onChange={e => setUserType(e.target.value)}>
                                     <option value="Pessoa Fisica">Eu sou Pessoa Física (CPF)</option>
                                     <option value="Empresa">Eu sou uma Empresa (CNPJ)</option>
                                 </select>
                                 {userType === 'Pessoa Fisica' ? (
-                                    <input type="text" placeholder="CPF (Ex: 123.456.789-00)" required className="w-full px-4 py-3 border rounded-lg" value={cpf} onChange={handleCpfChange} maxLength="14" />
+                                    <input type="text" placeholder="CPF (Ex: 123.456.789-00)" required className="w-full px-4 py-3 border rounded-xl" value={cpf} onChange={handleCpfChange} maxLength="14" />
                                 ) : (
-                                    <input type="text" placeholder="CNPJ (Ex: 12.345.678/0001-99)" required className="w-full px-4 py-3 border rounded-lg" value={cnpj} onChange={handleCnpjChange} maxLength="18" />
+                                    <input type="text" placeholder="CNPJ (Ex: 12.345.678/0001-99)" required className="w-full px-4 py-3 border rounded-xl" value={cnpj} onChange={handleCnpjChange} maxLength="18" />
                                 )}
-                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 border rounded-lg" value={password} onChange={handlePasswordChange} />
+                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 border rounded-xl" value={password} onChange={handlePasswordChange} />
                                 <PasswordValidator rules={passwordValidation} />
                                 <input
                                     type="text"
                                     placeholder={isFetchingCep ? "Buscando CEP..." : "CEP (Ex: 12345-678)"}
                                     required
-                                    className="w-full px-4 py-3 border rounded-lg"
+                                    className="w-full px-4 py-3 border rounded-xl"
                                     value={cep}
                                     onChange={handleCepChange}
                                     maxLength="9"
@@ -325,7 +325,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                     type="text"
                                     placeholder="Endereço (Rua, Bairro, Cidade)"
                                     required
-                                    className="w-full px-4 py-3 border rounded-lg"
+                                    className="w-full px-4 py-3 border rounded-xl"
                                     value={address}
                                     onChange={e => setAddress(e.target.value)}
                                     disabled={isFetchingCep || !address}
@@ -334,7 +334,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                     type="text"
                                     placeholder="Número"
                                     required
-                                    className="w-full px-4 py-3 border rounded-lg"
+                                    className="w-full px-4 py-3 border rounded-xl"
                                     value={number}
                                     onChange={e => setNumber(e.target.value)}
                                 />
@@ -347,7 +347,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                 type="text"
                                 placeholder="Código de 6 dígitos"
                                 required
-                                className="w-full px-4 py-3 border rounded-lg"
+                                className="w-full px-4 py-3 border rounded-xl"
                                 value={code}
                                 onChange={e => setCode(e.target.value)}
                                 maxLength="6"
@@ -361,7 +361,7 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                     type="password"
                                     placeholder="Nova Senha"
                                     required
-                                    className="w-full px-4 py-3 border rounded-lg"
+                                    className="w-full px-4 py-3 border rounded-xl"
                                     value={newPassword}
                                     onChange={handleNewPasswordChange}
                                 />
@@ -370,20 +370,20 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                         )}
                     </div>
 
-                    <button type="submit" disabled={isLoading || isFetchingCep} className="w-full mt-6 px-4 py-3 bg-green-600 text-white font-semibold rounded-lg disabled:bg-gray-400">
+                    <button type="submit" disabled={isLoading || isFetchingCep} className="w-full mt-6 px-4 py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl disabled:opacity-40">
                         {isLoading ? 'Processando...' : buttonTexts[viewMode]}
                     </button>
                 </form>
 
-                <p className="text-sm text-center text-gray-500 dark:text-gray-400 mt-6">
+                <p className="text-sm text-center text-j-fg2 mt-6">
                     {(viewMode === 'forgot' || viewMode === 'verifyCode' || viewMode === 'resetPassword') ? (
-                        <a href="#" className="font-semibold text-green-600 hover:underline" onClick={showLoginView}>
+                        <a href="#" className="font-semibold text-j-tint hover:underline" onClick={showLoginView}>
                             &larr; Voltar para o Login
                         </a>
                     ) : (
                         <>
                             {viewMode === 'login' ? 'Ainda não tem conta?' : 'Já tem uma conta?'}
-                            <a href="#" className="font-semibold text-green-600 hover:underline ml-1" onClick={toggleLoginRegister}>
+                            <a href="#" className="font-semibold text-j-tint hover:underline ml-1" onClick={toggleLoginRegister}>
                                 {viewMode === 'login' ? 'Cadastre-se' : 'Faça login'}
                             </a>
                         </>

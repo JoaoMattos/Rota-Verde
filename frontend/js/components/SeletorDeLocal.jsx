@@ -122,34 +122,34 @@ const SeletorDeLocal = ({ cep, onConfirmar, valorInicial }) => {
     };
 
     return (
-        <div className="border rounded-lg overflow-hidden">
+        <div className="border rounded-xl overflow-hidden">
             <div ref={containerRef} style={{ height: '280px', width: '100%' }} />
 
-            <div className="p-3 bg-gray-50 dark:bg-gray-900 border-t space-y-2">
-                {carregando && <p className="text-xs text-gray-500 dark:text-gray-400">Localizando...</p>}
+            <div className="p-3 bg-j-fill border-t space-y-2">
+                {carregando && <p className="text-xs text-j-fg2 ">Localizando...</p>}
                 {aviso && (
-                    <p className={`text-xs ${confirmado ? 'text-green-700 dark:text-green-300' : 'text-gray-600 dark:text-gray-300'}`}>{aviso}</p>
+                    <p className={`text-xs ${confirmado ? 'text-j-tint ' : 'text-j-fg2 '}`}>{aviso}</p>
                 )}
 
                 <div className="flex gap-2 flex-wrap">
                     <button type="button" onClick={usarMinhaLocalizacao}
-                        className="px-3 py-2 text-xs border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-white dark:hover:bg-gray-700">
+                        className="px-3 py-2 text-xs border border-j-sep rounded-xl hover:bg-j-card ">
                         Usar minha localização
                     </button>
                     <button type="button" onClick={confirmar} disabled={!posicao || confirmado}
-                        className={`px-3 py-2 text-xs rounded-lg font-semibold ${
+                        className={`px-3 py-2 text-xs rounded-xl font-semibold ${
                             confirmado
-                                ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-300 border border-green-300'
+                                ? 'bg-j-tint-bg text-j-tint border border-j-tint'
                                 : posicao
-                                    ? 'bg-green-600 text-white hover:bg-green-700'
-                                    : 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500'
+                                    ? 'bg-j-tint text-j-tint-ink hover:opacity-90'
+                                    : 'bg-j-fill text-j-fg2 '
                         }`}>
                         {confirmado ? 'Localização confirmada' : 'Confirmar esta localização'}
                     </button>
                 </div>
 
                 {posicao && (
-                    <p className="text-xs text-gray-400 dark:text-gray-500">
+                    <p className="text-xs text-j-fg2 ">
                         {posicao.lat.toFixed(5)}, {posicao.lng.toFixed(5)}
                     </p>
                 )}
