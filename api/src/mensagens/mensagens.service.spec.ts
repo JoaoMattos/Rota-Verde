@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { MensagensService } from './mensagens.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { BloqueiosService } from '../bloqueios/bloqueios.service';
 
 /**
  * O chat trata de negociação entre partes identificadas. Estes testes fixam a
@@ -71,10 +72,17 @@ describe('MensagensService — acesso restrito aos participantes', () => {
     },
   };
 
+  // Ninguém bloqueado: o comportamento de antes do bloqueio. Os casos de
+  // bloqueio estão em mensagens-bloqueio.spec.ts.
+  const bloqueios = {
+    idsBloqueadosPor: jest.fn(async (_usuarioId: number) => [] as number[]),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
     // clearAllMocks só zera as chamadas registradas; implementação trocada
     // dentro de um teste vazaria para os seguintes.
+    bloqueios.idsBloqueadosPor.mockResolvedValue([]);
     prisma.mensagem.count.mockResolvedValue(0);
     prisma.mensagem.findMany.mockResolvedValue([]);
     prisma.mensagem.findUnique.mockResolvedValue(null);
@@ -91,6 +99,7 @@ describe('MensagensService — acesso restrito aos participantes', () => {
       providers: [
         MensagensService,
         { provide: PrismaService, useValue: prisma },
+        { provide: BloqueiosService, useValue: bloqueios },
       ],
     }).compile();
 

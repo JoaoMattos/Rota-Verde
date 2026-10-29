@@ -5,6 +5,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { BloqueiosService } from '../bloqueios/bloqueios.service';
 import type { Prisma } from '@prisma/client';
 import {
   AnexoMensagemDto,
@@ -87,9 +88,37 @@ type MensagemSelecionada = Prisma.MensagemGetPayload<{
   select: typeof SELECAO_MENSAGEM;
 }>;
 
+/**
+ * O que quem bloqueou alguém PODE ver numa conversa: tudo, menos as mensagens
+ * de gente escritas pelas pessoas bloqueadas.
+ *
+ * Escrito como OR explícito, e não como `NOT { tipo: 'usuario', remetenteId:
+ * { in: ids } }`: com `remetente_id` NULO (autor removido) o NOT daria NULL
+ * no SQL e a mensagem sumiria junto. As linhas de evento do sistema (marcos da
+ * compra) ficam: o bloqueio é só de mensagem, e a compra segue.
+ *
+ * Sem ninguém bloqueado devolve `undefined`, e a consulta fica exatamente como
+ * era antes do bloqueio existir.
+ */
+function visiveisParaQuemBloqueou(
+  bloqueados: number[],
+): Prisma.MensagemWhereInput | undefined {
+  if (bloqueados.length === 0) return undefined;
+  return {
+    OR: [
+      { tipo: 'sistema' },
+      { remetenteId: null },
+      { remetenteId: { notIn: bloqueados } },
+    ],
+  };
+}
+
 @Injectable()
 export class MensagensService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bloqueios: BloqueiosService,
+  ) {}
 
   /**
    * Carrega a coleta garantindo que o usuário participa dela AGORA.
@@ -138,7 +167,10 @@ export class MensagensService {
    * mostrava a conversa do comprador atual para o comprador anterior.
    */
   async listarConversas(usuarioId: number) {
-    const coletas = await this.prisma.coleta.findMany({
+    const bloqueados = await this.bloqueios.idsBloqueadosPor(usuarioId);
+    const visiveis = visiveisParaQuemBloqueou(bloqueados);
+
+    const todas = await this.prisma.coleta.findMany({
       where: {
         OR: [
           { geradorId: usuarioId },
@@ -158,6 +190,8 @@ export class MensagensService {
         comprador: { select: SELECAO_PARTE },
         transportadora: { select: SELECAO_PARTE },
         mensagens: {
+          // A prévia da lista não mostra o que a pessoa bloqueada escreveu.
+          where: visiveis,
           orderBy: { id: 'desc' },
           take: 1,
           // `tipo`, `evento` e `anexoTipo` entraram na prévia porque `texto`
@@ -181,11 +215,28 @@ export class MensagensService {
       },
     });
 
+    // A conversa SAI da lista de quem bloqueou quando todas as outras partes
+    // foram bloqueadas. Com três partes e só uma bloqueada ela fica, porque
+    // ainda há com quem conversar; a parte bloqueada some do cabeçalho.
+    const coletas = todas.filter((coleta) => {
+      if (bloqueados.length === 0) return true;
+      const outras = [
+        coleta.geradorId,
+        coleta.compradorId,
+        coleta.transportadoraId,
+      ].filter((id): id is number => id !== null && id !== usuarioId);
+      return outras.length === 0 || outras.some((id) => !bloqueados.includes(id));
+    });
+
     if (coletas.length === 0) {
       return { data: [] };
     }
 
-    const naoLidasPorColeta = await this.contarNaoLidas(coletas, usuarioId);
+    const naoLidasPorColeta = await this.contarNaoLidas(
+      coletas,
+      usuarioId,
+      visiveis,
+    );
 
     const itens = coletas.flatMap((coleta) => {
       const papel = this.papelNaColeta(coleta, usuarioId);
@@ -210,7 +261,7 @@ export class MensagensService {
             papel,
             statusColeta: coleta.status,
             resumoMaterial: this.resumoDosMateriais(coleta.materiais),
-            outrasPartes: this.outrasPartes(coleta, usuarioId),
+            outrasPartes: this.outrasPartes(coleta, usuarioId, bloqueados),
             ultimaMensagem,
             naoLidas: naoLidasPorColeta.get(coleta.id) ?? 0,
             // A ausência da linha de leitura é o selo: vale inclusive para a
@@ -240,6 +291,7 @@ export class MensagensService {
       conversaLeituras: { ultimaLeituraEm: Date }[];
     }[],
     usuarioId: number,
+    visiveis?: Prisma.MensagemWhereInput,
   ) {
     const cortes: Prisma.MensagemWhereInput[] = coletas.map((coleta) => {
       const leitura = coleta.conversaLeituras[0];
@@ -261,6 +313,8 @@ export class MensagensService {
           // "pagamento confirmado". O OR explícito traz essas de volta.
           { OR: [{ remetenteId: null }, { remetenteId: { not: usuarioId } }] },
           { OR: cortes },
+          // O que a pessoa bloqueada escreveu não conta como novidade.
+          ...(visiveis ? [visiveis] : []),
         ],
       },
       _count: { _all: true },
@@ -298,6 +352,7 @@ export class MensagensService {
       };
     },
     usuarioId: number,
+    bloqueados: number[] = [],
   ) {
     const partes = [
       { usuario: coleta.gerador, papel: 'gerador' as const },
@@ -306,7 +361,7 @@ export class MensagensService {
     ];
 
     return partes.flatMap(({ usuario, papel }) =>
-      usuario && usuario.id !== usuarioId
+      usuario && usuario.id !== usuarioId && !bloqueados.includes(usuario.id)
         ? [
             {
               id: usuario.id,
@@ -352,15 +407,22 @@ export class MensagensService {
       await this.registrarLeitura(coletaId, usuarioId);
     }
 
+    const bloqueados = await this.bloqueios.idsBloqueadosPor(usuarioId);
+    const visiveis = visiveisParaQuemBloqueou(bloqueados);
+
     // Pede uma a mais do que o teto só para saber se sobrou alguma: é mais
     // barato do que um `count` separado sobre a mesma condição.
     const encontradas = await this.prisma.mensagem.findMany({
-      where: buscando
-        ? // `contains` vira LIKE '%termo%'. A insensibilidade a maiúsculas vem
-          // da collation utf8mb4_unicode_ci das tabelas; `mode: 'insensitive'`
-          // do Prisma é exclusivo do PostgreSQL e nem compila no MySQL.
-          { coletaId, texto: { contains: termo } }
-        : { coletaId },
+      where: {
+        ...(buscando
+          ? // `contains` vira LIKE '%termo%'. A insensibilidade a maiúsculas vem
+            // da collation utf8mb4_unicode_ci das tabelas; `mode: 'insensitive'`
+            // do Prisma é exclusivo do PostgreSQL e nem compila no MySQL.
+            { coletaId, texto: { contains: termo } }
+          : { coletaId }),
+        // Quem bloqueou alguém não lê o que essa pessoa escreveu.
+        ...(visiveis ? { AND: [visiveis] } : {}),
+      },
       select: SELECAO_MENSAGEM,
       // Por id, e não por criadoEm: DATETIME(0) tem resolução de segundo e
       // duas mensagens do mesmo segundo sairiam em ordem indefinida.
@@ -375,7 +437,7 @@ export class MensagensService {
 
     return {
       data: mensagens.map((m) => this.mapearMensagem(m)),
-      leitura: await this.recibosDeLeitura(coleta, usuarioId),
+      leitura: await this.recibosDeLeitura(coleta, usuarioId, bloqueados),
       truncado,
       // Eco do termo: a tela sabe que está vendo um recorte, não a conversa.
       busca: buscando ? termo : null,
@@ -406,8 +468,15 @@ export class MensagensService {
   async novasMensagens(coletaId: number, usuarioId: number, depoisDe = 0) {
     const coleta = await this.coletaDoParticipante(coletaId, usuarioId);
 
+    const bloqueados = await this.bloqueios.idsBloqueadosPor(usuarioId);
+    const visiveis = visiveisParaQuemBloqueou(bloqueados);
+
     const mensagens = await this.prisma.mensagem.findMany({
-      where: { coletaId, id: { gt: depoisDe } },
+      where: {
+        coletaId,
+        id: { gt: depoisDe },
+        ...(visiveis ? { AND: [visiveis] } : {}),
+      },
       select: SELECAO_MENSAGEM,
       orderBy: { id: 'asc' },
       take: LIMITE_DELTA,
@@ -415,7 +484,7 @@ export class MensagensService {
 
     return {
       data: mensagens.map((m) => this.mapearMensagem(m)),
-      leitura: await this.recibosDeLeitura(coleta, usuarioId),
+      leitura: await this.recibosDeLeitura(coleta, usuarioId, bloqueados),
       // O cliente manda este valor de volta no próximo ciclo. Quando o lote
       // encheu o limite, ainda há mensagem sobrando: o cliente vê `completo:
       // false` e pede outro ciclo já, sem esperar o intervalo.
@@ -433,10 +502,11 @@ export class MensagensService {
     const coleta = await this.coletaDoParticipante(coletaId, usuarioId);
 
     const leitura = await this.registrarLeitura(coletaId, usuarioId);
+    const bloqueados = await this.bloqueios.idsBloqueadosPor(usuarioId);
 
     return {
       ultimaLeituraEm: leitura.ultimaLeituraEm,
-      leitura: await this.recibosDeLeitura(coleta, usuarioId),
+      leitura: await this.recibosDeLeitura(coleta, usuarioId, bloqueados),
     };
   }
 
@@ -518,13 +588,18 @@ export class MensagensService {
       transportadoraId: number | null;
     },
     usuarioId: number,
+    bloqueados: number[] = [],
   ) {
+    // Quem foi bloqueado não aparece nos recibos: o "visto" dele diria a quem
+    // bloqueou que a conversa ainda existe do outro lado.
     const outras: { id: number; papel: PapelConversa }[] = [
       { id: coleta.geradorId, papel: 'gerador' as const },
       { id: coleta.compradorId, papel: 'comprador' as const },
       { id: coleta.transportadoraId, papel: 'transportadora' as const },
     ].flatMap((p) =>
-      p.id !== null && p.id !== usuarioId ? [{ id: p.id, papel: p.papel }] : [],
+      p.id !== null && p.id !== usuarioId && !bloqueados.includes(p.id)
+        ? [{ id: p.id, papel: p.papel }]
+        : [],
     );
 
     // Nada a informar quando o usuário está sozinho na coleta — conversa de
@@ -631,6 +706,8 @@ export class MensagensService {
       where: { id: mensagemId },
       select: {
         coletaId: true,
+        tipo: true,
+        remetenteId: true,
         anexoTipo: true,
         anexoNome: true,
         anexoConteudo: true,
@@ -644,6 +721,14 @@ export class MensagensService {
     // Autorização ANTES de olhar se há anexo: responder "essa mensagem não tem
     // anexo" para quem não é da conversa já confirmaria que a mensagem existe.
     await this.coletaDoParticipante(mensagem.coletaId, usuarioId);
+
+    // A imagem de uma pessoa bloqueada não sai, nem pelo id direto.
+    if (mensagem.tipo === 'usuario' && mensagem.remetenteId !== null) {
+      const bloqueados = await this.bloqueios.idsBloqueadosPor(usuarioId);
+      if (bloqueados.includes(mensagem.remetenteId)) {
+        throw new NotFoundException('Mensagem não encontrada');
+      }
+    }
 
     if (!mensagem.anexoConteudo || !mensagem.anexoTipo) {
       throw new NotFoundException('Esta mensagem não tem anexo');

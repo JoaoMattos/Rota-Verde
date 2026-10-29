@@ -405,6 +405,8 @@ model Usuario {
   conversasLidas             ConversaLeitura[]
   pedidosComoComprador       Pedido[]             @relation("PedidoComprador")
   pedidosComoVendedor        Pedido[]             @relation("PedidoVendedor")
+  bloqueiosFeitos            BloqueioUsuario[]    @relation("BloqueioBloqueador")
+  bloqueiosRecebidos         BloqueioUsuario[]    @relation("BloqueioBloqueado")
 
   @@index([empresaId], map: "idx_usuario_empresa_id")
   @@index([email], map: "idx_usuario_email")
@@ -1311,4 +1313,34 @@ model PedidoEvento {
 
   @@index([pedidoId, criadoEm], map: "idx_pedido_evento_pedido")
   @@map("pedido_evento")
+}
+
+// =============================================================
+// BLOQUEIO_USUARIO — quem bloqueou quem (aplicativo, diretriz 1.2 da Apple)
+//
+// Criada por backend/db/migration-bloqueio.sql (29/10/2026). Sem a tabela a
+// API segue funcionando: o GET /health só anuncia `recursos.bloqueio` quando
+// ela existe, e o chat ignora o bloqueio em silêncio (ver BloqueiosService).
+//
+// O bloqueio é SÓ DE MENSAGEM. Compra, pagamento e entrega em andamento não
+// são tocados, e a pessoa bloqueada não é avisada.
+//
+// `coletaId` é só o contexto de onde a pessoa bloqueou (a conversa), para a
+// equipe conferir uma denúncia. Sem @relation, de propósito: a coleta pode
+// sumir e o registro do bloqueio tem de continuar valendo.
+// =============================================================
+
+model BloqueioUsuario {
+  id           Int      @id @default(autoincrement())
+  bloqueadorId Int      @map("bloqueador_id")
+  bloqueadoId  Int      @map("bloqueado_id")
+  coletaId     Int?     @map("coleta_id")
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  bloqueador Usuario @relation("BloqueioBloqueador", fields: [bloqueadorId], references: [id], onDelete: Cascade)
+  bloqueado  Usuario @relation("BloqueioBloqueado", fields: [bloqueadoId], references: [id], onDelete: Cascade)
+
+  @@unique([bloqueadorId, bloqueadoId], map: "uq_bloqueio_par")
+  @@index([bloqueadoId], map: "idx_bloqueio_bloqueado")
+  @@map("bloqueio_usuario")
 }

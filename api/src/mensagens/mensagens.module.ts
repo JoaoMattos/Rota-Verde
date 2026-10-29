@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MensagensController } from './mensagens.controller';
 import { MensagensService } from './mensagens.service';
 import { MensagensSistemaService } from './mensagens-sistema.service';
+import { BloqueiosModule } from '../bloqueios/bloqueios.module';
 
 /**
  * `MensagensSistemaService` é exportado para que pagamentos, transporte,
@@ -14,6 +15,8 @@ import { MensagensSistemaService } from './mensagens-sistema.service';
  * chat derrubar um pagamento.
  */
 @Module({
+  // O chat esconde de quem bloqueou o que a pessoa bloqueada escreve.
+  imports: [BloqueiosModule],
   controllers: [MensagensController],
   providers: [MensagensService, MensagensSistemaService],
   exports: [MensagensService, MensagensSistemaService],

@@ -21,6 +21,8 @@ import { MetricasModule } from './metricas/metricas.module';
 import { AdminModule } from './admin/admin.module';
 import { PedidosModule } from './pedidos/pedidos.module';
 import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
+import { BloqueiosModule } from './bloqueios/bloqueios.module';
+import { RecursosDoServidorService } from './recursos-do-servidor.service';
 
 @Module({
   imports: [
@@ -64,10 +66,13 @@ import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
     // POST /logs/navegador: o front relata os erros que acontecem no
     // navegador. Mesmo risco: só este arquivo o importa.
     LogsNavegadorModule,
+    // POST/GET/DELETE /bloqueios. Mesmo risco dos módulos acima: só este
+    // arquivo o importa, e esquecê-lo tira as rotas sem quebrar a compilação.
+    BloqueiosModule,
   ],
   // O AppController veio do scaffold do Nest e nunca foi registrado, o que
   // deixava a API sem nenhuma rota que revelasse versão ou estado.
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, RecursosDoServidorService],
 })
 export class AppModule {}

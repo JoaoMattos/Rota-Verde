@@ -33,6 +33,12 @@ export class ConsultarAnunciosDto {
   @IsOptional() @IsInt() @Min(1) @Max(200) tamanho?: number;
 }
 
+export class ConsultarBloqueiosDto {
+  /** A partir de quantas pessoas diferentes um bloqueado entra na lista. */
+  @IsOptional() @IsInt() @Min(1) @Max(1000) minimo?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(200) limite?: number;
+}
+
 export class ConsultarContasDto {
   @IsOptional() @IsString() @MaxLength(120) busca?: string;
   @IsOptional() @IsString() @MaxLength(30) papel?: string;

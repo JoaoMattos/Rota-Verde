@@ -28,6 +28,7 @@ import { AdminContasService } from './admin-contas.service';
 import { AdminLogsService } from './admin-logs.service';
 import { AdminEventosService, PROCESSOS, Processo } from './admin-eventos.service';
 import { AdminAjustesService } from './admin-ajustes.service';
+import { AdminBloqueiosService } from './admin-bloqueios.service';
 import {
   ConsultarAuditoriaDto,
   ConsultarPeriodoDto,
@@ -35,6 +36,7 @@ import {
 import {
   AlterarPapeisContaDto,
   AlterarSituacaoContaDto,
+  ConsultarBloqueiosDto,
   ConsultarContasDto,
   ConsultarEventosDto,
   ConsultarLogsApiDto,
@@ -84,6 +86,7 @@ export class AdminController {
     private readonly logs: AdminLogsService,
     private readonly eventos: AdminEventosService,
     private readonly ajustes: AdminAjustesService,
+    private readonly bloqueios: AdminBloqueiosService,
     private readonly trilha: AuditoriaService,
   ) {}
 
@@ -203,6 +206,15 @@ export class AdminController {
   @Get('contas')
   listarContas(@Query() filtros: ConsultarContasDto) {
     return this.contas.listar(filtros);
+  }
+
+  /**
+   * Quem foi bloqueado por muita gente (`?minimo=3`). Só leitura: agir sobre
+   * a conta é na tela Contas.
+   */
+  @Get('bloqueios')
+  maisBloqueados(@Query() filtros: ConsultarBloqueiosDto) {
+    return this.bloqueios.maisBloqueados(filtros.minimo, filtros.limite);
   }
 
   @Patch('contas/:id/situacao')

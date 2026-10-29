@@ -2,6 +2,7 @@ import { Controller, Get, Param } from '@nestjs/common';
 import { AppService } from './app.service';
 import { PrismaService } from './prisma/prisma.service';
 import { GeocodingService } from './geocoding/geocoding.service';
+import { RecursosDoServidorService } from './recursos-do-servidor.service';
 
 @Controller()
 export class AppController {
@@ -9,6 +10,7 @@ export class AppController {
     private readonly appService: AppService,
     private readonly prisma: PrismaService,
     private readonly geocoding: GeocodingService,
+    private readonly recursos: RecursosDoServidorService,
   ) {}
 
   @Get()
@@ -28,6 +30,14 @@ export class AppController {
       result.status = 'degraded';
       result.database = 'error';
     }
+    // O que o servidor sabe fazer, para o aplicativo decidir o que oferece:
+    // cada recurso só vale `true` quando a rota existe e funciona (o
+    // bloqueio, por exemplo, só depois de a migração rodar). `app.versaoMinima`
+    // barra versões antigas do aplicativo. Contrato em
+    // mobile/docs/lojas/contrato-do-servidor.md.
+    result.recursos = await this.recursos.anunciar();
+    const app = this.recursos.app();
+    if (app) result.app = app;
     return result;
   }
 

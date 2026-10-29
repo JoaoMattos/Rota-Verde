@@ -10,6 +10,7 @@ import { AdminPedidosService } from './admin-pedidos.service';
 import { AdminContasService } from './admin-contas.service';
 import { AdminLogsService } from './admin-logs.service';
 import { AdminAjustesService } from './admin-ajustes.service';
+import { AdminBloqueiosService } from './admin-bloqueios.service';
 
 /**
  * O painel de administração.
@@ -38,6 +39,7 @@ import { AdminAjustesService } from './admin-ajustes.service';
     AdminContasService,
     AdminLogsService,
     AdminAjustesService,
+    AdminBloqueiosService,
   ],
 })
 export class AdminModule {}
