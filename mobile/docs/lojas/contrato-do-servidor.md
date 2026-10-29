@@ -5,8 +5,11 @@ cada uma quando o `GET /health` anuncia que o servidor a tem**. Este arquivo
 é o contrato: quem for implementar a rota no servidor (`api/`) deve seguir o
 que está aqui, e o app passa a funcionar sem nova versão.
 
-Nada disto existe no servidor hoje. O app não chama nenhuma destas rotas antes
-de ler o recurso correspondente como `true`.
+**Estado em 29/10/2026:** na `Dev` (a API da Render) nada disto existe ainda.
+O servidor está pronto no branch `feat/api-bloqueio-exclusao-dados` do GitHub
+(commits `6c1436e` e `6154657`, 1005 testes), **sem PR e sem merge**. A seção
+"Como o servidor responde" mais abaixo diz o que ele faz. O app não chama
+nenhuma destas rotas antes de ler o recurso correspondente como `true`.
 
 ## `GET /health`
 
@@ -36,9 +39,9 @@ de ler o recurso correspondente como `true`.
 | Recurso no `/health` | O que liga no app | Rotas | Estado |
 |---|---|---|---|
 | `idempotencia` | mensagens entram na fila sem sinal | cabeçalho `Idempotency-Key` em toda rota que escreve | feito em `feat/api-idempotencia` (não publicado) |
-| `exclusaoDeConta` | formulário de excluir a conta | `DELETE /users/me` | **falta** |
-| `bloqueio` | "Bloquear" na conversa e a lista em Privacidade | `/bloqueios` | **falta** |
-| `exportacaoDeDados` | "Exportar meus dados" em Privacidade | `GET /users/me/dados` | **falta** |
+| `exclusaoDeConta` | formulário de excluir a conta | `DELETE /users/me` | feito em `feat/api-bloqueio-exclusao-dados` (não mesclado) |
+| `bloqueio` | "Bloquear" na conversa e a lista em Privacidade | `/bloqueios` | feito no mesmo branch; **precisa da migração** `migration-bloqueio.sql` |
+| `exportacaoDeDados` | "Exportar meus dados" em Privacidade | `GET /users/me/dados` | feito no mesmo branch (não mesclado) |
 
 ### `DELETE /users/me`
 
@@ -88,6 +91,49 @@ Exportação dos dados pessoais da conta (LGPD, art. 18, portabilidade).
 - O app entrega o arquivo como veio (`rota-verde-meus-dados-AAAA-MM-DD.json`)
   à folha de compartilhamento do sistema, sem converter valores.
 - Sugestão de limite: uma exportação por minuto por conta.
+
+## Como o servidor responde (`feat/api-bloqueio-exclusao-dados`)
+
+**`GET /health`** anuncia os três recursos e `app.versaoMinima`.
+`bloqueio` só é `true` depois de a migração rodar (o código pode subir antes,
+sem quebrar nada). `APP_VERSAO_MINIMA=1.2.0` na Render barra versões abaixo
+dela; sem a variável ninguém é barrado. `APP_RECURSOS_DESLIGADOS=exclusaoDeConta`
+(nomes separados por vírgula) tira um recurso do anúncio sem mexer no código.
+
+**`DELETE /users/me`** — *anonimiza*, não apaga a linha (as chaves estrangeiras
+em cascata levariam o histórico financeiro e fiscal):
+
+- Sai: nome, e-mail, CPF/CNPJ, telefone, endereço, coordenadas, foto, "sobre",
+  certificados, documentos do perfil, preferências, senha, notificações, sessões,
+  controle de leitura das conversas, bloqueios dos dois lados e IP/navegador dos
+  consentimentos. O cadastro passa a se chamar "Usuário removido" e o e-mail
+  fica livre para um novo cadastro.
+- Fica: coletas, negociações, pagamentos, transações, pedidos, documentos,
+  mensagens do chat, avaliações, trilha de auditoria e registro de acessos.
+- Senha errada: **403** (`Senha incorreta`). 5 erros em 15 minutos: **429**.
+- **409** com texto pronto para a tela quando há compra/venda/entrega em
+  andamento, pagamento em custódia ou rota em andamento, e para conta de
+  administração. Anúncios ainda sem comprador são cancelados junto.
+- Sucesso: **204**. O token deixa de valer na hora (a API confere `ativo` no
+  banco a cada requisição).
+
+**`/bloqueios`**: `GET` → `{ data: [{ usuarioId, nome, bloqueadoEm }] }`; `POST`
+`{ usuarioId, coletaId? }` → 201 (repetir é sucesso; a si mesmo é 400; pessoa
+inexistente é 404; `coletaId` de conversa que a pessoa não integra é 400);
+`DELETE /bloqueios/:usuarioId` → 204. Sem a tabela as três respondem **503**.
+O chat esconde de quem bloqueou o que a pessoa bloqueada escreve (conversa,
+polling, não lidas, prévia, anexo e "visto"), mantém as linhas do sistema, e a
+conversa sai da lista quando todas as outras partes foram bloqueadas. Quem foi
+bloqueado continua enviando e não percebe nada. `GET /admin/bloqueios?minimo=3`
+lista quem foi bloqueado por muita gente.
+
+**`GET /users/me/dados`**: JSON com conta, empresa, preferências,
+consentimentos, coletas, negociações, propostas de frete, mensagens enviadas,
+pagamentos, transações, pedidos, resumo dos documentos, avaliações,
+notificações, bloqueios e os últimos 200 acessos. Traz `truncado` (tipos
+cortados no teto de linhas) e `naoIncluido` (hash de senha, fotos, conteúdo de
+anexos e de documentos fiscais, dados de Pix, dados de terceiros). **429** se
+pedir duas vezes em um minuto.
 
 ## O que o app ainda não tem por falta de rota ou de decisão
 
