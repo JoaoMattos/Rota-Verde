@@ -27,6 +27,12 @@ import { AdminEventosService } from './admin/admin-eventos.service';
 import { RegistroRequisicoesService } from './metricas/registro-requisicoes.service';
 import { RegistroNavegadorService } from './metricas/registro-navegador.service';
 import { LogsNavegadorController } from './logs-navegador/logs-navegador.controller';
+import { AppController } from './app.controller';
+import { BloqueiosService } from './bloqueios/bloqueios.service';
+import { ExclusaoDeContaService } from './users/exclusao-de-conta.service';
+import { DadosPessoaisService } from './users/dados-pessoais.service';
+import { RecursosDoServidorService } from './recursos-do-servidor.service';
+import { AdminBloqueiosService } from './admin/admin-bloqueios.service';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -278,6 +284,37 @@ describe('AppModule — o grafo de injeção sobe', () => {
       transporte: true,
       coletas: true,
     });
+
+    await mod.close();
+  });
+
+  /**
+   * O BLOQUEIO CHEGA AO CHAT, À EXCLUSÃO DE CONTA, À EXPORTAÇÃO E AO /HEALTH.
+   *
+   * Mesmo risco dos outros módulos: `BloqueiosModule` só é importado por
+   * mensagens, usuários e por este arquivo, e esquecer um deles deixa o campo
+   * `undefined` sem erro na subida. O sintoma seria mudo: o chat mostraria a
+   * conversa inteira para quem bloqueou alguém. Por isso a verificação é de
+   * IDENTIDADE (`toBe`): todos têm de falar com a MESMA instância.
+   */
+  it('o bloqueio chega ao chat, à exclusão de conta, à exportação e ao /health', async () => {
+    const mod = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    const bloqueios = mod.get(BloqueiosService);
+    const mensagens: any = mod.get(MensagensService);
+    const exclusao: any = mod.get(ExclusaoDeContaService);
+    const dados: any = mod.get(DadosPessoaisService);
+    const recursos: any = mod.get(RecursosDoServidorService);
+    const app: any = mod.get(AppController);
+
+    expect(mensagens.bloqueios).toBe(bloqueios);
+    expect(exclusao.bloqueios).toBe(bloqueios);
+    expect(dados.bloqueios).toBe(bloqueios);
+    expect(recursos.bloqueios).toBe(bloqueios);
+    expect(app.recursos).toBe(recursos);
+    expect(mod.get(AdminBloqueiosService)).toBeDefined();
 
     await mod.close();
   });
