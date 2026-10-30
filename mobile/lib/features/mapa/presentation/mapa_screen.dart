@@ -10,12 +10,14 @@ import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
 import '../../../core/ui/feedback.dart';
 import '../../../core/ui/fields.dart';
+import '../../../core/ui/fundo_do_mapa.dart';
 import '../../../core/ui/glass.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/mapa_simulado.dart';
 import '../../../core/ui/material_visual.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/pin.dart';
+import '../../../core/ui/projecao_mercator.dart';
 import '../../../core/ui/tiles.dart';
 import '../../compra/presentation/compra_sheets.dart';
 import '../../empresa/presentation/ficha_da_empresa_sheet.dart';
@@ -28,24 +30,61 @@ import 'oferta_sheet.dart';
 /// A tela inicial: o mapa de ofertas (módulo 3). O mapa é o fundo, o conteúdo
 /// sobe em folhas de vidro e a barra de abas flutua por cima.
 ///
-/// Enquanto não há chave do Google Maps (#91), o fundo é o [MapaSimulado] e os
-/// pinos são colocados pela posição relativa das ofertas, com a distância real
-/// (Haversine) até o endereço do cadastro.
+/// Com a chave do Google Maps no build ([ChaveDoMapa]), o fundo é o mapa de
+/// verdade e os pinos acompanham o arrasto e o zoom pela projeção de Mercator
+/// ([ProjecaoMercator]). Sem a chave, o fundo é o [MapaSimulado] e os pinos são
+/// colocados pela posição relativa das ofertas. Nos dois casos a distância é a
+/// real (Haversine) até o endereço do cadastro.
 class MapaScreen extends StatefulWidget {
-  const MapaScreen({super.key, required this.usuario, this.repositorio});
+  const MapaScreen({
+    super.key,
+    required this.usuario,
+    this.repositorio,
+    this.construtorDoFundo,
+  });
 
   final User usuario;
 
   /// Troca a fonte das ofertas (testes).
   final OfertasRepository? repositorio;
 
+  /// Troca o fundo do mapa real (testes). Quando informado, a tela se comporta
+  /// como se a chave existisse, com o fundo que ele desenhar.
+  final ConstrutorDoFundoDoMapa? construtorDoFundo;
+
   @override
   State<MapaScreen> createState() => _MapaScreenState();
 }
 
+/// Para onde o mapa olha quando ainda não há oferta nem endereço: o Brasil.
+const CameraDoMapa _cameraDoBrasil = CameraDoMapa(
+  latitude: -14.235,
+  longitude: -51.925,
+  zoom: 4,
+);
+
 class _MapaScreenState extends State<MapaScreen> {
   MapaController? _c;
   Object? _selecionado;
+
+  /// O fundo do mapa real, ou `null` para usar o mapa desenhado.
+  ConstrutorDoFundoDoMapa? _fundo;
+
+  /// Para onde a câmera deve estar, e de quais pontos isso foi calculado: só
+  /// muda quando as ofertas (ou a posição da pessoa) mudam, para o mapa não
+  /// voltar sozinho ao enquadramento depois de a pessoa mexer nele.
+  CameraDoMapa? _alvo;
+  String _assinaturaDoAlvo = '';
+
+  /// Onde a câmera está agora, avisada pelo mapa a cada quadro. Só os pinos
+  /// escutam: o resto da tela não se refaz a cada quadro do arrasto.
+  final ValueNotifier<CameraDoMapa?> _camera = ValueNotifier(null);
+
+  @override
+  void initState() {
+    super.initState();
+    _fundo = widget.construtorDoFundo ?? fundoDoMapaDoBuild();
+  }
 
   @override
   void didChangeDependencies() {
@@ -63,6 +102,7 @@ class _MapaScreenState extends State<MapaScreen> {
 
   @override
   void dispose() {
+    _camera.dispose();
     _c?.dispose();
     super.dispose();
   }
@@ -168,40 +208,51 @@ class _MapaScreenState extends State<MapaScreen> {
           return LayoutBuilder(
             builder: (context, caixa) {
               final tamanho = Size(caixa.maxWidth, caixa.maxHeight);
-              final posicoes = _projetar(tamanho, topo, grupos);
+              final fundo = _fundo;
+              final alvo = fundo == null
+                  ? null
+                  : _alvoDaCamera(tamanho, topo, grupos);
               return Stack(
                 children: [
-                  const Positioned.fill(child: MapaSimulado()),
-                  if (c.estado == EstadoDoMapa.pronto) ...[
-                    if (posicoes.eu != null)
-                      Positioned(
-                        left: posicoes.eu!.dx - 10,
-                        top: posicoes.eu!.dy - 10,
-                        child: const _MeuPonto(),
-                      ),
-                    for (final g in grupos)
-                      Positioned(
-                        left:
-                            posicoes.dos[g]!.dx - (_selecionado == g ? 24 : 19),
-                        top:
-                            posicoes.dos[g]!.dy - (_selecionado == g ? 24 : 19),
-                        child: JPin(
-                          count: g.unica ? null : g.ofertas.length,
-                          icon: g.unica
-                              ? g.primeira.categoriaPrincipal.icone
-                              : null,
-                          selected:
-                              _selecionado == g ||
-                              (g.unica && _selecionado == g.primeira.id),
-                          semanticLabel: g.unica
-                              ? g.primeira.titulo
-                              : '${g.ofertas.length} ofertas neste ponto',
-                          onTap: () => unawaited(
-                            g.unica ? _abrirOferta(g.primeira) : _abrirGrupo(g),
-                          ),
+                  Positioned.fill(
+                    child: fundo == null
+                        ? const MapaSimulado()
+                        : fundo(context, alvo!, (cam) => _camera.value = cam),
+                  ),
+                  if (c.estado == EstadoDoMapa.pronto)
+                    if (fundo == null)
+                      ..._pinos(grupos, _projetar(tamanho, topo, grupos))
+                    else
+                      // O mapa real se mexe sem a tela se refazer: só esta
+                      // camada escuta a câmera e reposiciona os pinos.
+                      Positioned.fill(
+                        child: ValueListenableBuilder<CameraDoMapa?>(
+                          valueListenable: _camera,
+                          builder: (context, camera, _) {
+                            final projecao = ProjecaoMercator(
+                              camera ?? alvo!,
+                              tamanho,
+                            );
+                            return Stack(
+                              children: _pinos(grupos, (
+                                dos: {
+                                  for (final g in grupos)
+                                    g: projecao.paraTela(
+                                      g.latitude,
+                                      g.longitude,
+                                    ),
+                                },
+                                eu: c.latitude != null && c.longitude != null
+                                    ? projecao.paraTela(
+                                        c.latitude!,
+                                        c.longitude!,
+                                      )
+                                    : null,
+                              )),
+                            );
+                          },
                         ),
                       ),
-                  ],
                   Positioned(
                     left: 16,
                     right: 78,
@@ -264,6 +315,71 @@ class _MapaScreenState extends State<MapaScreen> {
     );
   }
 
+  /// Os pinos (e a bolinha da pessoa) nas posições da tela já calculadas.
+  List<Widget> _pinos(
+    List<GrupoNoMapa> grupos,
+    ({Map<GrupoNoMapa, Offset> dos, Offset? eu}) posicoes,
+  ) => [
+    if (posicoes.eu != null)
+      Positioned(
+        left: posicoes.eu!.dx - 10,
+        top: posicoes.eu!.dy - 10,
+        child: const _MeuPonto(),
+      ),
+    for (final g in grupos)
+      Positioned(
+        left: posicoes.dos[g]!.dx - (_selecionado == g ? 24 : 19),
+        top: posicoes.dos[g]!.dy - (_selecionado == g ? 24 : 19),
+        child: JPin(
+          count: g.unica ? null : g.ofertas.length,
+          icon: g.unica ? g.primeira.categoriaPrincipal.icone : null,
+          selected:
+              _selecionado == g || (g.unica && _selecionado == g.primeira.id),
+          semanticLabel: g.unica
+              ? g.primeira.titulo
+              : '${g.ofertas.length} ofertas neste ponto',
+          onTap: () =>
+              unawaited(g.unica ? _abrirOferta(g.primeira) : _abrirGrupo(g)),
+        ),
+      ),
+  ];
+
+  /// A faixa livre acima da folha de ofertas: é onde os pinos têm de caber.
+  Rect _faixaLivre(Size tela, double topo) => Rect.fromLTRB(
+    52,
+    topo + 130,
+    tela.width - 52,
+    math.max(topo + 200, tela.height * 0.46),
+  );
+
+  /// Para onde o mapa real deve olhar: o enquadramento das ofertas e da pessoa
+  /// dentro da faixa livre. Só é recalculado quando esses pontos mudam; assim,
+  /// a pessoa que arrastou o mapa não o vê voltar sozinho a cada atualização
+  /// de 20 s das ofertas.
+  CameraDoMapa _alvoDaCamera(Size tela, double topo, List<GrupoNoMapa> grupos) {
+    final c = _c!;
+    final pontos = <(double, double)>[
+      for (final g in grupos) (g.latitude, g.longitude),
+      if (c.latitude != null && c.longitude != null)
+        (c.latitude!, c.longitude!),
+    ];
+    final assinatura = [
+      for (final (la, lo) in pontos)
+        '${la.toStringAsFixed(5)},${lo.toStringAsFixed(5)}',
+    ].join(';');
+    if (_alvo == null || assinatura != _assinaturaDoAlvo) {
+      _assinaturaDoAlvo = assinatura;
+      _alvo = pontos.isEmpty
+          ? _cameraDoBrasil
+          : ProjecaoMercator.enquadrar(
+              pontos: pontos,
+              tamanho: tela,
+              area: _faixaLivre(tela, topo),
+            );
+    }
+    return _alvo!;
+  }
+
   /// Onde cada pino fica na tela: as ofertas (e a pessoa) ocupam a faixa livre
   /// acima da folha, na proporção das coordenadas.
   ({Map<GrupoNoMapa, Offset> dos, Offset? eu}) _projetar(
@@ -277,12 +393,7 @@ class _MapaScreenState extends State<MapaScreen> {
       if (c.latitude != null && c.longitude != null)
         (c.latitude!, c.longitude!),
     ];
-    final area = Rect.fromLTRB(
-      52,
-      topo + 130,
-      tela.width - 52,
-      math.max(topo + 200, tela.height * 0.46),
-    );
+    final area = _faixaLivre(tela, topo);
     if (pontos.isEmpty) return (dos: const {}, eu: null);
     var minLat = pontos.first.$1, maxLat = pontos.first.$1;
     var minLng = pontos.first.$2, maxLng = pontos.first.$2;

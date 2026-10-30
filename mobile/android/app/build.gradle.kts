@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -16,6 +17,23 @@ val chaveDeAssinatura = Properties().apply {
     if (arquivo.exists()) FileInputStream(arquivo).use { load(it) }
 }
 val temChaveDeLoja = chaveDeAssinatura.isNotEmpty()
+
+// A chave do Google Maps (Android) chega pelo mesmo `--dart-define` que o Dart
+// lê: `flutter run --dart-define-from-file=chaves.json`. O Flutter entrega os
+// `--dart-define` ao Gradle na propriedade `dart-defines`, uma lista de pares
+// `NOME=valor` em base64 separada por vírgulas. O arquivo `chaves.json` fica
+// fora do git (modelo: `chaves.exemplo.json`). Sem a chave, o valor vai vazio
+// e o aplicativo usa o mapa desenhado, sem tentar abrir o Maps SDK.
+val definesDoDart: Map<String, String> =
+    (project.findProperty("dart-defines") as String? ?: "")
+        .split(",")
+        .filter { it.isNotEmpty() }
+        .associate { codificado ->
+            val par = String(Base64.getDecoder().decode(codificado), Charsets.UTF_8)
+                .split("=", limit = 2)
+            par[0] to par.getOrElse(1) { "" }
+        }
+val chaveDoMapa: String = definesDoDart["GOOGLE_MAPS_KEY_ANDROID"] ?: ""
 
 android {
     namespace = "br.com.rotaverde.rota_verde"
@@ -37,6 +55,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["chaveDoMapa"] = chaveDoMapa
     }
 
     signingConfigs {

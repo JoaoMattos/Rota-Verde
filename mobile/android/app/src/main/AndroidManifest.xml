@@ -81,6 +81,18 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!--
+            CHAVE DO GOOGLE MAPS (Maps SDK for Android). O valor vem do build
+            (`app/build.gradle.kts`, que o le do dart-define
+            GOOGLE_MAPS_KEY_ANDROID); a chave NUNCA e escrita aqui. Vazia, o
+            aplicativo usa o mapa desenhado e nao abre o Maps SDK. Restrinja a
+            chave no console da Google ao pacote br.com.rotaverde.rota_verde, a
+            impressao digital SHA-1 da chave de assinatura e ao Maps SDK for
+            Android: ver mobile/docs/mapa-do-google.md.
+        -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${chaveDoMapa}" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
