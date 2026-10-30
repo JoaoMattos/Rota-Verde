@@ -296,7 +296,136 @@ void main() {
 
       expect(c.endereco, 'Meu endereço');
       expect(c.numero, '10');
-      expect(consultasDeCep, isEmpty);
+      // A consulta acontece (é ela que dá a posição), mas só para isso.
+      expect(consultasDeCep, hasLength(1));
+      expect(c.cepLocalizado, isTrue);
+      expect(c.temLocal, isTrue);
+    });
+
+    test('CEP do perfil que o serviço não conhece não acusa erro', () async {
+      final c = criar(
+        cepInicial: '13015904',
+        enderecoInicial: 'Meu endereço',
+        cep: (_) => http.Response('{}', 404),
+      );
+      await pumpEventQueue();
+
+      expect(c.erroCep, isNull);
+      expect(c.endereco, 'Meu endereço');
+      expect(c.temLocal, isFalse);
+    });
+  });
+
+  group('a posição do material (latOrigem e lngOrigem)', () {
+    test('a posição do CEP segue no anúncio, como na web', () async {
+      final c = criar();
+      c.definirCep('13015904');
+      await pumpEventQueue();
+
+      expect(c.temLocal, isTrue);
+      expect(c.localAjustado, isFalse);
+      final corpo = c.corpo();
+      expect(corpo['latOrigem'], -22.9056);
+      expect(corpo['lngOrigem'], -47.0608);
+    });
+
+    test(
+      'sem posição, o corpo não leva nada e o servidor procura o endereço',
+      () async {
+        final c = criar(cep: (_) => http.Response('{}', 404));
+        c.definirCep('13015904');
+        await pumpEventQueue();
+
+        expect(c.temLocal, isFalse);
+        final corpo = c.corpo();
+        expect(corpo.containsKey('latOrigem'), isFalse);
+        expect(corpo.containsKey('lngOrigem'), isFalse);
+      },
+    );
+
+    test('o serviço de CEP que devolve 0,0 não vira posição', () async {
+      final c = criar(
+        cep: (_) => http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'address': 'Rua X',
+              'district': 'Y',
+              'city': 'Z',
+              'state': 'MG',
+              'lat': '0',
+              'lng': '0',
+            }),
+          ),
+          200,
+        ),
+      );
+      c.definirCep('13015904');
+      await pumpEventQueue();
+
+      expect(c.cepLocalizado, isTrue);
+      expect(c.temLocal, isFalse);
+    });
+
+    test('coordenada fora do planeta não vira posição', () async {
+      final c = criar(
+        cep: (_) => http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'address': 'Rua X',
+              'city': 'Z',
+              'state': 'MG',
+              'lat': '123',
+              'lng': '-47',
+            }),
+          ),
+          200,
+        ),
+      );
+      c.definirCep('13015904');
+      await pumpEventQueue();
+
+      expect(c.temLocal, isFalse);
+    });
+
+    test('o pino que a pessoa ajustou vale mais que o do CEP', () async {
+      final c = criar();
+      c.definirCep('13015904');
+      await pumpEventQueue();
+
+      c.definirLocal(-22.9100, -47.0700);
+
+      expect(c.localAjustado, isTrue);
+      final corpo = c.corpo();
+      expect(corpo['latOrigem'], -22.91);
+      expect(corpo['lngOrigem'], -47.07);
+    });
+
+    test('trocar o CEP descarta o pino de antes', () async {
+      final c = criar();
+      c.definirCep('13015904');
+      await pumpEventQueue();
+      c.definirLocal(-22.9100, -47.0700);
+
+      c.definirCep('13015000');
+      // Antes de a nova consulta voltar, não há posição nenhuma.
+      expect(c.temLocal, isFalse);
+      expect(c.localAjustado, isFalse);
+
+      await pumpEventQueue();
+      // A consulta nova traz a posição do CEP novo.
+      expect(c.temLocal, isTrue);
+      expect(c.localAjustado, isFalse);
+    });
+
+    test('uma consulta que chega depois do ajuste não o desfaz', () async {
+      final c = criar();
+      c.definirCep('13015904');
+      c.definirLocal(-22.9100, -47.0700);
+      await pumpEventQueue();
+
+      expect(c.latitude, -22.91);
+      expect(c.longitude, -47.07);
+      expect(c.localAjustado, isTrue);
     });
   });
 

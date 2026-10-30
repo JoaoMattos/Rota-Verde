@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/ui/buttons.dart';
 import 'package:rota_verde/core/ui/fields.dart';
+import 'package:rota_verde/core/ui/fundo_do_mapa.dart';
+import 'package:rota_verde/core/ui/projecao_mercator.dart';
 
 import '../../support/fontes.dart';
 import '../../support/servidor_de_mentira.dart';
@@ -125,6 +127,50 @@ void main() {
         findsOneWidget,
       );
       expect(find.byIcon(Icons.check_circle_rounded), findsWidgets);
+    });
+
+    testWidgets('sem a chave do mapa, não oferece o ajuste no mapa', (
+      tester,
+    ) async {
+      await abrirCadastro(tester);
+      await digitar(tester, 'CEP *', '13015904');
+
+      expect(find.text('Ajustar o local no mapa'), findsNothing);
+    });
+
+    testWidgets('com o mapa do Google, o CEP abre o ajuste do pino', (
+      tester,
+    ) async {
+      final alvos = <CameraDoMapa>[];
+      ValueChanged<CameraDoMapa>? mover;
+      fundoDoMapaParaTeste = (context, alvo, aoMover) {
+        alvos.add(alvo);
+        mover = aoMover;
+        return const ColoredBox(color: Color(0xFF334455));
+      };
+      addTearDown(() => fundoDoMapaParaTeste = null);
+
+      await abrirCadastro(tester);
+      // Antes do CEP não há ponto para abrir.
+      expect(find.text('Ajustar o local no mapa'), findsNothing);
+
+      await digitar(tester, 'CEP *', '13015904');
+      expect(find.text('Ajustar o local no mapa'), findsOneWidget);
+
+      await tocar(tester, find.text('Ajustar o local no mapa'));
+      expect(alvos.last.latitude, -22.9056);
+      expect(alvos.last.longitude, -47.0608);
+
+      mover!(
+        const CameraDoMapa(latitude: -22.9100, longitude: -47.0700, zoom: 18),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Confirmar este local'));
+      await tester.pumpAndSettle();
+
+      // De volta ao cadastro, a linha diz que o ponto foi ajustado.
+      expect(find.text('Local ajustado no mapa'), findsOneWidget);
+      expect(find.text('Ajustar o local no mapa'), findsNothing);
     });
 
     testWidgets('CEP que não existe deixa digitar o endereço', (tester) async {
@@ -345,6 +391,10 @@ void main() {
         'Rua Barão de Jaguara, Cambuí, Campinas, 215',
       );
       expect(corpo['cepOrigem'], '13015-904');
+      // A posição do serviço de CEP segue no anúncio, como na web: o servidor
+      // não precisa adivinhar o ponto pelo endereço.
+      expect(corpo['latOrigem'], -22.9056);
+      expect(corpo['lngOrigem'], -47.0608);
       expect(corpo['modeloPreco'], 'fixo');
       // O cliente converte os centavos em reais na saída.
       expect(corpo['precoSugerido'], 2220);

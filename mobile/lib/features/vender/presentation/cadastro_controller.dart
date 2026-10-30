@@ -51,8 +51,11 @@ class CadastroDeResiduoController extends ChangeNotifier {
        _endereco = enderecoInicial ?? '',
        _numero = numeroInicial ?? '' {
     // Um CEP do perfil já completo vem como localizado só depois da consulta.
-    if (CepService.normalizar(_cep) != null && _endereco.isEmpty) {
-      unawaited(_buscarCep());
+    // Com o endereço do perfil já preenchido, a consulta só traz a posição: o
+    // texto da pessoa não é trocado, e um CEP que o serviço não conhece não
+    // acusa erro numa tela que ela ainda nem mexeu.
+    if (CepService.normalizar(_cep) != null) {
+      unawaited(_buscarCep(preencherEndereco: _endereco.isEmpty));
     }
   }
 
@@ -76,6 +79,13 @@ class CadastroDeResiduoController extends ChangeNotifier {
   bool _buscandoCep = false;
   bool _cepLocalizado = false;
   String? _erroCep;
+
+  /// Onde o material está, em graus: a posição que o serviço de CEP deu, ou a
+  /// que a pessoa ajustou no mapa. `null` quando nenhuma das duas existe, e aí
+  /// é o servidor que procura o endereço.
+  double? _latitude;
+  double? _longitude;
+  bool _localAjustado = false;
 
   // Etapa 2
   ModeloPreco _modelo = ModeloPreco.fixo;
@@ -112,6 +122,14 @@ class CadastroDeResiduoController extends ChangeNotifier {
   bool get buscandoCep => _buscandoCep;
   bool get cepLocalizado => _cepLocalizado;
   String? get erroCep => _erroCep;
+
+  /// A posição do material, ou `null` se ainda não se sabe.
+  double? get latitude => _latitude;
+  double? get longitude => _longitude;
+  bool get temLocal => _latitude != null && _longitude != null;
+
+  /// A pessoa moveu o pino no mapa: a posição dela vale mais que a do CEP.
+  bool get localAjustado => _localAjustado;
 
   ModeloPreco get modelo => _modelo;
   int? get precoCentavos => _precoCentavos;
@@ -211,11 +229,24 @@ class CadastroDeResiduoController extends ChangeNotifier {
     _cep = formatado;
     _cepLocalizado = false;
     _erroCep = null;
+    // Outro CEP é outro lugar: nem a posição do CEP antigo nem o ajuste feito
+    // sobre ela valem mais.
+    _latitude = null;
+    _longitude = null;
+    _localAjustado = false;
     _avisar();
     if (CepService.normalizar(_cep) != null) unawaited(_buscarCep());
   }
 
-  Future<void> _buscarCep() async {
+  /// A pessoa confirmou o pino no mapa.
+  void definirLocal(double latitude, double longitude) {
+    _latitude = latitude;
+    _longitude = longitude;
+    _localAjustado = true;
+    _avisar();
+  }
+
+  Future<void> _buscarCep({bool preencherEndereco = true}) async {
     final consultado = _cep;
     _buscandoCep = true;
     _avisar();
@@ -223,13 +254,36 @@ class CadastroDeResiduoController extends ChangeNotifier {
     if (_descartado || consultado != _cep) return;
     _buscandoCep = false;
     if (r == null) {
-      _erroCep = 'CEP não encontrado. Digite o endereço.';
+      if (preencherEndereco) {
+        _erroCep = 'CEP não encontrado. Digite o endereço.';
+      }
     } else {
       _cepLocalizado = true;
-      if (r.endereco.isNotEmpty) _endereco = r.endereco;
+      if (preencherEndereco && r.endereco.isNotEmpty) _endereco = r.endereco;
+      // A mesma posição que a web manda: a do serviço de CEP. Sem ela, o
+      // servidor geocodifica o endereço, e o Nominatim erra o logradouro
+      // brasileiro com frequência. O que a pessoa já ajustou no mapa não é
+      // trocado por uma consulta que chegou depois.
+      final la = r.latitude;
+      final lo = r.longitude;
+      if (!_localAjustado &&
+          la != null &&
+          lo != null &&
+          _coordenadaValida(la, lo)) {
+        _latitude = la;
+        _longitude = lo;
+      }
     }
     _avisar();
   }
+
+  static bool _coordenadaValida(double la, double lo) =>
+      la.isFinite &&
+      lo.isFinite &&
+      la.abs() <= 90 &&
+      lo.abs() <= 180 &&
+      // O serviço de CEP devolve 0,0 quando não conhece a posição.
+      !(la == 0 && lo == 0);
 
   // ---- Etapa 2 -----------------------------------------------------------
 
@@ -438,6 +492,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
     return {
       'enderecoOrigem': numero.isEmpty ? endereco : '$endereco, $numero',
       'cepOrigem': _cep,
+      if (temLocal) ...{'latOrigem': _latitude, 'lngOrigem': _longitude},
       'modeloPreco': _modelo.codigo,
       'precoSugerido': _modelo.temPreco ? _precoCentavos : null,
       'precoFrete': _freteCentavos,

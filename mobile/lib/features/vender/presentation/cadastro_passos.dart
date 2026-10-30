@@ -12,6 +12,7 @@ import '../../../core/ui/calendario.dart';
 import '../../../core/ui/dinheiro.dart';
 import '../../../core/ui/feedback.dart';
 import '../../../core/ui/fields.dart';
+import '../../../core/ui/fundo_do_mapa.dart';
 import '../../../core/ui/lists.dart';
 import '../../../core/ui/material_visual.dart';
 import '../../../core/ui/nav.dart';
@@ -19,6 +20,7 @@ import '../../../core/ui/tiles.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/cadastro.dart';
 import 'cadastro_controller.dart';
+import 'seletor_de_local.dart';
 
 /// Cabeçalho de seção dentro do cadastro.
 class _Titulo extends StatelessWidget {
@@ -61,7 +63,8 @@ class _Dica extends StatelessWidget {
 
 /// Tipos de material, pesos, quantidade aproximada, observações e o endereço
 /// de retirada (telas 6.1 e 6.2). O CEP preenche o endereço e define a posição
-/// no mapa (o servidor resolve a coordenada pelo CEP).
+/// no mapa: as coordenadas do serviço de CEP seguem no anúncio (como na web), e
+/// com o mapa do Google a pessoa pode ajustar o pino.
 class PassoInformacoes extends StatefulWidget {
   const PassoInformacoes({super.key, required this.controller});
 
@@ -107,6 +110,23 @@ class _PassoInformacoesState extends State<PassoInformacoes> {
 
   TextEditingController _pesoDe(MaterialCat m) =>
       _pesos.putIfAbsent(m, () => TextEditingController(text: c.pesoDe(m)));
+
+  /// Abre o mapa para a pessoa corrigir o pino que o CEP deu.
+  Future<void> _ajustarLocal() async {
+    final fundo = fundoDoMapaDoBuild();
+    final la = c.latitude;
+    final lo = c.longitude;
+    if (fundo == null || la == null || lo == null) return;
+    final escolhido = await mostrarSeletorDeLocal(
+      context,
+      latitude: la,
+      longitude: lo,
+      fundo: fundo,
+    );
+    if (escolhido != null) {
+      c.definirLocal(escolhido.latitude, escolhido.longitude);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +240,26 @@ class _PassoInformacoesState extends State<PassoInformacoes> {
             ),
           ],
         ),
+        // O ajuste no mapa só existe com mapa de verdade (a chave do Google) e
+        // depois de o CEP ter dado um ponto para abrir.
+        if (c.temLocal && fundoDoMapaDoBuild() != null) ...[
+          const SizedBox(height: 12),
+          JCells(
+            children: [
+              JRow(
+                leading: Icon(Icons.place_outlined, size: 22, color: p.tint),
+                title: c.localAjustado
+                    ? 'Local ajustado no mapa'
+                    : 'Ajustar o local no mapa',
+                subtitle: c.localAjustado
+                    ? 'Toque para mudar de novo'
+                    : 'Confira se o pino está no lugar certo',
+                chevron: true,
+                onTap: () => unawaited(_ajustarLocal()),
+              ),
+            ],
+          ),
+        ],
         if (c.erroCep != null)
           _Dica(c.erroCep!, erro: true)
         else
