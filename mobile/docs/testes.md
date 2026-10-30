@@ -1,7 +1,7 @@
 # Testes do aplicativo (tarefa #78)
 
-Estado em **28/10/2026**: **1.481 testes** passam (mais 136 capturas de tela, que
-só rodam sob demanda), com **95,5 % das linhas** cobertas (19.211 de 20.111) e
+Estado em **30/10/2026**: **1.537 testes** passam (mais 136 capturas de tela, que
+só rodam sob demanda), com **95,5 % das linhas** cobertas (19.567 de 20.485) e
 `flutter analyze` sem aviso. A base era de 94 testes quando o desenvolvimento
 começou.
 
