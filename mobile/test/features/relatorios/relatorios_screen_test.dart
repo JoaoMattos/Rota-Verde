@@ -165,7 +165,26 @@ void main() {
       expect(nosNumeros('6,2 t'), findsOneWidget);
     });
 
-    testWidgets('compartilha o histórico do período e o resumo', (
+    testWidgets('pergunta o formato antes de compartilhar', (tester) async {
+      final folha = await abrirRelatorios(
+        tester,
+        servidor,
+        coletas: coletasDeOutubro(),
+      );
+
+      await tocar(tester, find.byTooltip('Compartilhar o relatório'));
+
+      expect(find.text('Compartilhar o relatório'), findsOneWidget);
+      expect(find.text('PDF'), findsOneWidget);
+      expect(find.text('Planilha (CSV)'), findsOneWidget);
+      // Nada saiu ainda: a pessoa não escolheu.
+      expect(folha.enviados, isEmpty);
+
+      await tocar(tester, find.byTooltip('Fechar'));
+      expect(folha.enviados, isEmpty);
+    });
+
+    testWidgets('compartilha o histórico do período em planilha', (
       tester,
     ) async {
       final folha = await abrirRelatorios(
@@ -175,10 +194,28 @@ void main() {
       );
 
       await tocar(tester, find.byTooltip('Compartilhar o relatório'));
+      await tocar(tester, find.text('Planilha (CSV)'));
 
       final enviado = folha.enviados.single;
       expect(enviado.nome, 'relatorio-rota-verde-2026-10.csv');
       expect(enviado.mime, 'text/csv');
+      expect(enviado.texto, contains('Recolhido: 6,2 t em 5 recolhas'));
+    });
+
+    testWidgets('compartilha o relatório do período em PDF', (tester) async {
+      final folha = await abrirRelatorios(
+        tester,
+        servidor,
+        coletas: coletasDeOutubro(),
+      );
+
+      await tocar(tester, find.byTooltip('Compartilhar o relatório'));
+      await tocar(tester, find.text('PDF'));
+
+      final enviado = folha.enviados.single;
+      expect(enviado.nome, 'relatorio-rota-verde-2026-10.pdf');
+      expect(enviado.mime, 'application/pdf');
+      expect(String.fromCharCodes(enviado.bytes.take(5)), '%PDF-');
       expect(enviado.texto, contains('Recolhido: 6,2 t em 5 recolhas'));
     });
 

@@ -7,10 +7,12 @@ import '../../../core/ui/feedback.dart';
 import '../../../core/ui/tiles.dart';
 import '../../compra/presentation/minhas_compras_controller.dart'
     show EstadoDaLista;
+import 'folha_de_formato.dart';
 import 'relatorios_controller.dart';
 
-/// O botão de compartilhar da barra (telas 9.1, 9.2 e 9.4): entrega o histórico
-/// do período (CSV) e o resumo em texto à folha de compartilhamento do sistema.
+/// O botão de compartilhar da barra (telas 9.1, 9.2 e 9.4): pergunta se o
+/// relatório sai em PDF ou em planilha (CSV) e o entrega, com o resumo em
+/// texto, à folha de compartilhamento do sistema.
 ///
 /// Fica apagado enquanto não há o que compartilhar (carregando, erro ou
 /// período sem recolhas).
@@ -21,7 +23,12 @@ class BotaoDeCompartilhar extends StatelessWidget {
 
   Future<void> _compartilhar(BuildContext context) async {
     final servicos = AppScope.of(context);
-    final entregue = await controller.compartilhar(servicos.compartilhador);
+    final formato = await mostrarFormatosDoRelatorio(context);
+    if (formato == null || !context.mounted) return;
+    final entregue = await controller.compartilhar(
+      servicos.compartilhador,
+      formato: formato,
+    );
     if (entregue || !context.mounted) return;
     showJToast(
       context,

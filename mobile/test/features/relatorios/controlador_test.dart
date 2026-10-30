@@ -6,6 +6,7 @@ import 'package:rota_verde/core/api/endpoints/compras_api.dart';
 import 'package:rota_verde/features/compra/presentation/minhas_compras_controller.dart'
     show EstadoDaLista;
 import 'package:rota_verde/features/mapa/data/oferta.dart';
+import 'package:rota_verde/features/relatorios/data/exportacao.dart';
 import 'package:rota_verde/features/relatorios/data/periodo.dart';
 import 'package:rota_verde/features/relatorios/data/recolha.dart';
 import 'package:rota_verde/features/relatorios/presentation/recolha_detalhe_controller.dart';
@@ -248,6 +249,29 @@ void main() {
       expect(enviado.nome, 'relatorio-rota-verde-2026-10.csv');
       expect(enviado.mime, 'text/csv');
       expect(utf8.decode(enviado.bytes.sublist(3)), startsWith('Anúncio;'));
+      expect(enviado.texto, contains('Relatório Rota Verde · Outubro de 2026'));
+      expect(c.erroDeAcao, isNull);
+    });
+
+    test('entrega o PDF do período e o resumo à folha do sistema', () async {
+      servidor.json('GET coletas', {'data': coletasDeOutubro()});
+      final c = criar();
+      await c.carregar();
+      final folha = CompartilhadorDeMentira();
+
+      expect(
+        await c.compartilhar(
+          folha,
+          formato: FormatoDoRelatorio.pdf,
+          agora: DateTime(2026, 10, 30),
+        ),
+        isTrue,
+      );
+
+      final enviado = folha.enviados.single;
+      expect(enviado.nome, 'relatorio-rota-verde-2026-10.pdf');
+      expect(enviado.mime, 'application/pdf');
+      expect(String.fromCharCodes(enviado.bytes.take(5)), '%PDF-');
       expect(enviado.texto, contains('Relatório Rota Verde · Outubro de 2026'));
       expect(c.erroDeAcao, isNull);
     });

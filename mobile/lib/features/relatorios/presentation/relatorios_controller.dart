@@ -9,6 +9,7 @@ import '../../mapa/data/oferta.dart';
 import '../data/exportacao.dart';
 import '../data/periodo.dart';
 import '../data/recolha.dart';
+import '../data/relatorio_pdf.dart';
 import '../data/resumo.dart';
 
 /// Os relatórios da pessoa: o resumo do período, o histórico de recolhas e o
@@ -105,9 +106,13 @@ class RelatoriosController extends ChangeNotifier {
   /// O motivo de o último compartilhamento ter falhado.
   String? get erroDeAcao => _erroDeAcao;
 
-  /// Entrega o histórico do período (CSV) e o resumo em texto à folha de
-  /// compartilhamento do sistema. `true` se chegou lá.
-  Future<bool> compartilhar(Compartilhador compartilhador) async {
+  /// Entrega o relatório do período (o PDF, ou o histórico em CSV) e o resumo
+  /// em texto à folha de compartilhamento do sistema. `true` se chegou lá.
+  Future<bool> compartilhar(
+    Compartilhador compartilhador, {
+    FormatoDoRelatorio formato = FormatoDoRelatorio.csv,
+    DateTime? agora,
+  }) async {
     if (_compartilhando) return false;
     _compartilhando = true;
     _erroDeAcao = null;
@@ -115,12 +120,23 @@ class RelatoriosController extends ChangeNotifier {
     final e = exportacao;
     var entregue = false;
     try {
-      await compartilhador.arquivo(
-        bytes: e.csv,
-        nome: e.nomeDoArquivo,
-        mime: 'text/csv',
-        texto: e.texto,
-      );
+      switch (formato) {
+        case FormatoDoRelatorio.csv:
+          await compartilhador.arquivo(
+            bytes: e.csv,
+            nome: e.nomeDoArquivo,
+            mime: 'text/csv',
+            texto: e.texto,
+          );
+        case FormatoDoRelatorio.pdf:
+          final pdf = RelatorioEmPdf(resumo, geradoEm: agora ?? DateTime.now());
+          await compartilhador.arquivo(
+            bytes: await pdf.gerar(),
+            nome: pdf.nomeDoArquivo,
+            mime: 'application/pdf',
+            texto: e.texto,
+          );
+      }
       entregue = true;
     } on Object {
       _erroDeAcao = 'Não foi possível compartilhar o relatório.';

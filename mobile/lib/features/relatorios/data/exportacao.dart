@@ -5,6 +5,20 @@ import 'periodo.dart';
 import 'recolha.dart';
 import 'resumo.dart';
 
+/// Em que arquivo o relatório sai do aplicativo.
+enum FormatoDoRelatorio {
+  /// O relatório para ler e guardar: resumo, quilos e histórico (tela 9.5).
+  pdf('PDF', 'Resumo, quilos e histórico, pronto para ler e imprimir'),
+
+  /// O histórico recolha a recolha, para abrir numa planilha.
+  csv('Planilha (CSV)', 'O histórico para abrir no Excel ou no Planilhas');
+
+  const FormatoDoRelatorio(this.rotulo, this.descricao);
+
+  final String rotulo;
+  final String descricao;
+}
+
 /// O relatório que sai do aplicativo: o resumo em texto e o histórico em CSV.
 ///
 /// O CSV usa `;` e vírgula decimal, que é o que o Excel e o Planilhas em
