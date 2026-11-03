@@ -1,8 +1,4 @@
-# Rota Verde - DEV (Protegido com senha)
-AuthType Basic
-AuthName "Rota Verde - Ambiente de Desenvolvimento"
-AuthUserFile /home/.htpasswd
-Require valid-user
+# Rota Verde - DEV (sem senha de acesso)
 
 # Impede listagem de diretórios
 Options -Indexes
