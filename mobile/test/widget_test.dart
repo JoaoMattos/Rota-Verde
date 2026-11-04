@@ -1,35 +1,32 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rota_verde/core/theme/theme_controller.dart';
-import 'package:rota_verde/main.dart';
+
+import 'support/app_harness.dart';
+import 'support/fontes.dart';
 
 void main() {
-  // Teste de fumaca: prova que o aplicativo monta e desenha.
+  setUpAll(cargarFontes);
+
+  // Teste de fumaça: prova que o aplicativo monta e desenha a primeira tela.
   //
-  // O que ele NAO prova, e vale saber: `find.text` acha o widget
+  // O que ele NÃO prova, e vale saber: `find.text` acha o widget
   // independentemente da cor com que ele foi pintado. Foi por isso que a
-  // primeira versao deste esqueleto passava neste teste com o texto
-  // invisivel no tema escuro. A legibilidade e conferida em
-  // `theme_test.dart`, por contraste medido.
-  testWidgets('monta e desenha a tela de andaime', (WidgetTester tester) async {
-    await tester.pumpWidget(RotaVerdeApp(themeController: ThemeController()));
+  // primeira versão do esqueleto passava neste teste com o texto invisível no
+  // tema escuro. A legibilidade é conferida em `theme_test.dart`, por
+  // contraste medido.
+  testWidgets('monta e desenha as boas-vindas', (tester) async {
+    usarTelaDeCelular(tester);
+    final h = await AppHarness.criar(entrar: false);
+    addTearDown(h.dispose);
+    await tester.pumpWidget(h.app());
+    await tester.pumpAndSettle();
 
     expect(find.text('Rota Verde'), findsOneWidget);
-    expect(find.text('Rota Verde Mobile'), findsOneWidget);
-    expect(find.byIcon(Icons.eco), findsNWidgets(2)); // barra e centro
+    expect(find.text('Resíduo vira negócio'), findsOneWidget);
+    expect(find.text('Entrar'), findsOneWidget);
+    expect(find.text('Criar conta'), findsOneWidget);
+    expect(find.text('Ver planos'), findsOneWidget);
 
-    // Selo do ambiente padrao.
+    // Selo do ambiente padrão.
     expect(find.text('DEV'), findsOneWidget);
-  });
-
-  testWidgets('mostra o endereco da API em que foi compilado', (tester) async {
-    // A tela existe para responder "com qual servidor este aparelho fala?".
-    // Sem isso, descobrir que um teste de campo rodou contra o ambiente
-    // errado custa uma tarde.
-    await tester.pumpWidget(RotaVerdeApp(themeController: ThemeController()));
-    expect(
-      find.textContaining('rota-verde-api.onrender.com'),
-      findsOneWidget,
-    );
   });
 }

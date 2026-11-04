@@ -17,7 +17,6 @@ class UnauthorizedException extends ApiException {
   const UnauthorizedException(super.message) : super(statusCode: 401);
 }
 
-
 class UnknownRoleException extends ApiException {
   UnknownRoleException(this.role)
     : super('Papel de usuário desconhecido: $role');

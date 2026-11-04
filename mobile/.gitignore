@@ -54,3 +54,7 @@ key.properties
 *.p12
 *.pem
 
+
+# Chaves do Google Maps (ver docs/mapa-do-google.md): nunca no git.
+chaves.json
+ios/Flutter/Chaves.xcconfig

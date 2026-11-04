@@ -1,0 +1,9 @@
+// Modelo de ios/Flutter/Chaves.xcconfig (que NAO vai para o git).
+//
+// Copie para `Chaves.xcconfig` e preencha com a chave do Maps SDK for iOS,
+// a MESMA que vai em `chaves.json` (GOOGLE_MAPS_KEY_IOS). O Info.plist le
+// este valor em `GMSApiKey` e o AppDelegate entrega ao Maps SDK.
+//
+// Atencao: num .xcconfig, "//" comeca comentario. Uma chave nao tem "//",
+// entao nao ha o que escapar.
+GOOGLE_MAPS_KEY_IOS =

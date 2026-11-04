@@ -21,6 +21,29 @@ class ColetasApi {
   );
   Future<dynamic> getColetaById(int id) => _client.get('coletas/$id');
 
+  /// Janelas de data e hora ainda livres (`{ data: [...] }`).
+  Future<dynamic> getDisponibilidades(int coletaId) =>
+      _client.get('coletas/$coletaId/disponibilidades');
+
+  /// Move o status de uma coleta (`PATCH /coletas/:id/status`). Pelo app só
+  /// valem `start_transit` (o vendedor põe a carga na rua, depois do pagamento
+  /// em custódia) e `cancel` (anúncio sem comprador): o resto é do fluxo de
+  /// compra.
+  ///
+  /// [chaveUnica] é o código da ação (`Idempotency-Key`), o mesmo que a fila
+  /// usará se a conexão cair no meio.
+  Future<dynamic> alterarStatus(
+    int id,
+    String action, {
+    String? motivo,
+    String? chaveUnica,
+  }) => _client.request(
+    'PATCH',
+    'coletas/$id/status',
+    body: {'action': action, if (motivo != null) 'motivo': motivo},
+    headers: chaveUnica == null ? null : {'Idempotency-Key': chaveUnica},
+  );
+
   /// Valores monetários do corpo devem ser inteiros em centavos.
   Future<dynamic> createColeta(Map<String, dynamic> data) =>
       _client.post('coletas', body: data);
