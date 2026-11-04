@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../config/chave_do_mapa.dart';
+import '../config/provedor_do_mapa.dart';
+import 'fundo_do_mapa_osm.dart';
 import 'projecao_mercator.dart';
 
 /// Quem desenha o fundo do mapa de ofertas.
 ///
 /// [alvo] é para onde a câmera deve estar (muda quando as ofertas mudam, e o
 /// fundo anima até lá); [aoMover] recebe a câmera a cada quadro do arrasto e do
-/// zoom, para os pinos acompanharem. O padrão é [FundoDoMapaGoogle], usado só
-/// quando o build recebeu a chave (`ChaveDoMapa.disponivel`); os testes passam
-/// um desenho próprio, porque o Maps SDK não abre num teste.
+/// zoom, para os pinos acompanharem. O padrão é o [FundoDoMapaOsm] (o mapa da
+/// web); o [FundoDoMapaGoogle] só entra com `MAPA_PROVEDOR=google` e a chave
+/// (`ChaveDoMapa.disponivel`). Os testes passam um desenho próprio, porque nem
+/// o Maps SDK nem a rede abrem num teste.
 typedef ConstrutorDoFundoDoMapa =
     Widget Function(
       BuildContext context,
@@ -24,15 +27,25 @@ typedef ConstrutorDoFundoDoMapa =
 @visibleForTesting
 ConstrutorDoFundoDoMapa? fundoDoMapaParaTeste;
 
-/// O fundo do mapa que este build tem: o Google Maps, se o build recebeu a
-/// chave (`ChaveDoMapa.disponivel`); senão `null`, e quem pergunta usa o mapa
-/// desenhado ou esconde o que só faz sentido com mapa de verdade.
+/// O fundo do mapa que este build tem, conforme o [ProvedorDoMapa]:
+///
+/// - `osm` (padrão): o OpenStreetMap, o mesmo mapa da web; não precisa de chave;
+/// - `google`: o Google Maps, se o build recebeu a chave
+///   (`ChaveDoMapa.disponivel`); sem a chave, cai no OpenStreetMap (um mapa de
+///   verdade é melhor que um fundo em branco);
+/// - `desenhado`: `null`, e quem pergunta usa o mapa desenhado ou esconde o que
+///   só faz sentido com mapa de verdade.
 ConstrutorDoFundoDoMapa? fundoDoMapaDoBuild() {
   final trocado = fundoDoMapaParaTeste;
   if (trocado != null) return trocado;
-  if (!ChaveDoMapa.disponivel) return null;
+  final provedor = ProvedorDoMapa.atual;
+  if (provedor == ProvedorDoMapa.desenhado) return null;
+  if (provedor == ProvedorDoMapa.google && ChaveDoMapa.disponivel) {
+    return (context, alvo, aoMover) =>
+        FundoDoMapaGoogle(alvo: alvo, aoMover: aoMover);
+  }
   return (context, alvo, aoMover) =>
-      FundoDoMapaGoogle(alvo: alvo, aoMover: aoMover);
+      FundoDoMapaOsm(alvo: alvo, aoMover: aoMover);
 }
 
 /// O Google Maps como fundo, sem marcadores nativos: os pinos são widgets do

@@ -1,9 +1,16 @@
 # Testes do aplicativo (tarefa #78)
 
-Estado em **30/10/2026**: **1.537 testes** passam (mais 136 capturas de tela, que
-só rodam sob demanda), com **95,5 % das linhas** cobertas (19.567 de 20.485) e
-`flutter analyze` sem aviso. A base era de 94 testes quando o desenvolvimento
+Estado em **03/11/2026**: **1.551 testes** passam (mais 136 capturas de tela, que
+só rodam sob demanda) e `flutter analyze` sem aviso. Os 14 novos são do mapa do
+OpenStreetMap (`test/core/ui/fundo_do_mapa_osm_test.dart`). A cobertura de linhas
+foi de **95,5 %** (19.567 de 20.485) em 30/10/2026 e **não foi recalculada**
+depois do OpenStreetMap. A base era de 94 testes quando o desenvolvimento
 começou.
+
+Os testes rodam com o mapa **desenhado** (`test/flutter_test_config.dart` põe
+`ProvedorDoMapa.desenhado`), porque o build de verdade usa o OpenStreetMap, que
+baixa blocos da rede, e um teste não abre a rede. Quem testa o OpenStreetMap
+passa um provedor de blocos falso.
 
 ## Como rodar
 
@@ -24,8 +31,9 @@ awk -F: '/^SF:/{f=$2} /^LF:/{lf=$2} /^LH:/{lh=$2; print f, lf, lh}' coverage/lco
 ```
 
 Há também um fluxo no GitHub Actions (`.github/workflows/mobile.yml`) que roda
-tudo isso a cada mudança em `mobile/`. **Nunca foi executado** (foi escrito sem
-acesso ao Actions): na primeira execução, confira a versão do Flutter.
+tudo isso a cada mudança em `mobile/`. Foi escrito sem acesso ao Actions e
+**rodou pela primeira vez em 03/11/2026** (push na `Dev`); o resultado fica na
+aba Actions do repositório. Se falhar só lá, confira a versão do Flutter.
 
 ## O que cada camada garante
 

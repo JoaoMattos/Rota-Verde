@@ -30,11 +30,13 @@ import 'oferta_sheet.dart';
 /// A tela inicial: o mapa de ofertas (módulo 3). O mapa é o fundo, o conteúdo
 /// sobe em folhas de vidro e a barra de abas flutua por cima.
 ///
-/// Com a chave do Google Maps no build ([ChaveDoMapa]), o fundo é o mapa de
-/// verdade e os pinos acompanham o arrasto e o zoom pela projeção de Mercator
-/// ([ProjecaoMercator]). Sem a chave, o fundo é o [MapaSimulado] e os pinos são
-/// colocados pela posição relativa das ofertas. Nos dois casos a distância é a
-/// real (Haversine) até o endereço do cadastro.
+/// O fundo é um mapa de verdade (o OpenStreetMap, como na web, ou o Google Maps
+/// quando o build pede e tem a chave: [ProvedorDoMapa] e [ChaveDoMapa]) e os
+/// pinos acompanham o arrasto e o zoom pela projeção de Mercator
+/// ([ProjecaoMercator]). Só quando o build pede o mapa desenhado (e nos
+/// testes), o fundo é o [MapaSimulado] e os pinos são colocados pela posição
+/// relativa das ofertas. Nos dois casos a distância é a real (Haversine) até o
+/// endereço do cadastro.
 class MapaScreen extends StatefulWidget {
   const MapaScreen({
     super.key,
