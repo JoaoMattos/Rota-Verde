@@ -24,9 +24,11 @@ import 'package:flutter/foundation.dart';
 /// servidor não usa o Google Maps (decisão de 24/09/2026: sem Geocoding nem
 /// Places, que são pagos), então não há chave do Google na Render.
 ///
-/// **Sem chave** o aplicativo continua inteiro: o mapa de ofertas usa o mapa
-/// desenhado ([MapaSimulado]) e nada tenta abrir o Maps SDK, que numa
-/// instalação sem chave derrubaria a tela.
+/// **Sem chave** o aplicativo continua inteiro: o mapa de ofertas usa o
+/// OpenStreetMap (o mesmo mapa da web, [ProvedorDoMapa.osm]) e nada tenta abrir
+/// o Maps SDK, que numa instalação sem chave derrubaria a tela ou ficaria em
+/// branco. A chave só vale quando o build também pede o Google
+/// (`MAPA_PROVEDOR=google`).
 class ChaveDoMapa {
   ChaveDoMapa._();
 

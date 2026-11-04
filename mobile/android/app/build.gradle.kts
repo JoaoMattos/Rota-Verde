@@ -23,7 +23,8 @@ val temChaveDeLoja = chaveDeAssinatura.isNotEmpty()
 // `--dart-define` ao Gradle na propriedade `dart-defines`, uma lista de pares
 // `NOME=valor` em base64 separada por vírgulas. O arquivo `chaves.json` fica
 // fora do git (modelo: `chaves.exemplo.json`). Sem a chave, o valor vai vazio
-// e o aplicativo usa o mapa desenhado, sem tentar abrir o Maps SDK.
+// e o aplicativo usa o OpenStreetMap, sem tentar abrir o Maps SDK. A chave só
+// vale com `MAPA_PROVEDOR=google` (ver `lib/core/config/provedor_do_mapa.dart`).
 val definesDoDart: Map<String, String> =
     (project.findProperty("dart-defines") as String? ?: "")
         .split(",")

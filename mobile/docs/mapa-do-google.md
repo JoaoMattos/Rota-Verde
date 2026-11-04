@@ -1,5 +1,10 @@
 # Google Maps no aplicativo
 
+> **Atualização de 03/11/2026:** o fundo do mapa agora é, por padrão, o
+> **OpenStreetMap** (o mesmo da web), sem chave. O Google só entra com
+> `MAPA_PROVEDOR=google` e a chave. Ver [mapa-openstreetmap.md](mapa-openstreetmap.md).
+> O resto deste documento continua valendo para quando a chave for usada.
+
 Este documento responde três perguntas: **o que o aplicativo usa do Google**,
 **onde a chave mora** e **como entregá-la sem expô-la**. O código está pronto
 para a chave (issue #91); falta só ela.
@@ -99,9 +104,10 @@ flutter build appbundle --release --dart-define-from-file=chaves.json
 ## O que o aplicativo faz sem a chave
 
 Continua inteiro. `ChaveDoMapa.disponivel` (Dart) só fica `true` quando o build
-recebeu a chave da plataforma; sem ela, o mapa de ofertas usa o mapa desenhado
-(`MapaSimulado`) e **o *Maps SDK* nem é aberto**, porque um build sem chave que
-tentasse abri-lo teria o mapa em branco ou derrubaria a tela.
+recebeu a chave da plataforma; sem ela (ou sem `MAPA_PROVEDOR=google`), o mapa de
+ofertas usa o OpenStreetMap (até 03/11/2026 era o mapa desenhado, `MapaSimulado`)
+e **o *Maps SDK* nem é aberto**, porque um build sem chave que tentasse abri-lo
+teria o mapa em branco ou derrubaria a tela.
 
 ## Como o mapa de ofertas usa o Google
 

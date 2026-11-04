@@ -1,4 +1,5 @@
 {
+  "MAPA_PROVEDOR": "osm",
   "GOOGLE_MAPS_KEY_ANDROID": "",
   "GOOGLE_MAPS_KEY_IOS": ""
 }
