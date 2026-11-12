@@ -38,6 +38,7 @@ enum ColetaStatus {
 
 enum ModeloPreco {
   fixo
+  fixo_negociavel
   negociavel
 }
 
@@ -87,15 +88,56 @@ enum NotificacaoTipo {
   coleta_em_transito
   coleta_finalizada
   coleta_cancelada
+  coleta_expirada
   nova_negociacao
   negociacao_aceita
   negociacao_recusada
   proposta_transporte
+  transporte_aceito
+  transporte_recusado
+  compra_aceita
+  compra_finalizada
   rota_atribuida
   rota_concluida
   mensagem_chat
   alerta_sistema
   lembrete
+  // Valores acrescentados ao FIM de proposito: o MySQL guarda o indice
+  // numerico do ENUM, e inserir no meio remapearia as linhas ja gravadas.
+  venda_fechada_outro
+  pagamento_pendente
+  pagamento_confirmado
+  pagamento_recusado
+  pagamento_liberado
+  pagamento_estornado
+  // Documentos fiscais (issue #41). Tambem no FIM, pelo mesmo motivo de
+  // sempre: `notificacao.tipo` ja tem linhas gravadas e o MySQL guarda o
+  // indice, nao o texto.
+  documento_emitido
+  documento_falhou
+}
+
+enum MeioPagamento {
+  pix
+  credito
+  debito
+}
+
+enum SituacaoPagamento {
+  aguardando
+  em_custodia
+  liberado
+  recusado
+  expirado
+  estornado
+  cancelado
+}
+
+enum AtorPagamento {
+  comprador
+  vendedor
+  provedor
+  sistema
 }
 
 enum ConsentimentoTipo {
@@ -119,33 +161,147 @@ enum LogAcao {
   recusar
 }
 
+// -------------------------------------------------------------
+// DOCUMENTOS FISCAIS (issue #41)
+//
+// Enums NOVOS. A ordem aqui e livre justamente por serem novos:
+// nao existe linha gravada para remapear. O cuidado com o indice
+// numerico do ENUM do MySQL vale para enum que JA EXISTE no banco
+// — ver o aviso em NotificacaoTipo, acima.
+// -------------------------------------------------------------
+
+enum DocumentoTipo {
+  nfe
+  mtr
+}
+
+// `falhou` e `rejeitado` sao coisas diferentes, e de proposito.
+// `rejeitado` e o orgao dizendo nao: os dados estao errados e
+// alguem precisa corrigi-los. `falhou` e nao ter havido pergunta
+// — falta certificado, falta credencial, o webservice nao
+// respondeu. Junta-las faria a tela mandar o usuario corrigir
+// dado que estava certo.
+enum DocumentoSituacao {
+  pendente
+  emitido
+  rejeitado
+  falhou
+  cancelado
+}
+
+// `simulado` fica separado de `homologacao` de proposito.
+// Homologacao e ambiente oficial do orgao, com valor de teste
+// reconhecido por ele; simulado e o nosso proprio adaptador
+// respondendo, sem que orgao nenhum tenha sido consultado.
+// Chamar um de outro seria a mentira mais facil de contar aqui.
+enum DocumentoAmbiente {
+  simulado
+  homologacao
+  producao
+}
+
+// -------------------------------------------------------------
+// CHAT COM MAIS FUNCOES (issue #40)
+//
+// Enums NOVOS. A ordem aqui e livre porque nao existe linha
+// gravada usando estes valores: o MySQL guarda o INDICE numerico
+// do ENUM, e esse cuidado so morde enum que JA EXISTE no banco
+// - ver o aviso em NotificacaoTipo, acima. A partir da PRIMEIRA
+// execucao da migration estes enums deixam de ser novos: dai em
+// diante, valor novo entra NO FIM e nada se reordena.
+// -------------------------------------------------------------
+
+// Quem escreveu a linha da conversa. `sistema` e a mensagem que o
+// proprio fluxo da compra produz - pagamento confirmado, entrega
+// confirmada - e que a tela desenha como selo no meio da thread,
+// nao como balao de alguem.
+enum MensagemTipo {
+  usuario
+  sistema
+}
+
+// O evento da compra que gerou a mensagem de sistema.
+//
+// A lista abaixo NAO e o conjunto dos eventos imaginaveis: e o
+// conjunto dos que o codigo de hoje consegue disparar, conferido
+// servico por servico antes de ser fixado aqui:
+//
+//   compra_aceita         compras.service.ts (status -> 'agendada'
+//                         quando o vendedor aceita)
+//   pagamento_confirmado  pagamentos.service.ts (entrada em custodia)
+//   transporte_contratado transporte.service.ts (coleta.transportadoraId
+//                         carimbado ao aceitar frete ou proposta)
+//   documentos_emitidos   documentos.service.ts (NF-e/MTR simulados)
+//   entrega_confirmada    compras.service.ts (status -> 'finalizada')
+//   compra_cancelada      compras.service.ts (volta a 'disponivel' por
+//                         recusa do vendedor, desistencia ou expiracao)
+//
+// Ficou DE FORA, de proposito, um `transporte_a_caminho`: o
+// status `em_transito` existe no enum ColetaStatus e e LIDO em
+// tres lugares, mas nenhuma linha do codigo o ESCREVE hoje. Valor
+// de enum que nada dispara e promessa de tela que nunca acende.
+// Quando alguem implementar a partida do veiculo, acrescente o
+// valor NO FIM desta lista e no fim do ENUM do banco.
+enum MensagemEvento {
+  compra_aceita
+  pagamento_confirmado
+  transporte_contratado
+  documentos_emitidos
+  entrega_confirmada
+  compra_cancelada
+  // Acrescentado depois de conferir a maquina de estados: `start_transit`
+  // escreve 'em_transito' pela tabela `statusTransitions`
+  // (coletas.service.ts:513), e nao por atribuicao literal — procurar por
+  // `status: 'em_transito'` nao acha. Entra no FIM porque a partir da primeira
+  // execucao da migration a ordem vira chave de leitura das linhas gravadas.
+  transporte_a_caminho
+}
+
 // =============================================================
 // 2.1 EMPRESA
 // =============================================================
 
 model Empresa {
-  id            Int       @id @default(autoincrement())
-  razaoSocial   String    @map("razao_social") @db.VarChar(255)
-  nomeFantasia  String?   @map("nome_fantasia") @db.VarChar(255)
-  cnpj          String    @unique @db.VarChar(18)
-  email         String?   @db.VarChar(255)
-  telefone      String?   @db.VarChar(20)
-  endereco      String?   @db.VarChar(500)
-  cep           String?   @db.VarChar(10)
-  numero        String?   @db.VarChar(20)
-  cidade        String?   @db.VarChar(100)
-  estado        String?   @db.VarChar(2)
-  latitude      Float?    @db.Double
-  longitude     Float?    @db.Double
-  localizacao   Unsupported("POINT")?
-  tipo          EmpresaTipo
-  certificados  Json?     @default("[]")
-  areaAtuacao   String?   @map("area_atuacao") @db.VarChar(255)
-  veiculos      Json?
-  ativo         Boolean   @default(true)
-  deletadoEm    DateTime? @map("deletado_em") @db.DateTime(0)
-  criadoEm      DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm  DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id           Int     @id @default(autoincrement())
+  razaoSocial  String  @map("razao_social") @db.VarChar(255)
+  nomeFantasia String? @map("nome_fantasia") @db.VarChar(255)
+  cnpj         String  @unique @db.VarChar(18)
+  email        String? @db.VarChar(255)
+  telefone     String? @db.VarChar(20)
+  endereco     String? @db.VarChar(500)
+  cep          String? @db.VarChar(10)
+  numero       String? @db.VarChar(20)
+  cidade       String? @db.VarChar(100)
+  estado       String? @db.VarChar(2)
+
+  // --- campos minimos que a NF-e exige, e que hoje faltam ---
+  //
+  // A NF-e nao aceita emitente nem destinatario sem estes tres: a Inscricao
+  // Estadual (ou o literal 'ISENTO'), o codigo IBGE de 7 posicoes do
+  // municipio — a tag cMun nao aceita o nome da cidade, e `cidade` acima e
+  // so o nome — e o Codigo de Regime Tributario (tag CRT: 1 Simples
+  // Nacional, 2 Simples com excesso de sublimite, 3 Regime Normal).
+  //
+  // Entram NULL e SEM tela que os preencha: nenhum cadastro do sistema pede
+  // esses dados hoje, e inventar um cadastro so para eles esta fora desta
+  // entrega. Enquanto estiverem vazios, a emissao os reporta em
+  // `Documento.pendencias` em vez de chutar valor — documento fiscal com
+  // dado inventado e pior do que documento nao emitido.
+  inscricaoEstadual String? @map("inscricao_estadual") @db.VarChar(20)
+  codigoIbge        String? @map("codigo_ibge") @db.VarChar(7)
+  crt               String? @db.VarChar(1)
+
+  latitude     Float?                @db.Double
+  longitude    Float?                @db.Double
+  localizacao  Unsupported("POINT")?
+  tipo         EmpresaTipo
+  certificados Json?                 @default("[]")
+  areaAtuacao  String?               @map("area_atuacao") @db.VarChar(255)
+  veiculos     Json?
+  ativo        Boolean               @default(true)
+  deletadoEm   DateTime?             @map("deletado_em") @db.DateTime(0)
+  criadoEm     DateTime              @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm DateTime              @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
   usuarios      Usuario[]
@@ -162,53 +318,93 @@ model Empresa {
 // =============================================================
 
 model Usuario {
-  id            Int       @id @default(autoincrement())
-  empresaId     Int?      @map("empresa_id")
-  nomeCompleto  String    @map("nome_completo") @db.VarChar(255)
-  email         String    @unique @db.VarChar(255)
-  senhaHash     String    @map("senha_hash") @db.VarChar(255)
-  cpf           String?   @unique @db.VarChar(14)
-  cnpj          String?   @unique @db.VarChar(18)
-  telefone      String?   @db.VarChar(20)
-  endereco      String?   @db.VarChar(500)
-  cep           String?   @db.VarChar(10)
-  numero        String?   @db.VarChar(20)
-  complemento   String?   @db.VarChar(255)
-  cidade        String?   @db.VarChar(100)
-  estado        String?   @db.VarChar(2)
-  latitude      Float?    @db.Double
-  longitude     Float?    @db.Double
-  localizacao   Unsupported("POINT")?
-  roles         Json      @default("[\"gerador\"]")
-  avatarUrl     String?   @map("avatar_url") @db.VarChar(500)
-  sobre         String?   @db.Text
-  fundadaEm     DateTime? @map("fundada_em") @db.Date
-  noAppDesde    DateTime  @default(now()) @map("no_app_desde") @db.DateTime(0)
-  certificados  Json?     @default("[]")
-  documentos    Json?
-  ativo         Boolean   @default(true)
-  deletadoEm    DateTime? @map("deletado_em") @db.DateTime(0)
-  criadoEm      DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm  DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id           Int                   @id @default(autoincrement())
+  empresaId    Int?                  @map("empresa_id")
+  nomeCompleto String                @map("nome_completo") @db.VarChar(255)
+  email        String                @unique @db.VarChar(255)
+  senhaHash    String                @map("senha_hash") @db.VarChar(255)
+  cpf          String?               @unique @db.VarChar(14)
+  cnpj         String?               @unique @db.VarChar(18)
+  telefone     String?               @db.VarChar(20)
+  endereco     String?               @db.VarChar(500)
+  cep          String?               @db.VarChar(10)
+  numero       String?               @db.VarChar(20)
+  complemento  String?               @db.VarChar(255)
+  cidade       String?               @db.VarChar(100)
+  estado       String?               @db.VarChar(2)
+  latitude     Float?                @db.Double
+  longitude    Float?                @db.Double
+  localizacao  Unsupported("POINT")?
+  roles        Json                  @default("[\"gerador\"]")
+  avatarUrl    String?               @map("avatar_url") @db.VarChar(500)
+  sobre        String?               @db.Text
+  fundadaEm    DateTime?             @map("fundada_em") @db.Date
+  noAppDesde   DateTime              @default(now()) @map("no_app_desde") @db.DateTime(0)
+  certificados Json?                 @default("[]")
+  documentos   Json?
+  // Preferencias da tela de Configuracoes (issue #31).
+  //
+  // UMA COLUNA COM UM OBJETO, e nao uma tabela `usuario_preferencia` de
+  // chave/valor. O motivo e o padrao de leitura: as preferencias sao SEMPRE
+  // lidas juntas — a tela pede o conjunto inteiro, e o backend, ao decidir se
+  // grava uma notificacao, tambem precisa do bloco inteiro do usuario. Uma
+  // tabela por linha transformaria cada uma dessas leituras numa consulta
+  // extra (ou num JOIN a mais) em todo lugar, inclusive dentro do caminho
+  // quente de `criarSeQuiser`, que roda 30 vezes espalhadas pelo fluxo de
+  // compra. Nao ha consulta que precise filtrar usuarios POR preferencia, que
+  // e o unico caso em que a tabela normalizada pagaria o proprio custo.
+  //
+  // O precedente de coluna JSON nesta mesma tabela ja existe: `documentos` e
+  // `certificados`.
+  //
+  // FORMA DO OBJETO (o backend so conhece o bloco `notificacoes`):
+  //
+  //   {
+  //     "aparencia":   { "tema": "claro" | "escuro" | "sistema" },
+  //     "notificacoes": { "<categoria>": true | false }
+  //   }
+  //
+  // `aparencia` e JSON OPACO de proposito: o backend nao le, nao valida chave
+  // por chave alem de `tema` e nao decide nada com ele — quem usa e a tela. Ja
+  // `notificacoes` o backend LE E OBEDECE, porque o criterio de aceite da
+  // issue diz que a preferencia tem de ser respeitada e quem cria notificacao
+  // e o backend. As categorias validas estao em
+  // src/notificacoes/categorias-notificacao.ts.
+  //
+  // NULL significa "usuario nunca abriu Configuracoes" e vale como
+  // TUDO LIGADO — ver CATEGORIA_PADRAO_LIGADA.
+  preferencias Json?
+  ativo        Boolean               @default(true)
+  deletadoEm   DateTime?             @map("deletado_em") @db.DateTime(0)
+  criadoEm     DateTime              @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm DateTime              @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  empresa                   Empresa?             @relation(fields: [empresaId], references: [id], onDelete: SetNull)
-  coletasComoGerador        Coleta[]             @relation("ColetaGerador")
-  coletasComoComprador      Coleta[]             @relation("ColetaComprador")
-  coletasComoTransportadora Coleta[]             @relation("ColetaTransportadora")
+  empresa                    Empresa?             @relation(fields: [empresaId], references: [id], onDelete: SetNull)
+  coletasComoGerador         Coleta[]             @relation("ColetaGerador")
+  coletasComoComprador       Coleta[]             @relation("ColetaComprador")
+  coletasComoTransportadora  Coleta[]             @relation("ColetaTransportadora")
   disponibilidadesReservadas Disponibilidade[]
-  negociacoes               Negociacao[]
-  propostasTransporte       PropostaTransporte[]
-  rotasComoCooperado        Rota[]               @relation("RotaCooperado")
-  rotasComoCoordenador      Rota[]               @relation("RotaCoordenador")
-  relatoriosEsg             RelatorioEsg[]
-  notificacoes              Notificacao[]
-  mensagensEnviadas         Mensagem[]
-  avaliacoesFeitas          Avaliacao[]          @relation("AvaliacaoAvaliador")
-  avaliacoesRecebidas       Avaliacao[]          @relation("AvaliacaoAvaliado")
-  consentimentosLgpd        ConsentimentoLgpd[]
-  logsAuditoria             LogAuditoria[]
-  sessoes                   Sessao[]
+  negociacoes                Negociacao[]
+  propostasTransporte        PropostaTransporte[] @relation("PropostaTransportadora")
+  propostasSolicitadas       PropostaTransporte[] @relation("PropostaSolicitante")
+  rotasComoCooperado         Rota[]               @relation("RotaCooperado")
+  rotasComoCoordenador       Rota[]               @relation("RotaCoordenador")
+  relatoriosEsg              RelatorioEsg[]
+  notificacoes               Notificacao[]
+  mensagensEnviadas          Mensagem[]
+  avaliacoesFeitas           Avaliacao[]          @relation("AvaliacaoAvaliador")
+  avaliacoesRecebidas        Avaliacao[]          @relation("AvaliacaoAvaliado")
+  consentimentosLgpd         ConsentimentoLgpd[]
+  logsAuditoria              LogAuditoria[]
+  sessoes                    Sessao[]
+  transacoesComoComprador    Transacao[]          @relation("TransacaoComprador")
+  transacoesComoVendedor     Transacao[]          @relation("TransacaoVendedor")
+  pagamentosComoComprador    Pagamento[]          @relation("PagamentoComprador")
+  pagamentosComoVendedor     Pagamento[]          @relation("PagamentoVendedor")
+  conversasLidas             ConversaLeitura[]
+  pedidosComoComprador       Pedido[]             @relation("PedidoComprador")
+  pedidosComoVendedor        Pedido[]             @relation("PedidoVendedor")
 
   @@index([empresaId], map: "idx_usuario_empresa_id")
   @@index([email], map: "idx_usuario_email")
@@ -221,39 +417,48 @@ model Usuario {
 // =============================================================
 
 model Coleta {
-  id                  Int           @id @default(autoincrement())
-  geradorId           Int           @map("gerador_id")
-  compradorId         Int?          @map("comprador_id")
-  transportadoraId    Int?          @map("transportadora_id")
-  status              ColetaStatus  @default(disponivel)
-  modeloPreco         ModeloPreco   @default(fixo) @map("modelo_preco")
-  precoSugerido       Decimal?      @map("preco_sugerido") @db.Decimal(12, 2)
-  precoFinal          Decimal?      @map("preco_final") @db.Decimal(12, 2)
-  enderecoOrigem      String        @map("endereco_origem") @db.VarChar(500)
-  latOrigem           Float         @map("lat_origem") @db.Double
-  lngOrigem           Float         @map("lng_origem") @db.Double
-  localizacaoOrigem   Unsupported("POINT")? @map("localizacao_origem")
-  enderecoDestino     String?       @map("endereco_destino") @db.VarChar(500)
-  latDestino          Float?        @map("lat_destino") @db.Double
-  lngDestino          Float?        @map("lng_destino") @db.Double
-  localizacaoDestino  Unsupported("POINT")? @map("localizacao_destino")
-  tipoLogistica       TipoLogistica? @map("tipo_logistica")
-  observacoes         String?       @db.Text
-  fotos               Json?         @default("[]")
-  quantidadeEstimada  String?       @map("quantidade_estimada") @db.VarChar(100)
-  agendadaPara        DateTime?     @map("agendada_para") @db.DateTime(0)
-  finalizadaEm        DateTime?     @map("finalizada_em") @db.DateTime(0)
-  canceladaEm         DateTime?     @map("cancelada_em") @db.DateTime(0)
-  motivoCancelamento  String?       @map("motivo_cancelamento") @db.Text
-  ativo               Boolean       @default(true)
-  deletadoEm          DateTime?     @map("deletado_em") @db.DateTime(0)
-  criadoEm            DateTime      @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm        DateTime      @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id                 Int                   @id @default(autoincrement())
+  geradorId          Int                   @map("gerador_id")
+  compradorId        Int?                  @map("comprador_id")
+  transportadoraId   Int?                  @map("transportadora_id")
+  status             ColetaStatus          @default(disponivel)
+  modeloPreco        ModeloPreco           @default(fixo) @map("modelo_preco")
+  precoSugerido      Decimal?              @map("preco_sugerido") @db.Decimal(12, 2)
+  precoFinal         Decimal?              @map("preco_final") @db.Decimal(12, 2)
+  // Preco do frete que o vendedor informa na criacao do card (etapa 6).
+  // Nulo nas coletas anteriores a esta entrega: zero nelas seria a promessa
+  // de frete gratis que ninguem fez.
+  precoFrete         Decimal?              @map("preco_frete") @db.Decimal(12, 2)
+  // O que o sistema sugeriu naquele instante, congelado para calibrar os
+  // parametros da formula com dado real mais adiante.
+  freteSugerido      Decimal?              @map("frete_sugerido") @db.Decimal(12, 2)
+  enderecoOrigem     String                @map("endereco_origem") @db.VarChar(500)
+  latOrigem          Float                 @map("lat_origem") @db.Double
+  lngOrigem          Float                 @map("lng_origem") @db.Double
+  localizacaoOrigem  Unsupported("POINT")? @map("localizacao_origem")
+  enderecoDestino    String?               @map("endereco_destino") @db.VarChar(500)
+  latDestino         Float?                @map("lat_destino") @db.Double
+  lngDestino         Float?                @map("lng_destino") @db.Double
+  localizacaoDestino Unsupported("POINT")? @map("localizacao_destino")
+  tipoLogistica      TipoLogistica?        @map("tipo_logistica")
+  observacoes        String?               @db.Text
+  fotos              Json?                 @default("[]")
+  quantidadeEstimada String?               @map("quantidade_estimada") @db.VarChar(100)
+  formasPagamento    Json?                 @default("[\"pix\"]") @map("formas_pagamento")
+  expiraEm           DateTime?             @map("expira_em") @db.DateTime(0)
+  agendadaPara       DateTime?             @map("agendada_para") @db.DateTime(0)
+  finalizadaEm       DateTime?             @map("finalizada_em") @db.DateTime(0)
+  canceladaEm        DateTime?             @map("cancelada_em") @db.DateTime(0)
+  motivoCancelamento String?               @map("motivo_cancelamento") @db.Text
+  ativo              Boolean               @default(true)
+  deletadoEm         DateTime?             @map("deletado_em") @db.DateTime(0)
+  criadoEm           DateTime              @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm       DateTime              @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  gerador             Usuario       @relation("ColetaGerador", fields: [geradorId], references: [id], onDelete: Cascade)
-  comprador           Usuario?      @relation("ColetaComprador", fields: [compradorId], references: [id], onDelete: SetNull)
-  transportadora      Usuario?      @relation("ColetaTransportadora", fields: [transportadoraId], references: [id], onDelete: SetNull)
+  gerador             Usuario              @relation("ColetaGerador", fields: [geradorId], references: [id], onDelete: Cascade)
+  comprador           Usuario?             @relation("ColetaComprador", fields: [compradorId], references: [id], onDelete: SetNull)
+  transportadora      Usuario?             @relation("ColetaTransportadora", fields: [transportadoraId], references: [id], onDelete: SetNull)
   materiais           Material[]
   disponibilidades    Disponibilidade[]
   negociacoes         Negociacao[]
@@ -261,6 +466,11 @@ model Coleta {
   rotaColetas         RotaColeta[]
   mensagens           Mensagem[]
   avaliacoes          Avaliacao[]
+  transacao           Transacao?
+  pagamentos          Pagamento[]
+  pedidos             Pedido[]
+  documentos          Documento[]
+  conversaLeituras    ConversaLeitura[]
 
   @@index([geradorId, status], map: "idx_coleta_gerador_status")
   @@index([compradorId], map: "idx_coleta_comprador")
@@ -271,25 +481,24 @@ model Coleta {
   @@map("coleta")
 }
 
-
 // =============================================================
 // 2.4 MATERIAL
 // =============================================================
 
 model Material {
-  id                    Int               @id @default(autoincrement())
-  coletaId              Int               @map("coleta_id")
-  categoria             MaterialCategoria
-  descricao             String            @db.VarChar(255)
-  quantidadeEstimadaKg  Decimal?          @map("quantidade_estimada_kg") @db.Decimal(10, 2)
-  quantidadeRealKg      Decimal?          @map("quantidade_real_kg") @db.Decimal(10, 2)
-  precoPorKg            Decimal?          @map("preco_por_kg") @db.Decimal(10, 2)
-  fotos                 Json?             @default("[]")
-  criadoEm              DateTime          @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm          DateTime          @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id                   Int               @id @default(autoincrement())
+  coletaId             Int               @map("coleta_id")
+  categoria            MaterialCategoria
+  descricao            String            @db.VarChar(255)
+  quantidadeEstimadaKg Decimal?          @map("quantidade_estimada_kg") @db.Decimal(10, 2)
+  quantidadeRealKg     Decimal?          @map("quantidade_real_kg") @db.Decimal(10, 2)
+  precoPorKg           Decimal?          @map("preco_por_kg") @db.Decimal(10, 2)
+  fotos                Json?             @default("[]")
+  criadoEm             DateTime          @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm         DateTime          @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  coleta                Coleta            @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  coleta Coleta @relation(fields: [coletaId], references: [id], onDelete: Cascade)
 
   @@index([coletaId], map: "idx_material_coleta")
   @@index([categoria], map: "idx_material_categoria")
@@ -301,21 +510,22 @@ model Material {
 // =============================================================
 
 model Disponibilidade {
-  id            Int       @id @default(autoincrement())
-  coletaId      Int       @map("coleta_id")
-  dia           DateTime  @db.Date
-  horaInicio    DateTime  @map("hora_inicio") @db.Time(0)
-  horaFim       DateTime  @map("hora_fim") @db.Time(0)
-  reservado     Boolean   @default(false)
-  reservadoPor  Int?      @map("reservado_por")
-  reservadoEm   DateTime? @map("reservado_em") @db.DateTime(0)
-  confirmado    Boolean   @default(false)
-  criadoEm      DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm  DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id             Int       @id @default(autoincrement())
+  coletaId       Int       @map("coleta_id")
+  dia            DateTime  @db.Date
+  horaInicio     DateTime  @map("hora_inicio") @db.Time(0)
+  horaFim        DateTime  @map("hora_fim") @db.Time(0)
+  tiposLogistica Json      @default("[\"retirada\"]") @map("tipos_logistica")
+  reservado      Boolean   @default(false)
+  reservadoPor   Int?      @map("reservado_por")
+  reservadoEm    DateTime? @map("reservado_em") @db.DateTime(0)
+  confirmado     Boolean   @default(false)
+  criadoEm       DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  coleta        Coleta    @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  usuario       Usuario?  @relation(fields: [reservadoPor], references: [id], onDelete: SetNull)
+  coleta  Coleta   @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [reservadoPor], references: [id], onDelete: SetNull)
 
   @@index([coletaId, dia], map: "idx_disponibilidade_coleta_dia")
   @@index([reservado, reservadoEm], map: "idx_disponibilidade_reserva_expiracao")
@@ -327,24 +537,24 @@ model Disponibilidade {
 // =============================================================
 
 model Negociacao {
-  id                Int               @id @default(autoincrement())
-  coletaId          Int               @map("coleta_id")
-  proponenteId      Int               @map("proponente_id")
-  valorProposto     Decimal           @map("valor_proposto") @db.Decimal(12, 2)
-  justificativa     String?           @db.Text
-  status            NegociacaoStatus  @default(pendente)
-  rodada            Int               @default(1)
-  negociacaoPaiId   Int?              @map("negociacao_pai_id")
-  expiraEm          DateTime          @map("expira_em") @db.DateTime(0)
-  respondidaEm      DateTime?         @map("respondida_em") @db.DateTime(0)
-  criadoEm          DateTime          @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm      DateTime          @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id              Int              @id @default(autoincrement())
+  coletaId        Int              @map("coleta_id")
+  proponenteId    Int              @map("proponente_id")
+  valorProposto   Decimal          @map("valor_proposto") @db.Decimal(12, 2)
+  justificativa   String?          @db.Text
+  status          NegociacaoStatus @default(pendente)
+  rodada          Int              @default(1)
+  negociacaoPaiId Int?             @map("negociacao_pai_id")
+  expiraEm        DateTime         @map("expira_em") @db.DateTime(0)
+  respondidaEm    DateTime?        @map("respondida_em") @db.DateTime(0)
+  criadoEm        DateTime         @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm    DateTime         @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  coleta            Coleta            @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  proponente        Usuario           @relation(fields: [proponenteId], references: [id], onDelete: Cascade)
-  negociacaoPai     Negociacao?       @relation("NegociacaoFilhas", fields: [negociacaoPaiId], references: [id], onDelete: SetNull)
-  negociacoesFilhas Negociacao[]      @relation("NegociacaoFilhas")
+  coleta            Coleta       @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  proponente        Usuario      @relation(fields: [proponenteId], references: [id], onDelete: Cascade)
+  negociacaoPai     Negociacao?  @relation("NegociacaoFilhas", fields: [negociacaoPaiId], references: [id], onDelete: SetNull)
+  negociacoesFilhas Negociacao[] @relation("NegociacaoFilhas")
 
   @@index([coletaId, status], map: "idx_negociacao_coleta_status")
   @@index([proponenteId], map: "idx_negociacao_proponente")
@@ -357,23 +567,28 @@ model Negociacao {
 // =============================================================
 
 model PropostaTransporte {
-  id                Int                      @id @default(autoincrement())
-  coletaId          Int                      @map("coleta_id")
-  transportadoraId  Int                      @map("transportadora_id")
-  valorFrete        Decimal                  @map("valor_frete") @db.Decimal(12, 2)
-  prazoEstimado     String?                  @map("prazo_estimado") @db.VarChar(100)
-  observacoes       String?                  @db.Text
-  status            PropostaTransporteStatus @default(pendente)
-  respondidaEm      DateTime?                @map("respondida_em") @db.DateTime(0)
-  criadoEm          DateTime                 @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm      DateTime                 @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id                    Int                      @id @default(autoincrement())
+  coletaId              Int                      @map("coleta_id")
+  transportadoraId      Int?                     @map("transportadora_id")
+  solicitanteId         Int                      @map("solicitante_id")
+  modeloPrecoTransporte String                   @default("fixo") @map("modelo_preco_transporte") @db.VarChar(20)
+  valorFrete            Decimal?                 @map("valor_frete") @db.Decimal(12, 2)
+  valorFretePropostos   Decimal?                 @map("valor_frete_proposto") @db.Decimal(12, 2)
+  prazoEstimado         String?                  @map("prazo_estimado") @db.VarChar(100)
+  observacoes           String?                  @db.Text
+  status                PropostaTransporteStatus @default(pendente)
+  respondidaEm          DateTime?                @map("respondida_em") @db.DateTime(0)
+  criadoEm              DateTime                 @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm          DateTime                 @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  coleta            Coleta                   @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  transportadora    Usuario                  @relation(fields: [transportadoraId], references: [id], onDelete: Cascade)
+  coleta         Coleta   @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  transportadora Usuario? @relation("PropostaTransportadora", fields: [transportadoraId], references: [id], onDelete: SetNull)
+  solicitante    Usuario  @relation("PropostaSolicitante", fields: [solicitanteId], references: [id], onDelete: Cascade)
 
   @@index([coletaId], map: "idx_proposta_transporte_coleta")
   @@index([transportadoraId], map: "idx_proposta_transporte_transportadora")
+  @@index([solicitanteId], map: "idx_proposta_transporte_solicitante")
   @@index([status], map: "idx_proposta_transporte_status")
   @@map("proposta_transporte")
 }
@@ -383,24 +598,24 @@ model PropostaTransporte {
 // =============================================================
 
 model Rota {
-  id                Int        @id @default(autoincrement())
-  cooperadoId       Int        @map("cooperado_id")
-  coordenadorId     Int        @map("coordenador_id")
-  dataRota          DateTime   @map("data_rota") @db.Date
-  status            RotaStatus @default(planejada)
-  distanciaTotalKm  Decimal?   @map("distancia_total_km") @db.Decimal(10, 2)
-  tempoEstimadoMin  Int?       @map("tempo_estimado_min")
-  pontosOrdenados   Json?      @map("pontos_ordenados")
-  observacoes       String?    @db.Text
-  iniciadaEm        DateTime?  @map("iniciada_em") @db.DateTime(0)
-  concluidaEm       DateTime?  @map("concluida_em") @db.DateTime(0)
-  criadoEm          DateTime   @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm      DateTime   @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id               Int        @id @default(autoincrement())
+  cooperadoId      Int        @map("cooperado_id")
+  coordenadorId    Int        @map("coordenador_id")
+  dataRota         DateTime   @map("data_rota") @db.Date
+  status           RotaStatus @default(planejada)
+  distanciaTotalKm Decimal?   @map("distancia_total_km") @db.Decimal(10, 2)
+  tempoEstimadoMin Int?       @map("tempo_estimado_min")
+  pontosOrdenados  Json?      @map("pontos_ordenados")
+  observacoes      String?    @db.Text
+  iniciadaEm       DateTime?  @map("iniciada_em") @db.DateTime(0)
+  concluidaEm      DateTime?  @map("concluida_em") @db.DateTime(0)
+  criadoEm         DateTime   @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm     DateTime   @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  cooperado         Usuario    @relation("RotaCooperado", fields: [cooperadoId], references: [id], onDelete: Cascade)
-  coordenador       Usuario    @relation("RotaCoordenador", fields: [coordenadorId], references: [id], onDelete: Cascade)
-  rotaColetas       RotaColeta[]
+  cooperado   Usuario      @relation("RotaCooperado", fields: [cooperadoId], references: [id], onDelete: Cascade)
+  coordenador Usuario      @relation("RotaCoordenador", fields: [coordenadorId], references: [id], onDelete: Cascade)
+  rotaColetas RotaColeta[]
 
   @@index([cooperadoId, dataRota], map: "idx_rota_cooperado_data")
   @@index([coordenadorId], map: "idx_rota_coordenador")
@@ -414,25 +629,25 @@ model Rota {
 // =============================================================
 
 model RotaColeta {
-  id              Int       @id @default(autoincrement())
-  rotaId          Int       @map("rota_id")
-  coletaId        Int       @map("coleta_id")
-  ordem           Int
-  checkinEm       DateTime? @map("checkin_em") @db.DateTime(0)
-  checkoutEm      DateTime? @map("checkout_em") @db.DateTime(0)
-  fotoCheckin     String?   @map("foto_checkin") @db.VarChar(500)
-  fotoCheckout    String?   @map("foto_checkout") @db.VarChar(500)
-  latCheckin      Float?    @map("lat_checkin") @db.Double
-  lngCheckin      Float?    @map("lng_checkin") @db.Double
-  latCheckout     Float?    @map("lat_checkout") @db.Double
-  lngCheckout     Float?    @map("lng_checkout") @db.Double
-  observacoes     String?   @db.Text
-  criadoEm        DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm    DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id           Int       @id @default(autoincrement())
+  rotaId       Int       @map("rota_id")
+  coletaId     Int       @map("coleta_id")
+  ordem        Int
+  checkinEm    DateTime? @map("checkin_em") @db.DateTime(0)
+  checkoutEm   DateTime? @map("checkout_em") @db.DateTime(0)
+  fotoCheckin  String?   @map("foto_checkin") @db.VarChar(500)
+  fotoCheckout String?   @map("foto_checkout") @db.VarChar(500)
+  latCheckin   Float?    @map("lat_checkin") @db.Double
+  lngCheckin   Float?    @map("lng_checkin") @db.Double
+  latCheckout  Float?    @map("lat_checkout") @db.Double
+  lngCheckout  Float?    @map("lng_checkout") @db.Double
+  observacoes  String?   @db.Text
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  rota            Rota      @relation(fields: [rotaId], references: [id], onDelete: Cascade)
-  coleta          Coleta    @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  rota   Rota   @relation(fields: [rotaId], references: [id], onDelete: Cascade)
+  coleta Coleta @relation(fields: [coletaId], references: [id], onDelete: Cascade)
 
   @@unique([rotaId, coletaId], map: "uq_rota_coleta")
   @@index([rotaId, ordem], map: "idx_rota_coleta_rota_ordem")
@@ -444,23 +659,23 @@ model RotaColeta {
 // =============================================================
 
 model RelatorioEsg {
-  id                Int       @id @default(autoincrement())
-  empresaId         Int?      @map("empresa_id")
-  usuarioId         Int?      @map("usuario_id")
-  mes               Int
-  ano               Int
-  totalKgColetado   Decimal   @default(0) @map("total_kg_coletado") @db.Decimal(12, 2)
-  co2EvitadoKg      Decimal   @default(0) @map("co2_evitado_kg") @db.Decimal(12, 2)
-  distanciaTotalKm  Decimal   @default(0) @map("distancia_total_km") @db.Decimal(10, 2)
-  totalColetas      Int       @default(0) @map("total_coletas")
-  receitaTotal      Decimal   @default(0) @map("receita_total") @db.Decimal(12, 2)
-  dadosDetalhados   Json?     @map("dados_detalhados")
-  geradoEm          DateTime  @default(now()) @map("gerado_em") @db.DateTime(0)
-  atualizadoEm      DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id               Int      @id @default(autoincrement())
+  empresaId        Int?     @map("empresa_id")
+  usuarioId        Int?     @map("usuario_id")
+  mes              Int
+  ano              Int
+  totalKgColetado  Decimal  @default(0) @map("total_kg_coletado") @db.Decimal(12, 2)
+  co2EvitadoKg     Decimal  @default(0) @map("co2_evitado_kg") @db.Decimal(12, 2)
+  distanciaTotalKm Decimal  @default(0) @map("distancia_total_km") @db.Decimal(10, 2)
+  totalColetas     Int      @default(0) @map("total_coletas")
+  receitaTotal     Decimal  @default(0) @map("receita_total") @db.Decimal(12, 2)
+  dadosDetalhados  Json?    @map("dados_detalhados")
+  geradoEm         DateTime @default(now()) @map("gerado_em") @db.DateTime(0)
+  atualizadoEm     DateTime @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  empresa           Empresa?  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  usuario           Usuario?  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  empresa Empresa? @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@unique([empresaId, mes, ano], map: "uq_relatorio_empresa_mes")
   @@unique([usuarioId, mes, ano], map: "uq_relatorio_usuario_mes")
@@ -475,18 +690,18 @@ model RelatorioEsg {
 // =============================================================
 
 model Notificacao {
-  id          Int             @id @default(autoincrement())
-  usuarioId   Int             @map("usuario_id")
-  tipo        NotificacaoTipo
-  titulo      String          @db.VarChar(255)
-  mensagem    String          @db.Text
-  dados       Json?
-  lida        Boolean         @default(false)
-  lidaEm      DateTime?       @map("lida_em") @db.DateTime(0)
-  criadoEm    DateTime        @default(now()) @map("criado_em") @db.DateTime(0)
+  id        Int             @id @default(autoincrement())
+  usuarioId Int             @map("usuario_id")
+  tipo      NotificacaoTipo
+  titulo    String          @db.VarChar(255)
+  mensagem  String          @db.Text
+  dados     Json?
+  lida      Boolean         @default(false)
+  lidaEm    DateTime?       @map("lida_em") @db.DateTime(0)
+  criadoEm  DateTime        @default(now()) @map("criado_em") @db.DateTime(0)
 
   // Relationships
-  usuario     Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, criadoEm], map: "idx_notificacao_usuario_criado")
   @@map("notificacao")
@@ -496,20 +711,77 @@ model Notificacao {
 // 2.12 MENSAGEM
 // =============================================================
 
+// A ordem dos campos aqui segue a ordem das colunas no banco depois de
+// backend/db/migration-chat-funcoes.sql, de proposito: os dois arquivos sao
+// mantidos a mao e conferidos a olho, e coluna fora de ordem e a divergencia
+// que mais facilmente passa despercebida numa revisao.
 model Mensagem {
-  id            Int       @id @default(autoincrement())
-  coletaId      Int       @map("coleta_id")
-  remetenteId   Int       @map("remetente_id")
-  texto         String    @db.Text
-  lida          Boolean   @default(false)
-  lidaEm        DateTime? @map("lida_em") @db.DateTime(0)
-  criadoEm      DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  id       Int @id @default(autoincrement())
+  coletaId Int @map("coleta_id")
+
+  // NULAVEL desde a issue #40. Mensagem de SISTEMA nao tem remetente humano:
+  // a coleta que expira nao tem ator, e gravar o comprador ali seria dizer
+  // que ele escreveu uma frase que ele nao escreveu. Afrouxar NOT NULL para
+  // NULL e a direcao segura do ALTER - nenhuma linha existente vira invalida.
+  remetenteId Int? @map("remetente_id")
+
+  tipo   MensagemTipo    @default(usuario)
+  evento MensagemEvento?
+
+  // NULAVEL pelo mesmo motivo em forma diferente: mensagem que e so imagem,
+  // sem legenda, nao tem texto. Quem le precisa tratar os dois nulos -
+  // `texto` vazio com `anexoConteudo` cheio e uma mensagem valida.
+  texto String? @db.Text
+
+  // ANEXO GUARDADO COMO DATA URL NA PROPRIA LINHA.
+  //
+  // Isto e um compromisso conhecido, nao um desenho. Nao ha armazenamento de
+  // arquivo neste projeto: sem Multer, sem bucket, sem disco - e criar isso e
+  // a issue #3, que segue ABERTA. O precedente ja existe aqui: a evidencia de
+  // entrega e gravada do mesmo jeito (compras.service.ts, prepararImagem no
+  // front), com limite de 2 MB e redimensionamento antes do envio.
+  //
+  // O custo de fazer assim, para quem for ler isto depois: a imagem viaja
+  // dentro do JSON da conversa, nao tem cache de navegador, nao tem URL para
+  // compartilhar e engorda toda consulta que traga a coluna.
+  //
+  // A solucao de verdade e a issue #3. Quando ela sair, estas tres colunas
+  // viram caminho de arquivo e o conteudo sai do banco.
+  anexoTipo     String? @map("anexo_tipo") @db.VarChar(60)
+  anexoNome     String? @map("anexo_nome") @db.VarChar(200)
+  anexoConteudo String? @map("anexo_conteudo") @db.LongText
+
+  // COLUNAS MORTAS. Ninguem escreve `lida` nem `lidaEm` de Mensagem: nao ha
+  // um UPDATE sequer no codigo. Elas nasceram no dump original e ficaram.
+  //
+  // Elas NAO foram ressuscitadas para o recibo de leitura da issue #40, e a
+  // razao e de dominio: a coleta pode ter TRES partes (gerador, comprador,
+  // transportadora), e um booleano unico por mensagem nao sabe responder
+  // "lida por quem". Quem responde isso e ConversaLeitura, que ja funciona,
+  // ja alimenta a contagem de nao lidas da lista lateral e custa uma linha
+  // por participante em vez de uma escrita por mensagem.
+  //
+  // Nao estao sendo removidas nesta entrega para nao misturar um DROP COLUMN
+  // - que perde dado e nao volta atras - com uma entrega de funcionalidade.
+  lida     Boolean   @default(false)
+  lidaEm   DateTime? @map("lida_em") @db.DateTime(0)
+  criadoEm DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
 
   // Relationships
-  coleta        Coleta    @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  remetente     Usuario   @relation(fields: [remetenteId], references: [id], onDelete: Cascade)
+  coleta Coleta @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+
+  // onDelete SetNull, e nao mais Cascade, de proposito. Apagar um usuario
+  // apagava as mensagens DELE dentro de uma conversa que e de duas ou tres
+  // partes: as outras perdiam metade do combinado - preco, horario, endereco
+  // - sem nunca terem pedido nada. Com SetNull a linha fica, o autor some, e
+  // a tela mostra a mensagem como de usuario removido.
+  remetente Usuario? @relation(fields: [remetenteId], references: [id], onDelete: SetNull)
 
   @@index([coletaId, criadoEm], map: "idx_mensagem_coleta_criado")
+  // Consulta de delta do polling: "o que entrou nesta coleta depois do id N".
+  // Por id, e nao por criado_em, porque DATETIME(0) tem resolucao de segundo
+  // e duas mensagens gravadas no mesmo segundo fariam o corte perder uma.
+  @@index([coletaId, id], map: "idx_mensagem_coleta_id")
   @@index([remetenteId], map: "idx_mensagem_remetente")
   @@map("mensagem")
 }
@@ -519,18 +791,18 @@ model Mensagem {
 // =============================================================
 
 model Avaliacao {
-  id            Int       @id @default(autoincrement())
-  coletaId      Int       @map("coleta_id")
-  avaliadorId   Int       @map("avaliador_id")
-  avaliadoId    Int       @map("avaliado_id")
-  nota          Int
-  comentario    String?   @db.Text
-  criadoEm      DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  id          Int      @id @default(autoincrement())
+  coletaId    Int      @map("coleta_id")
+  avaliadorId Int      @map("avaliador_id")
+  avaliadoId  Int      @map("avaliado_id")
+  nota        Int
+  comentario  String?  @db.Text
+  criadoEm    DateTime @default(now()) @map("criado_em") @db.DateTime(0)
 
   // Relationships
-  coleta        Coleta    @relation(fields: [coletaId], references: [id], onDelete: Cascade)
-  avaliador     Usuario   @relation("AvaliacaoAvaliador", fields: [avaliadorId], references: [id], onDelete: Cascade)
-  avaliado      Usuario   @relation("AvaliacaoAvaliado", fields: [avaliadoId], references: [id], onDelete: Cascade)
+  coleta    Coleta  @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  avaliador Usuario @relation("AvaliacaoAvaliador", fields: [avaliadorId], references: [id], onDelete: Cascade)
+  avaliado  Usuario @relation("AvaliacaoAvaliado", fields: [avaliadoId], references: [id], onDelete: Cascade)
 
   @@unique([coletaId, avaliadorId], map: "uq_avaliacao_coleta_avaliador")
   @@index([avaliadoId], map: "idx_avaliacao_avaliado")
@@ -542,18 +814,18 @@ model Avaliacao {
 // =============================================================
 
 model ConsentimentoLgpd {
-  id            Int               @id @default(autoincrement())
-  usuarioId     Int               @map("usuario_id")
-  tipo          ConsentimentoTipo
-  versao        String            @db.VarChar(20)
-  aceito        Boolean           @default(true)
-  ipAddress     String?           @map("ip_address") @db.VarChar(45)
-  userAgent     String?           @map("user_agent") @db.Text
-  aceitoEm      DateTime          @default(now()) @map("aceito_em") @db.DateTime(0)
-  revogadoEm    DateTime?         @map("revogado_em") @db.DateTime(0)
+  id         Int               @id @default(autoincrement())
+  usuarioId  Int               @map("usuario_id")
+  tipo       ConsentimentoTipo
+  versao     String            @db.VarChar(20)
+  aceito     Boolean           @default(true)
+  ipAddress  String?           @map("ip_address") @db.VarChar(45)
+  userAgent  String?           @map("user_agent") @db.Text
+  aceitoEm   DateTime          @default(now()) @map("aceito_em") @db.DateTime(0)
+  revogadoEm DateTime?         @map("revogado_em") @db.DateTime(0)
 
   // Relationships
-  usuario       Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, tipo], map: "idx_consentimento_usuario_tipo")
   @@map("consentimento_lgpd")
@@ -564,19 +836,19 @@ model ConsentimentoLgpd {
 // =============================================================
 
 model LogAuditoria {
-  id            Int       @id @default(autoincrement())
-  usuarioId     Int?      @map("usuario_id")
-  acao          LogAcao
-  entidade      String    @db.VarChar(100)
-  entidadeId    Int?      @map("entidade_id")
-  dadosAntes    Json?     @map("dados_antes")
-  dadosDepois   Json?     @map("dados_depois")
-  ipAddress     String?   @map("ip_address") @db.VarChar(45)
-  userAgent     String?   @map("user_agent") @db.Text
-  criadoEm      DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  id          Int      @id @default(autoincrement())
+  usuarioId   Int?     @map("usuario_id")
+  acao        LogAcao
+  entidade    String   @db.VarChar(100)
+  entidadeId  Int?     @map("entidade_id")
+  dadosAntes  Json?    @map("dados_antes")
+  dadosDepois Json?    @map("dados_depois")
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  userAgent   String?  @map("user_agent") @db.Text
+  criadoEm    DateTime @default(now()) @map("criado_em") @db.DateTime(0)
 
   // Relationships
-  usuario       Usuario?  @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
 
   @@index([usuarioId], map: "idx_log_usuario")
   @@index([entidade, entidadeId], map: "idx_log_entidade")
@@ -587,27 +859,456 @@ model LogAuditoria {
 }
 
 // =============================================================
+// 2.15b LOG_REQUISICAO — registro das chamadas à API
+//
+// Criada por backend/db/migration-log-requisicao.sql (22/10/2026).
+// Alimenta a tela "Logs" e a rastreabilidade de pedidos do painel de
+// administração. Desde 24/10/2026 grava TODA chamada; a única
+// exceção é a consulta repetida idêntica (mesma pessoa, mesmo
+// endereço, GET bem-sucedido), que entra uma vez a cada 5 minutos —
+// sem isso o polling de notificações sozinho daria 8 mil linhas por
+// usuário por dia. Ver RegistroRequisicoesService.deveGravar.
+//
+// SEM relação com `usuario`, de propósito: o registro precisa
+// sobreviver à exclusão da conta, e uma FK com ON DELETE SET NULL
+// apagaria justamente o "quem fez".
+// =============================================================
+
+model LogRequisicao {
+  id         Int      @id @default(autoincrement())
+  metodo     String   @db.VarChar(10)
+  /// Caminho normalizado, com ids trocados por :id — `/api/coletas/:id/status`
+  rota       String   @db.VarChar(200)
+  /// Caminho real, sem query string — `/api/coletas/42/status`
+  caminho    String   @db.VarChar(500)
+  status     Int      @db.SmallInt
+  duracaoMs  Int      @map("duracao_ms")
+  usuarioId  Int?     @map("usuario_id")
+  entidade   String?  @db.VarChar(50)
+  entidadeId Int?     @map("entidade_id")
+  /// Mensagem de erro devolvida ao cliente, quando houve erro
+  erro       String?  @db.VarChar(500)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  userAgent  String?  @map("user_agent") @db.VarChar(500)
+  criadoEm   DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  @@index([criadoEm], map: "idx_logreq_criado_em")
+  @@index([usuarioId, criadoEm], map: "idx_logreq_usuario")
+  @@index([entidade, entidadeId], map: "idx_logreq_entidade")
+  @@index([status, criadoEm], map: "idx_logreq_status")
+  @@map("log_requisicao")
+}
+
+// =============================================================
+// 2.15c LOG_NAVEGADOR — o que dá errado dentro do navegador
+//
+// Criada por backend/db/migration-log-navegador.sql (24/10/2026).
+// Tela que quebra, erro de JavaScript, chamada que não chega à API,
+// serviço externo (CEP, mapa) que responde erro, arquivo que não
+// carrega. Nada disso passa pelo servidor sozinho: o front relata por
+// POST /api/logs/navegador (rota pública, com cota por IP).
+//
+// SEM relação com `usuario`, pelo mesmo motivo de log_requisicao.
+// =============================================================
+
+model LogNavegador {
+  id          Int      @id @default(autoincrement())
+  /// tela, erro_js, promessa, rede, servico_externo, recurso ou carregamento
+  tipo        String   @db.VarChar(30)
+  mensagem    String   @db.VarChar(500)
+  /// Pilha do erro e, numa tela quebrada, a pilha de componentes
+  detalhe     String?  @db.Text
+  /// Endereço da chamada ou do arquivo, sem query string
+  url         String?  @db.VarChar(500)
+  metodo      String?  @db.VarChar(10)
+  status      Int?     @db.SmallInt
+  /// Tela do app aberta no momento (cadastrar, minhas-compras, admin/logs…)
+  tela        String?  @db.VarChar(100)
+  pagina      String?  @db.VarChar(300)
+  /// Versão do front (o ?v= do index.html)
+  versao      String?  @db.VarChar(30)
+  /// O mesmo erro repetido no mesmo envio vira um registro só
+  ocorrencias Int      @default(1)
+  usuarioId   Int?     @map("usuario_id")
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  userAgent   String?  @map("user_agent") @db.VarChar(500)
+  /// Hora no relógio do aparelho (corrigida pelo servidor se absurda)
+  ocorridoEm  DateTime @map("ocorrido_em") @db.DateTime(0)
+  criadoEm    DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  @@index([criadoEm], map: "idx_lognav_criado_em")
+  @@index([tipo, criadoEm], map: "idx_lognav_tipo")
+  @@index([usuarioId, criadoEm], map: "idx_lognav_usuario")
+  @@map("log_navegador")
+}
+
+// =============================================================
 // 2.16 SESSAO
 // =============================================================
 
 model Sessao {
-  id                Int       @id @default(autoincrement())
-  usuarioId         Int       @map("usuario_id")
-  tokenHash         String    @unique @map("token_hash") @db.VarChar(255)
-  refreshTokenHash  String?   @unique @map("refresh_token_hash") @db.VarChar(255)
-  ipAddress         String?   @map("ip_address") @db.VarChar(45)
-  userAgent         String?   @map("user_agent") @db.Text
-  expiraEm          DateTime  @map("expira_em") @db.DateTime(0)
-  revogada          Boolean   @default(false)
-  revogadaEm        DateTime? @map("revogada_em") @db.DateTime(0)
-  criadoEm          DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
-  atualizadoEm      DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+  id               Int       @id @default(autoincrement())
+  usuarioId        Int       @map("usuario_id")
+  tokenHash        String    @unique @map("token_hash") @db.VarChar(255)
+  refreshTokenHash String?   @unique @map("refresh_token_hash") @db.VarChar(255)
+  ipAddress        String?   @map("ip_address") @db.VarChar(45)
+  userAgent        String?   @map("user_agent") @db.Text
+  expiraEm         DateTime  @map("expira_em") @db.DateTime(0)
+  revogada         Boolean   @default(false)
+  revogadaEm       DateTime? @map("revogada_em") @db.DateTime(0)
+  criadoEm         DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
 
   // Relationships
-  usuario           Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId], map: "idx_sessao_usuario")
   @@index([expiraEm], map: "idx_sessao_expiracao")
   @@index([tokenHash], map: "idx_sessao_token")
   @@map("sessao")
+}
+
+// =============================================================
+// 2.17 TRANSACAO (Comissões da plataforma)
+// =============================================================
+
+model Transacao {
+  id                     Int            @id @default(autoincrement())
+  coletaId               Int            @unique @map("coleta_id")
+  // O pagamento que de fato valeu. Sem isto seria preciso cruzar por coleta
+  // e adivinhar qual das tentativas foi a aprovada.
+  pagamentoId            Int?           @unique @map("pagamento_id")
+  compradorId            Int            @map("comprador_id")
+  vendedorId             Int            @map("vendedor_id")
+  transportadoraId       Int?           @map("transportadora_id")
+  // Modalidade congelada no fechamento: a conta do dinheiro depende dela, e
+  // ler de coleta.tipoLogistica na exibicao deixaria o historico financeiro
+  // mudar junto com a coleta.
+  tipoLogistica          TipoLogistica? @map("tipo_logistica")
+  valorCompra            Decimal        @map("valor_compra") @db.Decimal(12, 2)
+  comissaoComprador      Decimal        @map("comissao_comprador") @db.Decimal(12, 2)
+  comissaoVendedor       Decimal        @map("comissao_vendedor") @db.Decimal(12, 2)
+  // Frete pago a terceiro. So existe na modalidade terceirizada, e e sobre
+  // ele que incide a comissao de 1% do transporte.
+  valorFrete             Decimal?       @map("valor_frete") @db.Decimal(12, 2)
+  // Frete que o proprio vendedor bancou, entregando com meios dele. Coluna
+  // separada para a comissao de transporte nao ser cobrada duas vezes.
+  freteAbsorvidoVendedor Decimal?       @map("frete_absorvido_vendedor") @db.Decimal(12, 2)
+  comissaoTransporte     Decimal?       @map("comissao_transporte") @db.Decimal(12, 2)
+  totalPlataforma        Decimal        @map("total_plataforma") @db.Decimal(12, 2)
+  criadoEm               DateTime       @default(now()) @map("criado_em") @db.DateTime(0)
+
+  // Relationships
+  coleta    Coleta     @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  pagamento Pagamento? @relation(fields: [pagamentoId], references: [id], onDelete: SetNull)
+  comprador Usuario    @relation("TransacaoComprador", fields: [compradorId], references: [id], onDelete: Cascade)
+  vendedor  Usuario    @relation("TransacaoVendedor", fields: [vendedorId], references: [id], onDelete: Cascade)
+
+  @@index([compradorId], map: "idx_transacao_comprador")
+  @@index([vendedorId], map: "idx_transacao_vendedor")
+  @@index([criadoEm], map: "idx_transacao_criado_em")
+  @@map("transacao")
+}
+
+// =============================================================
+// PAGAMENTO (etapa 8) — SIMULADO
+//
+// Nenhuma linha desta tabela corresponde a dinheiro movimentado.
+// Nao ha provedor de pagamento contratado: ver [[Pendencias e Decisoes]].
+// A marca de simulacao fica no proprio dado, e nao so no codigo, para que
+// quem abrir um dump sem acesso ao repositorio leia a advertencia.
+// =============================================================
+
+model Pagamento {
+  id          Int               @id @default(autoincrement())
+  coletaId    Int               @map("coleta_id")
+  compradorId Int               @map("comprador_id")
+  vendedorId  Int               @map("vendedor_id")
+  meio        MeioPagamento
+  situacao    SituacaoPagamento @default(aguardando)
+  // Vem do provedor, nao de constante do servico: no dia em que um provedor
+  // real devolver false, o aviso some da tela sozinho.
+  simulado    Boolean           @default(true)
+  provedor    String            @db.VarChar(40)
+  aviso       String            @db.VarChar(120)
+
+  valorMaterial     Decimal        @map("valor_material") @db.Decimal(12, 2)
+  valorFrete        Decimal?       @map("valor_frete") @db.Decimal(12, 2)
+  comissaoComprador Decimal        @map("comissao_comprador") @db.Decimal(12, 2)
+  valorTotal        Decimal        @map("valor_total") @db.Decimal(12, 2)
+  tipoLogistica     TipoLogistica? @map("tipo_logistica")
+
+  idExterno      String?   @map("id_externo") @db.VarChar(100)
+  pixCopiaECola  String?   @map("pix_copia_e_cola") @db.VarChar(255)
+  pixExpiraEm    DateTime? @map("pix_expira_em") @db.DateTime(0)
+  cartaoBandeira String?   @map("cartao_bandeira") @db.VarChar(20)
+  cartaoFinal    String?   @map("cartao_final") @db.Char(4)
+  cartaoParcelas Int?      @map("cartao_parcelas") @db.TinyInt
+  autorizacao    String?   @db.VarChar(60)
+  motivoRecusa   String?   @map("motivo_recusa") @db.VarChar(255)
+  tentativa      Int       @default(1) @db.TinyInt
+
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+  pagoEm       DateTime? @map("pago_em") @db.DateTime(0)
+  liberadoEm   DateTime? @map("liberado_em") @db.DateTime(0)
+  encerradoEm  DateTime? @map("encerrado_em") @db.DateTime(0)
+
+  // Relationships
+  coleta     Coleta            @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  comprador  Usuario           @relation("PagamentoComprador", fields: [compradorId], references: [id], onDelete: Cascade)
+  vendedor   Usuario           @relation("PagamentoVendedor", fields: [vendedorId], references: [id], onDelete: Cascade)
+  eventos    PagamentoEvento[]
+  transacao  Transacao?
+  documentos Documento[]
+
+  @@index([coletaId], map: "idx_pagamento_coleta")
+  @@index([compradorId], map: "idx_pagamento_comprador")
+  @@index([situacao], map: "idx_pagamento_situacao")
+  @@index([coletaId, situacao], map: "idx_pagamento_coleta_situacao")
+  @@map("pagamento")
+}
+
+// Trilha de estados do pagamento.
+//
+// Existe porque log_auditoria esta no schema e nenhuma linha do codigo
+// escreve nele: nao da para apoiar a auditoria do dinheiro numa tabela que
+// ninguem alimenta.
+model PagamentoEvento {
+  id          Int           @id @default(autoincrement())
+  pagamentoId Int           @map("pagamento_id")
+  de          String?       @db.VarChar(20)
+  para        String        @db.VarChar(20)
+  ator        AtorPagamento
+  atorId      Int?          @map("ator_id")
+  detalhe     String?       @db.VarChar(255)
+  simulado    Boolean       @default(true)
+  criadoEm    DateTime      @default(now()) @map("criado_em") @db.DateTime(0)
+
+  // Relationships
+  pagamento Pagamento @relation(fields: [pagamentoId], references: [id], onDelete: Cascade)
+
+  @@index([pagamentoId, criadoEm], map: "idx_pagamento_evento_pagamento")
+  @@map("pagamento_evento")
+}
+
+// Primeiro acesso e ultima leitura de cada usuario em cada conversa.
+//
+// Mensagem.lida e um booleano unico por mensagem: nao representa leitura por
+// participante, e nao representa conversa sem mensagem nenhuma — que e
+// justamente o caso da etapa 10, em que o comprador cai numa conversa vazia.
+model ConversaLeitura {
+  id               Int      @id @default(autoincrement())
+  coletaId         Int      @map("coleta_id")
+  usuarioId        Int      @map("usuario_id")
+  primeiroAcessoEm DateTime @default(now()) @map("primeiro_acesso_em") @db.DateTime(0)
+  ultimaLeituraEm  DateTime @default(now()) @map("ultima_leitura_em") @db.DateTime(0)
+
+  // Relationships
+  coleta  Coleta  @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([coletaId, usuarioId], map: "uk_conversa_leitura")
+  @@index([usuarioId], map: "idx_conversa_leitura_usuario")
+  @@map("conversa_leitura")
+}
+
+// =============================================================
+// DOCUMENTOS FISCAIS (issue #41) — SIMULADOS
+//
+// ATENCAO A QUEM LE ESTES DADOS: nenhuma linha da tabela
+// `documento` e documento fiscal valido. Nao ha NF-e autorizada
+// pela SEFAZ nem MTR registrado na FEAM. O que esta gravado aqui
+// tem a forma de um documento e nao tem o valor de um.
+//
+//   NF-e — a SEFAZ exige, INCLUSIVE EM HOMOLOGACAO, certificado
+//          digital ICP-Brasil A1 com o CNPJ do emitente, usado
+//          duas vezes: para assinar o XML (XMLDSig) e para o
+//          handshake TLS mutuo com o webservice. Homologacao nao
+//          e sandbox. Nao temos certificado.
+//   MTR  — Minas Gerais usa sistema proprio, o MTR-MG da FEAM
+//          (DN COPAM 232/2019), e nao o SINIR. O webservice REST
+//          de homologacao dispensa certificado, mas exige
+//          credencial (CNPJ + CPF + senha) de conta cadastrada, e
+//          que as partes ja estejam cadastradas la. Nao temos
+//          credencial.
+//
+// Por isso `simulado`, `ambiente`, `provedor` e `aviso` sao
+// COLUNAS, e nao constantes do servico, exatamente como em
+// `pagamento`: quem abrir um dump sem acesso a este repositorio
+// le a advertencia no proprio dado. E no dia em que um emissor
+// real entrar no lugar, a linha nova nasce dizendo a verdade
+// nova, sem que nada precise ser reescrito nem migrado.
+// =============================================================
+
+model Documento {
+  id       Int @id @default(autoincrement())
+  coletaId Int @map("coleta_id")
+
+  // O pagamento que disparou a emissao. Opcional por dois motivos: a
+  // reemissao manual (POST /documentos/:coletaId/reemitir) nao nasce de um
+  // pagamento novo, e a FK e SetNull — perder o pagamento nao pode apagar o
+  // documento que ja foi mostrado a alguem.
+  pagamentoId Int? @map("pagamento_id")
+
+  // Guardado solto, SEM @relation, de proposito. A transacao e o registro de
+  // comissao e nasce no fechamento; o documento pode nascer antes dela e nao
+  // pode depender da ordem. Sem relacao declarada tambem nao ha FK no banco,
+  // e os dois arquivos do schema continuam concordando.
+  transacaoId Int? @map("transacao_id")
+
+  tipo     DocumentoTipo
+  situacao DocumentoSituacao @default(pendente)
+  ambiente DocumentoAmbiente @default(simulado)
+
+  // Sai do provedor ligado, e nao de constante: no dia em que um emissor real
+  // devolver `simulado: false`, a faixa de advertencia some da tela sozinha.
+  provedor String  @db.VarChar(40)
+  simulado Boolean @default(true)
+  aviso    String  @db.VarChar(160)
+
+  // --- identificacao devolvida pelo orgao ---
+  // Todos opcionais: uma emissao que falhou ou foi recusada nao tem nenhum
+  // deles, e a linha precisa existir assim mesmo para registrar a tentativa.
+  numero       String? @db.VarChar(20)
+  serie        String? @db.VarChar(5)
+  // 44 posicoes exatas na NF-e. Sem @unique de proposito: chave de documento
+  // simulado nao e chave da SEFAZ, e duas simulacoes do mesmo card podem
+  // legitimamente repetir a numeracao.
+  chaveAcesso  String? @map("chave_acesso") @db.VarChar(44)
+  // 34 posicoes no MTR-MG; a folga ate 40 e para o dia em que a FEAM mudar.
+  codigoBarras String? @map("codigo_barras") @db.VarChar(40)
+  // Protocolo de autorizacao. Sem ele o DANFE nao vale para transitar — e
+  // aqui ele nunca vale, porque nao veio de orgao nenhum.
+  protocolo    String? @db.VarChar(40)
+
+  // O documento em si: XML da NF-e ou JSON do manifesto. LongText porque um
+  // XML de NF-e com varios itens passa folgado dos 64 KB do TEXT.
+  conteudo    String? @db.LongText
+  contentType String? @map("content_type") @db.VarChar(60)
+
+  // Copia do total em reais, congelada. Nao substitui o calculo em centavos
+  // de comum/calculo-financeiro.ts: serve para conferir, muito depois, que o
+  // documento e o pagamento contam a mesma historia.
+  valorTotal Decimal? @map("valor_total") @db.Decimal(12, 2)
+
+  // O que faltou nos dados e foi preenchido com marcador. Fica no banco, e
+  // nao so no log, porque a tela mostra essa lista ao usuario: documento
+  // emitido com pendencia e documento que alguem precisa olhar.
+  pendencias Json?
+
+  motivoRecusa String? @map("motivo_recusa") @db.VarChar(255)
+  tentativa    Int     @default(1)
+
+  emitidoEm    DateTime? @map("emitido_em") @db.DateTime(0)
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+
+  // Relationships
+  coleta    Coleta            @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  pagamento Pagamento?        @relation(fields: [pagamentoId], references: [id], onDelete: SetNull)
+  eventos   DocumentoEvento[]
+
+  @@index([coletaId], map: "idx_documento_coleta")
+  @@index([situacao], map: "idx_documento_situacao")
+  @@index([tipo], map: "idx_documento_tipo")
+  @@map("documento")
+}
+
+// Trilha de estados do documento.
+//
+// Existe pela mesma razao que `pagamento_evento`: `log_auditoria` esta no
+// schema e nenhuma linha do codigo escreve nele. Aqui o motivo e ainda mais
+// direto — a pergunta que alguem vai fazer sobre um documento e "por que este
+// aqui nao saiu?", e essa resposta so existe se cada transicao ficar gravada.
+// Cada evento repete a marca `simulado`, de modo que ler o historico ja diga
+// que nada foi real.
+model DocumentoEvento {
+  id          Int @id @default(autoincrement())
+  documentoId Int @map("documento_id")
+
+  // `de` e nulo no primeiro evento, quando nao havia estado anterior.
+  de   String?           @db.VarChar(20)
+  para DocumentoSituacao
+
+  // Aqui NAO se cria um enum novo, e a razao e de dominio, nao de preguica.
+  // O ator de um documento inclui 'orgao' — a SEFAZ ou a FEAM respondendo —,
+  // que nao existe e nao faz sentido em AtorPagamento. Criar um
+  // `AtorDocumento` quase igual ao `AtorPagamento`, diferindo por um valor,
+  // duplicaria o mesmo conceito em dois lugares que passariam a precisar ser
+  // mantidos em sincronia na mao. VarChar(20) custa a validacao em banco e
+  // paga com um dominio so.
+  ator     String   @db.VarChar(20)
+  atorId   Int?     @map("ator_id")
+  simulado Boolean  @default(true)
+  detalhe  String?  @db.VarChar(255)
+  criadoEm DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  // Relationships
+  documento Documento @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  @@index([documentoId, criadoEm], map: "idx_documento_evento_documento")
+  @@map("documento_evento")
+}
+
+// =============================================================
+// PEDIDO — cada compra fechada no Rota Verde
+//
+// A coleta é o ANÚNCIO: ela volta ao mercado quando uma compra é desfeita e
+// pode ser comprada de novo por outra empresa. O pedido é a COMPRA: nasce
+// quando o preço fecha (preço fixo aceito ou proposta aceita) e termina
+// concluído ou cancelado. Uma coleta pode ter vários pedidos ao longo do
+// tempo, mas só um ABERTO por vez.
+//
+// O número do pedido é o próprio `id` (sequencial, exibido como PED-000001).
+// O status é derivado do estado real da coleta, do pagamento e do frete por
+// `derivarStatus` (src/pedidos/fluxo.ts) e gravado aqui a cada mudança, com o
+// histórico em `pedido_evento`.
+// =============================================================
+
+model Pedido {
+  id                 Int       @id @default(autoincrement())
+  coletaId           Int       @map("coleta_id")
+  compradorId        Int       @map("comprador_id")
+  vendedorId         Int       @map("vendedor_id")
+  status             String    @db.VarChar(30)
+  // Como o preço fechou: preco_fixo, proposta, ou reconstituido (pedido
+  // criado depois, a partir do histórico, para compras anteriores à tabela).
+  origem             String    @db.VarChar(20)
+  // 1 enquanto aberto, NULL depois de encerrado. Com o índice único
+  // (coleta_id, aberto) o banco garante um pedido aberto por coleta, mesmo
+  // com duas requisições chegando ao mesmo tempo.
+  aberto             Boolean?  @default(true)
+  motivoEncerramento String?   @map("motivo_encerramento") @db.VarChar(255)
+  iniciadoEm         DateTime  @map("iniciado_em") @db.DateTime(0)
+  encerradoEm        DateTime? @map("encerrado_em") @db.DateTime(0)
+  criadoEm           DateTime  @default(now()) @map("criado_em") @db.DateTime(0)
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em") @db.DateTime(0)
+
+  coleta    Coleta         @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  comprador Usuario        @relation("PedidoComprador", fields: [compradorId], references: [id], onDelete: Cascade)
+  vendedor  Usuario        @relation("PedidoVendedor", fields: [vendedorId], references: [id], onDelete: Cascade)
+  eventos   PedidoEvento[]
+
+  @@unique([coletaId, aberto], map: "uq_pedido_coleta_aberto")
+  @@index([status], map: "idx_pedido_status")
+  @@index([compradorId], map: "idx_pedido_comprador")
+  @@index([vendedorId], map: "idx_pedido_vendedor")
+  @@index([iniciadoEm], map: "idx_pedido_iniciado_em")
+  @@map("pedido")
+}
+
+// Cada troca de status do pedido, na ordem em que aconteceu.
+model PedidoEvento {
+  id       Int      @id @default(autoincrement())
+  pedidoId Int      @map("pedido_id")
+  de       String?  @db.VarChar(30)
+  para     String   @db.VarChar(30)
+  detalhe  String?  @db.VarChar(255)
+  criadoEm DateTime @default(now()) @map("criado_em") @db.DateTime(0)
+
+  pedido Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@index([pedidoId, criadoEm], map: "idx_pedido_evento_pedido")
+  @@map("pedido_evento")
 }

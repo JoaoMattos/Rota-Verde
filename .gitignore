@@ -30,3 +30,7 @@ deploy-*.zip
 
 # Temp
 deploy-temp/
+
+# Pastas duplicadas/referência (não commitar)
+Rota-Verde/
+Rota-Verde-92f9fb2600c3dd6aa92f2ca22db87548db647757/

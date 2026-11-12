@@ -1,17 +1,19 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import { AppService } from './app.service';
 import { PrismaService } from './prisma/prisma.service';
+import { GeocodingService } from './geocoding/geocoding.service';
 
 @Controller()
 export class AppController {
   constructor(
     private readonly appService: AppService,
     private readonly prisma: PrismaService,
+    private readonly geocoding: GeocodingService,
   ) {}
 
   @Get()
-  getHello(): string {
-    return this.appService.getHello();
+  identificacao() {
+    return this.appService.identificacao();
   }
 
   @Get('health')
@@ -20,10 +22,24 @@ export class AppController {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       result.database = 'connected';
-    } catch (e: any) {
+    } catch {
+      // A mensagem do driver costuma trazer host e usuário do banco, então o
+      // que vai para fora é só o estado.
+      result.status = 'degraded';
       result.database = 'error';
-      result.dbError = e.message;
     }
     return result;
+  }
+
+  /**
+   * Relata qual provedor resolve um CEP e com que coordenada.
+   *
+   * Existe porque durante semanas foi impossível saber, de fora, se o servidor
+   * estava executando o código publicado e se alcançava os provedores. Sem
+   * isto, cada hipótese custava dias. Só leitura, sem efeito colateral.
+   */
+  @Get('diagnostico/cep/:cep')
+  async diagnosticoCep(@Param('cep') cep: string) {
+    return this.geocoding.diagnosticar(cep);
   }
 }

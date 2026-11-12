@@ -26,8 +26,24 @@ export class UsersService {
   }
 
   async updateProfile(id: number, data: Record<string, any>) {
-    // Remove fields that should not be updated directly
-    const { senhaHash, id: _, email, ...safeData } = data;
+    // Campos que o próprio usuário não pode alterar por esta rota.
+    //
+    // `roles` é o mais importante da lista: sem removê-lo, bastava enviar
+    // {"roles":"[\"admin\"]"} para o usuário se promover.
+    //
+    // `empresaId` também sai, pois vincularia a conta a uma empresa de
+    // terceiro; e `ativo`/`deletadoEm` são estado administrativo.
+    const {
+      senhaHash,
+      id: _,
+      email,
+      roles,
+      empresaId,
+      ativo,
+      deletadoEm,
+      criadoEm,
+      ...safeData
+    } = data;
 
     const user = await this.prisma.usuario.update({
       where: { id },

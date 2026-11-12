@@ -4,20 +4,49 @@
 
 body,
 #root {
-    background-color: #f0f2f5;
+    /* Token do design J (css/j-tokens.css): #F2F2F7 no claro, preto no escuro. */
+    background-color: var(--j-bg);
     min-height: 100vh;
 }
 
-.nav-link.active {
-    background-color: #e0f2fe;
-    color: #0c4a6e;
-    font-weight: bold;
+/* O ITEM ATIVO DO MENU LATERAL.
+ *
+ * Isto e CSS escrito a mao, nao Tailwind, e por isso ele NAO ganhou variante
+ * escura quando o tema entrou (#34). O resultado, visto pelo autor em
+ * 20/09/2026: no escuro a caixa continuava azul-clara enquanto a letra
+ * virava cinza-clara, pela variante dark:text-gray-200 do proprio link.
+ * Letra clara sobre fundo claro — o item selecionado era o unico ilegivel
+ * do menu inteiro.
+ *
+ * Por que html.dark e html:not(.dark), e nao so .nav-link.active:
+ *
+ * .nav-link.active tem especificidade 0-2-0, e a classe que o Tailwind gera
+ * para o modo escuro (.dark .dark\:text-gray-200) tem exatamente a mesma.
+ * Empate de especificidade e decidido pela ORDEM em que as folhas entram — e
+ * o Tailwind aqui e o Play CDN, que injeta um <style> em tempo de execucao.
+ * Depender dessa ordem e depender de um detalhe fora do nosso controle.
+ * Prefixar com html acrescenta um seletor de tipo, leva a especificidade a
+ * 0-2-1 e encerra a disputa nos dois temas. */
+/* Desde o design J (28/10/2026) as cores sao os tokens, que trocam sozinhos
+ * com o tema; o prefixo html continua pelo motivo acima. A moldura nova usa
+ * .j-nav-item--on (css/j-componentes.css); esta regra fica para quem ainda
+ * usar .nav-link. */
+html .nav-link.active {
+    background-color: var(--j-tint-bg);
+    color: var(--j-tint);
+    font-weight: 600;
 }
 
 /* CSS para o pop-up com imagem */
 .leaflet-popup-content-wrapper {
-    border-radius: 8px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border-radius: 16px;
+    background: var(--j-card);
+    color: var(--j-fg);
+    box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.35);
+}
+
+.leaflet-popup-tip {
+    background: var(--j-card);
 }
 
 .leaflet-popup-content {
@@ -51,8 +80,8 @@ body,
 
 .popup-label {
     font-size: 0.7rem;
-    font-weight: bold;
-    color: #6b7280;
+    font-weight: 600;
+    color: var(--j-fg-2);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     margin-bottom: 0.1rem;
@@ -60,5 +89,65 @@ body,
 
 .popup-value {
     font-size: 0.875rem;
-    color: #374151;
+    color: var(--j-fg);
 }
+
+/* ===================================================================
+   MAPA NO TEMA ESCURO
+   ===================================================================
+
+   O mapa continuava claro com o resto da tela escura — um retângulo
+   branco de tela cheia. Relatado pelo autor em 20/09/2026.
+
+   POR QUE FILTRO DE CSS E NÃO UM BASEMAP ESCURO
+
+   O basemap escuro do CARTO passou a exigir chave e carimbava
+   "API KEY REQUIRED" sobre cada tile; está registrado em
+   MapComponent.jsx. Stadia e Mapbox também pedem chave. O tile do
+   OpenStreetMap é livre e é o que o projeto usa — inverter o tile é o
+   único caminho que não introduz cadastro, chave nem custo.
+
+   `invert(1)` deixa o mapa escuro e `hue-rotate(180deg)` devolve o
+   matiz: sem ele, o azul da água vira laranja. `brightness` e
+   `contrast` tiram o branco estourado que sobra nas vias.
+
+   O FILTRO VALE SÓ PARA O PAINEL DE TILES, e isso é o ponto: aplicá-lo
+   no container inverteria também marcador, controle de zoom e popup —
+   os pinos ficariam com a cor trocada e o card sobre o mapa, ilegível.
+   No Leaflet, cada um desses vive num painel próprio.
+
+   O custo honesto: as cores do mapa não são as reais. Verde de parque
+   fica acinzentado. É aceitável para um mapa de apoio; não seria para
+   um mapa em que a cor carrega informação. */
+
+/* Contador de ofertas sobre o marcador da empresa (#35). E um tooltip
+   permanente do Leaflet; o estilo padrao dele e uma caixa branca com seta,
+   grande demais para um numero. Fica fora do painel de tiles, entao nao e
+   invertido pelo filtro do tema escuro e precisa das proprias cores. */
+.leaflet-tooltip.rv-contador-ofertas {
+    background: var(--j-tint);
+    color: var(--j-tint-ink);
+    border: 2px solid #ffffff;
+    border-radius: 9999px;
+    padding: 0 6px;
+    min-width: 22px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.leaflet-tooltip.rv-contador-ofertas::before {
+    display: none;
+}
+
+html.dark .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+/* A atribuição do OpenStreetMap e os botões de zoom ficam fora do painel
+   de tiles, então não são invertidos junto — precisam da própria cor,
+   senão viram texto escuro sobre fundo escuro. Desde o design J eles são
+   pintados pelos tokens, nos dois temas, em css/j-componentes.css. A
+   atribuição é obrigatória pela licença: não pode sumir. */
