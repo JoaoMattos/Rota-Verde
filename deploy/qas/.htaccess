@@ -1,8 +1,5 @@
-# Rota Verde - QAS (Protegido com senha)
-AuthType Basic
-AuthName "Rota Verde - Ambiente de Homologação (QAS)"
-AuthUserFile /home/.htpasswd
-Require valid-user
+# Rota Verde - QAS
+# Sem senha de acesso (autenticação básica retirada em 18/11/2026).
 
 # Impede listagem de diretórios
 Options -Indexes
