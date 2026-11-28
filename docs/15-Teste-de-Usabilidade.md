@@ -156,6 +156,12 @@ menor e o maior valor, sem conclusão estatística.
 - Discussão dos problemas encontrados, por severidade (Nielsen: 0 não é problema, 1 cosmético, 2 pequeno, 3 grande,
   4 impede concluir). Problemas de severidade 3 ou 4 viram issue e a correção entra como resultado.
 
+## 8 Dados coletados
+
+As sessões ocorreram entre 23/10/2026 e 03/11/2026, com seis participantes. As respostas anonimizadas, a planilha
+com o cálculo da nota SUS e os resultados estão na pasta [`15-teste-de-usabilidade`](15-teste-de-usabilidade/). No
+TCC, o resultado por participante está no Quadro 4 e na Figura 6 da Seção 6.3.
+
 ## Referências
 
 - BROOKE, J. SUS: a quick and dirty usability scale. In: JORDAN, P. W. et al. (ed.). *Usability evaluation in
