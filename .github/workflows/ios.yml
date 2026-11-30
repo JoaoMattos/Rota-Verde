@@ -1,0 +1,209 @@
+name: App mobile (compilação iOS)
+
+# Confere se o aplicativo Flutter de `mobile/` compila para iOS num Mac do
+# GitHub (o projeto é desenvolvido no Windows, onde não dá para compilar iOS).
+# Compila em release SEM assinatura: não gera nada instalável, não usa segredo
+# e não publica nada.
+#
+# Três compilações independentes:
+#   - "projeto": o projeto como está no git (IPHONEOS_DEPLOYMENT_TARGET = 14.0);
+#   - "13.0" e "12.0": o mesmo projeto com o alvo mínimo baixado só nesta
+#     máquina, para saber qual é o menor iOS que compila de verdade. Essas duas
+#     podem falhar sem marcar a execução como falha.
+#
+# O fim do registro da compilação e um relatório das versões mínimas (Runner,
+# Podfile gerado, cada plugin, cada pod, binário final) saem como anotações,
+# que dá para ler pela API pública do GitHub sem login.
+on:
+  push:
+    branches: [ci/ios]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compilar:
+    name: iOS (alvo ${{ matrix.alvo }})
+    runs-on: macos-latest
+    timeout-minutes: 50
+    continue-on-error: ${{ matrix.alvo != 'projeto' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        alvo: ['projeto', '13.0', '12.0']
+    env:
+      ALVO: ${{ matrix.alvo }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ferramenta de anotações
+        run: |
+          cat > "$RUNNER_TEMP/anotar.sh" <<'FIM'
+          #!/usr/bin/env bash
+          # uso: anotar.sh NIVEL TITULO ARQUIVO [LINHAS_POR_LOTE] [MAX_LOTES]
+          # Publica o fim do ARQUIVO como anotações (no máximo 10 por passo).
+          nivel="$1"; titulo="$2"; arq="$3"; por="${4:-30}"; max="${5:-10}"
+          if [ ! -s "$arq" ]; then echo "::$nivel title=$titulo::(vazio)"; exit 0; fi
+          total=$(wc -l < "$arq" | tr -d ' ')
+          lotes=$(( (total + por - 1) / por ))
+          inicio=1
+          if [ "$lotes" -gt "$max" ]; then inicio=$(( total - por * max + 1 )); lotes=$max; fi
+          for ((i = 0; i < lotes; i++)); do
+            de=$(( inicio + i * por )); ate=$(( de + por - 1 ))
+            msg=$(sed -n "${de},${ate}p" "$arq" | perl -pe 's/\e\[[0-9;?]*[A-Za-z]//g; s/\r//g; $_ = substr($_, 0, 400) . "\n" if length($_) > 401; s/%/%25/g; s/\n/%0A/g')
+            echo "::$nivel title=$titulo - parte $((i + 1)) de $lotes - linhas $de a $ate de $total::$msg"
+          done
+          FIM
+          chmod +x "$RUNNER_TEMP/anotar.sh"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.4'
+          channel: stable
+          cache: true
+
+      - name: Versões das ferramentas
+        run: |
+          {
+            echo "alvo pedido: $ALVO"
+            flutter --version
+            echo "---"
+            xcodebuild -version
+            echo "xcode-select: $(xcode-select -p)"
+            echo "macOS: $(sw_vers -productVersion)"
+            echo "CocoaPods: $(pod --version 2>/dev/null || echo ausente)"
+            echo "Swift Package Manager no Flutter: $(flutter config --list 2>/dev/null | grep -i swift || echo 'padrão')"
+          } 2>&1 | tee "$RUNNER_TEMP/versoes.txt"
+          "$RUNNER_TEMP/anotar.sh" notice "Versões (alvo $ALVO)" "$RUNNER_TEMP/versoes.txt" 40 1
+
+      - name: Dependências
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Baixar o alvo mínimo do Runner para ${{ matrix.alvo }}
+        if: matrix.alvo != 'projeto'
+        working-directory: mobile
+        run: |
+          sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = ${ALVO};/" ios/Runner.xcodeproj/project.pbxproj
+          grep -n "IPHONEOS_DEPLOYMENT_TARGET" ios/Runner.xcodeproj/project.pbxproj
+
+      - name: Compilar para iOS (release, sem assinatura)
+        id: compilacao
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          grep "IPHONEOS_DEPLOYMENT_TARGET" ios/Runner.xcodeproj/project.pbxproj | sort | uniq -c > "$RUNNER_TEMP/alvo-antes.txt"
+          flutter build ios --release --no-codesign 2>&1 | tee "$RUNNER_TEMP/compilacao-ios.log"
+
+      - name: Relatório das versões mínimas
+        if: always()
+        working-directory: mobile
+        run: |
+          set +e
+          {
+            echo "===== alvo pedido nesta compilação: $ALVO (resultado: ${{ steps.compilacao.outcome }})"
+            echo "===== Runner: IPHONEOS_DEPLOYMENT_TARGET antes da compilação"
+            cat "$RUNNER_TEMP/alvo-antes.txt"
+            echo "===== Runner: IPHONEOS_DEPLOYMENT_TARGET depois (o Flutter migra 12.0 e menores para o mínimo dele)"
+            grep "IPHONEOS_DEPLOYMENT_TARGET" ios/Runner.xcodeproj/project.pbxproj | sort | uniq -c
+            echo "===== Mínimo de iOS do próprio Flutter (flutter_tools, darwin.dart)"
+            grep -n "ios => Version" "$FLUTTER_ROOT/packages/flutter_tools/lib/src/darwin/darwin.dart"
+            echo "===== Flutter.xcframework (motor ios-release): MinimumOSVersion"
+            for p in "$FLUTTER_ROOT"/bin/cache/artifacts/engine/ios-release/Flutter.xcframework/*/Flutter.framework/Info.plist; do
+              echo "$(basename "$(dirname "$(dirname "$p")")"): $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$p" 2>/dev/null)"
+            done
+            echo "===== Podfile gerado: linhas de plataforma"
+            if [ -f ios/Podfile ]; then grep -n -E "platform|use_frameworks|use_modular" ios/Podfile; else echo "(sem Podfile: nenhum plugin precisou de CocoaPods)"; fi
+            echo "===== xcconfig do Runner (o Flutter inclui os do Pods quando há Podfile)"
+            head -5 ios/Flutter/Debug.xcconfig ios/Flutter/Release.xcconfig
+            echo "===== Podfile.lock (PODS)"
+            if [ -f ios/Podfile.lock ]; then sed -n '/^PODS:/,/^DEPENDENCIES:/p' ios/Podfile.lock | grep -v '^DEPENDENCIES:'; else echo "(sem Podfile.lock)"; fi
+            echo "===== Pods: IPHONEOS_DEPLOYMENT_TARGET de cada alvo do projeto Pods"
+            if [ -d ios/Pods/Pods.xcodeproj ]; then
+              xcodebuild -project ios/Pods/Pods.xcodeproj -showBuildSettings -alltargets -configuration Release 2>/dev/null \
+                | awk '/Build settings for action build and target/{t=$NF} /^ *IPHONEOS_DEPLOYMENT_TARGET = /{print t": "$3}' | sort -u
+            else echo "(sem projeto Pods)"; fi
+            echo "===== Pods binários (xcframework): MinimumOSVersion"
+            if [ -d ios/Pods ]; then
+              find ios/Pods -path '*ios-arm64/*.framework/Info.plist' -not -path '*simulator*' 2>/dev/null | while read -r p; do
+                echo "$p: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$p" 2>/dev/null)"
+              done
+            fi
+            echo "===== Plugins iOS: mínimo declarado (Package.swift do SwiftPM e .podspec do CocoaPods)"
+            python3 - <<'PY'
+          import glob, json, os, re
+          d = json.load(open('.flutter-plugins-dependencies', encoding='utf-8'))
+          for p in d['plugins'].get('ios', []):
+              nome, cam = p['name'], p['path']
+              partes = []
+              for f in sorted(glob.glob(os.path.join(cam, 'ios', '**', 'Package.swift'), recursive=True)
+                              + glob.glob(os.path.join(cam, 'darwin', '**', 'Package.swift'), recursive=True)):
+                  t = open(f, encoding='utf-8').read()
+                  partes.append('SwiftPM ' + ', '.join(re.findall(r'\.iOS\([^)]*\)', t)))
+              for f in sorted(glob.glob(os.path.join(cam, 'ios', '*.podspec'))
+                              + glob.glob(os.path.join(cam, 'darwin', '*.podspec'))):
+                  t = open(f, encoding='utf-8').read()
+                  plat = re.findall(r"^\s*s\.(?:platform\s*=\s*:ios,\s*|ios\.deployment_target\s*=\s*)(\S+)", t, re.M)
+                  deps = re.findall(r"^\s*s\.(?:ios\.)?dependency\s+(.+)$", t, re.M)
+                  partes.append('podspec iOS ' + ','.join(plat) + ' / depende de ' + '; '.join(deps))
+              if not partes:
+                  partes = ['sem código nativo para iOS (Dart puro ou FFI)']
+              print(f"{os.path.basename(cam)}: " + ' | '.join(partes))
+          PY
+            echo "===== SwiftPM: pacote gerado pelo Flutter"
+            f=ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift
+            if [ -f "$f" ]; then grep -n -E "\.iOS\(|\.package\(|name:" "$f"; else echo "(não gerado)"; fi
+            echo "===== SwiftPM: pacotes remotos baixados"
+            find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 6 -path '*SourcePackages/checkouts/*/Package.swift' 2>/dev/null | while read -r f; do
+              echo "$(basename "$(dirname "$f")"): $(grep -o -E '\.iOS\([^)]*\)' "$f" | tr '\n' ' ')"
+            done
+            echo "===== Binário final (build/ios/iphoneos/Runner.app)"
+            app=build/ios/iphoneos/Runner.app
+            if [ -d "$app" ]; then
+              echo "Info.plist MinimumOSVersion: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
+              echo "Runner (LC_BUILD_VERSION): $(xcrun vtool -show-build "$app/Runner" 2>/dev/null | grep -E 'minos|sdk' | tr -s ' ' | tr '\n' ' ')"
+              for fw in "$app"/Frameworks/*.framework; do
+                echo "$(basename "$fw"): MinimumOSVersion $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$fw/Info.plist" 2>/dev/null)"
+              done
+              du -sh "$app"
+            else
+              echo "(não gerado: a compilação não chegou ao fim)"
+            fi
+          } > "$RUNNER_TEMP/relatorio-ios.txt" 2>&1
+          cat "$RUNNER_TEMP/relatorio-ios.txt"
+          "$RUNNER_TEMP/anotar.sh" notice "Relatório (alvo $ALVO)" "$RUNNER_TEMP/relatorio-ios.txt" 30 10
+
+      - name: Fim do registro da compilação
+        if: always()
+        run: |
+          if [ "${{ steps.compilacao.outcome }}" = "success" ]; then
+            tail -n 60 "$RUNNER_TEMP/compilacao-ios.log" > "$RUNNER_TEMP/fim.txt"
+            "$RUNNER_TEMP/anotar.sh" notice "Compilou (alvo $ALVO)" "$RUNNER_TEMP/fim.txt" 30 2
+          else
+            "$RUNNER_TEMP/anotar.sh" error "Falhou (alvo $ALVO)" "$RUNNER_TEMP/compilacao-ios.log" 30 10
+          fi
+
+      - name: Linhas de erro e de alvo mínimo no registro
+        if: always()
+        run: |
+          grep -n -i -E "error|requires minimum|minimum deployment|higher minimum|deployment target|not compatible|platform :ios|IPHONEOS_DEPLOYMENT_TARGET" "$RUNNER_TEMP/compilacao-ios.log" \
+            | grep -v -E "^[0-9]+:[[:space:]]*$" | head -n 300 > "$RUNNER_TEMP/erros.txt" || true
+          "$RUNNER_TEMP/anotar.sh" warning "Linhas filtradas (alvo $ALVO)" "$RUNNER_TEMP/erros.txt" 30 10
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registro-ios-alvo-${{ matrix.alvo }}
+          path: |
+            ${{ runner.temp }}/compilacao-ios.log
+            ${{ runner.temp }}/relatorio-ios.txt
+            mobile/ios/Podfile
+            mobile/ios/Podfile.lock
+          if-no-files-found: ignore
+          retention-days: 14
