@@ -222,6 +222,25 @@ describe('PagamentosService', () => {
     expect(notificacoes.map((n) => n.tipo)).toContain('pagamento_confirmado');
   });
 
+  // "Quem faz o transporte?" (30/11/2026). A regra do dinheiro é a de sempre;
+  // o que este teste trava é a outra metade da decisão do autor: só a
+  // transportadora abre solicitação para terceiros. No modo do vendedor o
+  // frete entra no total, mas card de frete não nasce.
+  it.each([
+    ['retirada', 505, false], // comprador com transporte próprio
+    ['entrega_gerador', 585, false], // o vendedor entrega
+    ['terceirizada', 585, true], // transportadora (terceiro, ou comprador sem transporte)
+  ])('modalidade %s: total %d, solicitação a transportadora = %s', async (tipo, total, abreCard) => {
+    coleta = novaColeta({ tipoLogistica: tipo });
+
+    const p = await service.criar(1, 20, { meio: 'credito', cartaoTeste: 'aprovado' });
+
+    expect(p.situacao).toBe('em_custodia');
+    expect(p.valorTotal).toBe(total);
+    if (abreCard) expect(compras.criarCardTransporte).toHaveBeenCalledWith(1, 20);
+    else expect(compras.criarCardTransporte).not.toHaveBeenCalled();
+  });
+
   it('cartão recusado grava o motivo e não entra em custódia', async () => {
     const p = await service.criar(1, 20, {
       meio: 'credito',
