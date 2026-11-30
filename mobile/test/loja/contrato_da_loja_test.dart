@@ -11,7 +11,11 @@ import 'package:rota_verde/core/config/env.dart';
 ///
 /// Rodam na pasta `mobile/` (onde o `flutter test` roda).
 void main() {
-  String ler(String caminho) => File(caminho).readAsStringSync();
+  /// Sem o `\r` do fim de linha: num clone do Windows com `core.autocrlf`
+  /// ligado as fichas chegam com CRLF, e as expressões abaixo (que procuram
+  /// `\n`) deixavam de achar as seções — três falhas que não eram do texto.
+  String ler(String caminho) =>
+      File(caminho).readAsStringSync().replaceAll('\r\n', '\n');
 
   /// O XML sem os comentários (os do manifesto citam permissões que o app NÃO
   /// pede, para explicar por quê).
