@@ -135,8 +135,12 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
         }
     };
 
-    const formatDate = (d) => new Date(d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
-    const formatTime = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    // Dia e hora da janela são gravados como o vendedor digitou, sem fuso, e
+    // chegam do servidor como se fossem UTC. Lidos em UTC, como o app lê
+    // (janela.dart) e como A Minha Rota mostra; no fuso do navegador a janela
+    // das 08:00 aparecia às 05:00, e a do dia 30 no dia 29.
+    const formatDate = (d) => new Date(d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' });
+    const formatTime = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
     const formatReais = (v) => Number(v || 0).toFixed(2).replace('.', ',');
 
     // As modalidades chegam como lista, mas o backend guarda JSON e em algum
@@ -149,12 +153,25 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
     };
 
     const modalidades = parseLista(coleta.modalidades_entrega);
+    // Quem faz o transporte nas janelas do anúncio (regra de 30/11/2026). Vazio
+    // em servidor antigo: aí vale a lista de modalidades, como antes.
+    const modosDoCard = parseLista(coleta.modos_transporte).filter(m => INFO_DO_MODO[m]);
     const temFrete = coleta.preco_frete !== null && coleta.preco_frete !== undefined && coleta.preco_frete !== '';
+
+    // O total do comprador na modalidade, como o servidor calculou (prévia).
+    const previa = (tipo) => (coleta.previa_fechamento && tipo ? coleta.previa_fechamento[tipo] : null) || null;
+
+    // O que dizer de cada modo a quem compra, na lista de horários.
+    const ROTULO_DO_MODO_PARA_COMPRADOR = {
+        terceiro: '🚚 Transportadora',
+        comprador: '🚗 Você decide: busca ou transportadora',
+        vendedor: '📦 O vendedor entrega'
+    };
 
     // O comprador precisa saber do frete ANTES de comprar: ele muda o total e a
     // escolha da modalidade so acontece depois, em Minhas Compras.
     const ROTULO_MODALIDADE = {
-        retirada: { icone: '🚗', titulo: 'Você retira no local', detalhe: 'Sem frete.' },
+        retirada: { icone: '🚗', titulo: 'Você busca (transporte próprio)', detalhe: 'Sem frete.' },
         entrega_gerador: { icone: '📦', titulo: 'O vendedor entrega', detalhe: 'O frete acima entra no total.' },
         terceirizada: { icone: '🚚', titulo: 'Transportadora', detalhe: 'O frete acima entra no total.' }
     };
@@ -237,12 +254,28 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                             R$ {formatReais(coleta.preco_frete)}
                                         </p>
                                         <p className="text-xs text-j-fg2 mt-0.5">
-                                            Valor definido pelo vendedor. Só é cobrado se o material for
-                                            entregue ou transportado.
+                                            Calculado no cadastro e confirmado pelo vendedor. Só fica fora do
+                                            total quando você busca o material com transporte próprio.
                                         </p>
                                     </div>
                                 )}
-                                {modalidades.length > 0 && (
+                                {modosDoCard.length > 0 && (
+                                    <div>
+                                        <p className="j-label text-j-fg2">Quem faz o transporte</p>
+                                        <div className="space-y-1 mt-1">
+                                            {modosDoCard.map(m => (
+                                                <div key={m} className="text-sm text-j-fg">
+                                                    <span className="font-medium">{ROTULO_DO_MODO_PARA_COMPRADOR[m]}</span>
+                                                    <span className="block text-xs text-j-fg2">{INFO_DO_MODO[m].compra}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        {modosDoCard.length > 1 && (
+                                            <p className="text-xs text-j-fg2 mt-1">Depende do horário que você escolher.</p>
+                                        )}
+                                    </div>
+                                )}
+                                {modosDoCard.length === 0 && modalidades.length > 0 && (
                                     <div>
                                         <p className="j-label text-j-fg2">Como o material sai</p>
                                         <div className="space-y-1 mt-1">
@@ -340,6 +373,10 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                     <i className="fas fa-clock text-j-warn text-4xl mb-3"></i>
                                     <h4 className="font-bold text-j-fg text-lg">Aguardando vendedor</h4>
                                     <p className="text-sm text-j-fg2 mt-2">Você será notificado quando o vendedor responder.</p>
+                                    <p className="text-xs text-j-fg2 mt-1">
+                                        Se ele sugerir outro valor, você aceita, recusa ou responde em
+                                        <span className="font-semibold"> Minhas Compras</span>.
+                                    </p>
                                 </div>
                             )}
 
@@ -367,10 +404,15 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                         <div className="space-y-2 max-h-52 overflow-y-auto">
                                             {disponibilidades.map(slot => {
                                                 const tipos = Array.isArray(slot.tiposLogistica) ? slot.tiposLogistica : JSON.parse(slot.tiposLogistica || '["retirada"]');
+                                                const modo = modoExatoDoTransporte(tipos);
                                                 return (
                                                     <button key={slot.id} onClick={() => { setSelectedSlot(slot); setTipoEscolhido(null); }} className={`w-full p-3 border rounded-xl text-left text-sm ${selectedSlot?.id === slot.id ? 'border-j-tint bg-j-tint-bg ' : 'hover:bg-j-card border-j-sep '}`}>
                                                         <span className="font-medium">{formatDate(slot.dia)} • {formatTime(slot.horaInicio)} - {formatTime(slot.horaFim)}</span>
-                                                        <div className="flex gap-1 mt-1">{tipos.map(t => <span key={t} className="bg-j-card border px-2 py-0.5 rounded text-xs">{t === 'retirada' ? '🚗 Retirada' : t === 'entrega_gerador' ? '📦 Entrega' : '🚚 Transportadora'}</span>)}</div>
+                                                        <div className="flex gap-1 mt-1">
+                                                            {modo
+                                                                ? <span className="bg-j-card border px-2 py-0.5 rounded text-xs">{ROTULO_DO_MODO_PARA_COMPRADOR[modo]}</span>
+                                                                : tipos.map(t => <span key={t} className="bg-j-card border px-2 py-0.5 rounded text-xs">{t === 'retirada' ? '🚗 Retirada' : t === 'entrega_gerador' ? '📦 Entrega' : '🚚 Transportadora'}</span>)}
+                                                        </div>
                                                     </button>
                                                 );
                                             })}
@@ -381,7 +423,56 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                         oferece uma só, não há pergunta: mostrar
                                         um seletor de opção única é fabricar
                                         trabalho para o usuário. */}
-                                    {selectedSlot && tiposDoSlot(selectedSlot).length > 1 && (
+                                    {/* Janela na regra de "Quem faz o transporte?"
+                                        (30/11/2026). No modo do comprador a única
+                                        pergunta é se ele tem transporte próprio; nos
+                                        outros dois não há escolha, só a frase de quem
+                                        leva. O total vem da prévia do servidor e muda
+                                        na hora com a resposta. */}
+                                    {selectedSlot && modoExatoDoTransporte(tiposDoSlot(selectedSlot)) && (() => {
+                                        const modo = modoExatoDoTransporte(tiposDoSlot(selectedSlot));
+                                        const tipo = modo === 'comprador' ? tipoEscolhido : TIPOS_DO_MODO[modo][0];
+                                        const conta = previa(tipo);
+                                        return (
+                                            <div className="mt-3 space-y-3">
+                                                {modo === 'comprador' ? (
+                                                    <div>
+                                                        <p className="text-xs font-semibold text-j-fg2 mb-1">Você tem transporte próprio?</p>
+                                                        <JSegmented
+                                                            rotulo="Você tem transporte próprio?"
+                                                            valor={tipoEscolhido}
+                                                            onChange={setTipoEscolhido}
+                                                            opcoes={[
+                                                                { valor: 'retirada', rotulo: 'Sim, eu busco' },
+                                                                { valor: 'terceirizada', rotulo: 'Não, quero transportadora' }
+                                                            ]}
+                                                        />
+                                                        <p className="text-xs text-j-fg2 mt-1">
+                                                            {tipoEscolhido === 'retirada'
+                                                                ? 'Você busca no endereço do vendedor. O frete não entra no total.'
+                                                                : tipoEscolhido === 'terceirizada'
+                                                                    ? 'Depois do pagamento, a solicitação vai para as transportadoras. O frete entra no total.'
+                                                                    : 'Responda para ver o total.'}
+                                                        </p>
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-sm text-j-fg">{INFO_DO_MODO[modo].compra}</p>
+                                                )}
+                                                {conta && (
+                                                    <div className="bg-j-card rounded-xl p-3">
+                                                        <JKeyValues itens={[
+                                                            ['Material', reaisJ(conta.valorMaterial)],
+                                                            ['Frete', Number(conta.freteCobrado) > 0 ? reaisJ(conta.freteCobrado) : 'sem frete'],
+                                                            ['Taxa da plataforma', reaisJ(conta.comissaoComprador)],
+                                                            ['Total', <span className="j-total">{reaisJ(conta.totalComprador)}</span>]
+                                                        ]} />
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
+
+                                    {selectedSlot && !modoExatoDoTransporte(tiposDoSlot(selectedSlot)) && tiposDoSlot(selectedSlot).length > 1 && (
                                         <div className="mt-3">
                                             <p className="text-xs font-semibold text-j-fg2 mb-1">Como o material sai?</p>
                                             <div className="space-y-1">

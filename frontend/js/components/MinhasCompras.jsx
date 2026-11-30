@@ -54,6 +54,97 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
 
     const [pagando, setPagando] = useState(null);
 
+    // Negociações (RF29). As propostas do comprador vêm à parte, de
+    // /compras/minhas-propostas: enquanto o vendedor não aceita, o comprador
+    // ainda não está gravado na coleta, e a proposta não aparecia em lugar
+    // nenhum desta tela. Cada proposta traz a contraproposta do vendedor
+    // aninhada (`contraproposta`), quando houver.
+    const [propostas, setPropostas] = useState([]);
+    const [maxRodadas, setMaxRodadas] = useState(5);
+    const [agindoNaNegociacao, setAgindoNaNegociacao] = useState(null);
+    const [novaPropostaPara, setNovaPropostaPara] = useState(null);
+    const [rodadasAbertas, setRodadasAbertas] = useState({});
+    const [versaoPropostas, setVersaoPropostas] = useState(0);
+
+    useEffect(() => {
+        if (!fakeApi || typeof fakeApi.getMinhasPropostas !== 'function') return undefined;
+        let cancelado = false;
+        fakeApi.getMinhasPropostas()
+            .then(resposta => {
+                if (cancelado) return;
+                setPropostas((resposta && (resposta.data || resposta)) || []);
+                if (resposta && resposta.maxRodadas) setMaxRodadas(resposta.maxRodadas);
+            })
+            .catch(() => { /* a lista de compras continua valendo sem as negociações */ });
+        return () => { cancelado = true; };
+    }, [atualizadoEm, versaoPropostas]);
+
+    // Uma negociação por anúncio: a proposta mais recente de cada um. As mais
+    // antigas da mesma cadeia aparecem no histórico de rodadas.
+    const negociacoes = (() => {
+        const porColeta = {};
+        (Array.isArray(propostas) ? propostas : []).forEach(p => {
+            const chave = p.coletaId || (p.coleta && p.coleta.id);
+            const atual = porColeta[chave];
+            if (!atual || new Date(p.criadoEm) > new Date(atual.criadoEm)) porColeta[chave] = p;
+        });
+        const abertas = (p) => (p.contraproposta && p.contraproposta.status === 'pendente') || p.status === 'pendente';
+        return Object.keys(porColeta).map(k => porColeta[k])
+            .sort((a, b) => (abertas(b) ? 1 : 0) - (abertas(a) ? 1 : 0) || new Date(b.criadoEm) - new Date(a.criadoEm));
+    })();
+
+    // Em que pé está a negociação, dito do lado do comprador.
+    const situacaoDaNegociacao = (p) => {
+        const c = p.contraproposta;
+        if (c && c.status === 'pendente') return { tom: 'info', texto: 'O vendedor sugeriu outro valor' };
+        if (c && c.status === 'aceita') return { tom: 'ok', texto: 'Você aceitou a contraproposta' };
+        if (c && c.status === 'recusada') return { tom: 'bad', texto: 'Você recusou a contraproposta' };
+        if (c && c.status === 'expirada') return { tom: 'neutral', texto: 'A contraproposta expirou' };
+        if (c && c.status === 'contra_proposta') return { tom: 'info', texto: 'Você respondeu com outro valor' };
+        const porStatus = {
+            pendente: { tom: 'warn', texto: 'Aguardando o vendedor' },
+            aceita: { tom: 'ok', texto: 'Proposta aceita' },
+            recusada: { tom: 'bad', texto: 'Proposta recusada' },
+            expirada: { tom: 'neutral', texto: 'Proposta expirada' },
+            contra_proposta: { tom: 'info', texto: 'O vendedor sugeriu outro valor' }
+        };
+        return porStatus[p.status] || { tom: 'neutral', texto: p.status };
+    };
+
+    const responderContraproposta = async (proposta, aceitar) => {
+        const contra = proposta.contraproposta;
+        const pergunta = aceitar
+            ? `Aceitar ${reaisJ(contra.valorProposto)}? A compra fecha com você por esse valor e o próximo passo é escolher a data.`
+            : 'Recusar a contraproposta? A negociação termina aqui.';
+        if (!confirm(pergunta)) return;
+        setAgindoNaNegociacao(contra.id);
+        try {
+            if (aceitar) await fakeApi.aceitarNegociacao(contra.id);
+            else await fakeApi.recusarNegociacao(contra.id);
+            window.showToast && window.showToast(aceitar
+                ? { type: 'success', title: 'Contraproposta aceita!', message: 'Escolha a data e o horário no card do resíduo, no mapa.' }
+                : { type: 'warning', title: 'Contraproposta recusada', message: 'O vendedor foi avisado.' });
+            setVersaoPropostas(v => v + 1);
+            if (onAtualizar) onAtualizar();
+        } catch (err) {
+            window.showToast && window.showToast({ type: 'error', title: 'Erro', message: err.message });
+        } finally {
+            setAgindoNaNegociacao(null);
+        }
+    };
+
+    // Nova proposta em resposta à contraproposta: a rodada seguinte, do
+    // comprador, ligada à contraproposta pelo servidor.
+    const enviarNovaProposta = async (valor, justificativa) => {
+        const proposta = novaPropostaPara;
+        const coletaId = proposta.coletaId || (proposta.coleta && proposta.coleta.id);
+        await fakeApi.contrapropor(coletaId, proposta.contraproposta.id, valor, justificativa);
+        setNovaPropostaPara(null);
+        window.showToast && window.showToast({ type: 'success', title: 'Proposta enviada', message: 'Aguarde a resposta do vendedor.' });
+        setVersaoPropostas(v => v + 1);
+        if (onAtualizar) onAtualizar();
+    };
+
     // Só formata o que o servidor mandou.
     const emReais = (valor) => {
         if (valor === null || valor === undefined || valor === '') return null;
@@ -276,7 +367,11 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
 
     const abrirEscolhaTransporte = (coletaId) => {
         setEscolhendoTransporte(coletaId);
-        setTipoEscolhido(null);
+        // Nos modos de transportadora e de vendedor só existe uma modalidade:
+        // já vem escolhida, e a tela só diz quem leva.
+        const compra = minhasCompras.filter(c => c.collection_id === coletaId)[0];
+        const modo = compra ? modoDaCompra(compra) : null;
+        setTipoEscolhido(modo && modo !== 'comprador' ? TIPOS_DO_MODO[modo][0] : null);
         setErroLogistica('');
     };
 
@@ -353,22 +448,36 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
     const INFO_MODALIDADE = {
         retirada: {
             icone: '🚗',
-            label: 'Eu retiro no local',
-            desc: 'Você busca o material no endereço do vendedor.',
+            label: 'Você busca (transporte próprio)',
+            desc: 'Você busca o material no endereço do vendedor, com transporte próprio.',
             temFrete: false
         },
         entrega_gerador: {
             icone: '📦',
             label: 'O vendedor entrega',
-            desc: 'O vendedor leva o material até o seu endereço.',
+            desc: 'O vendedor leva o material até o seu endereço, com transporte próprio.',
             temFrete: true
         },
         terceirizada: {
             icone: '🚚',
             label: 'Transportadora',
-            desc: 'Uma transportadora da região faz o transporte.',
+            desc: 'Uma transportadora parceira da região faz o transporte.',
             temFrete: true
         }
+    };
+
+    // Quem faz o transporte nesta compra, quando o anúncio tem um modo só
+    // (com mais de um, a janela reservada é que decide, e a tela fica com a
+    // lista de antes). Servidor antigo não manda os modos: nulo.
+    const modoDaCompra = (compra) => {
+        const modos = compra.modos_transporte || [];
+        return modos.length === 1 ? modos[0] : null;
+    };
+
+    // O total que o servidor calculou para a modalidade (prévia), ou nulo.
+    const totalPrevisto = (compra, tipo) => {
+        const previa = compra.previa_fechamento;
+        return previa && tipo && previa[tipo] ? previa[tipo] : null;
     };
 
     const PASSOS_TOTAIS = 6;
@@ -471,6 +580,98 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                 ))}
             </div>
 
+            {/* Negociações (RF29): propostas, contrapropostas e as rodadas. */}
+            {(filtroStatus === 'todos' || filtroStatus === 'negociando') && negociacoes.length > 0 && (
+                <div className="mb-6">
+                    <h3 className="text-lg font-semibold mb-1 text-j-fg">Propostas e contrapropostas</h3>
+                    <p className="text-sm text-j-fg2 mb-3">
+                        A negociação vai em rodadas, até {maxRodadas}. Quando o vendedor sugere outro valor,
+                        você aceita, recusa ou responde com outra proposta; na última rodada só cabe aceitar ou recusar.
+                    </p>
+                    <div className="space-y-3">
+                        {negociacoes.map(p => {
+                            const situacao = situacaoDaNegociacao(p);
+                            const contra = p.contraproposta;
+                            const contraAberta = contra && contra.status === 'pendente';
+                            const materiais = ((p.coleta && p.coleta.materiais) || []).map(m => m.descricao).join(', ') || 'Resíduo';
+                            return (
+                                <Card key={p.id} className={contraAberta ? 'border-l-4 border-l-j-blue' : ''}>
+                                    <div className="flex justify-between items-start gap-3 flex-wrap">
+                                        <div className="flex-1 min-w-0">
+                                            <p className="font-semibold text-j-fg">{materiais}</p>
+                                            <p className="text-sm text-j-fg2">
+                                                {(p.coleta && p.coleta.gerador && p.coleta.gerador.nomeCompleto) || 'Vendedor'}
+                                                {p.coleta && p.coleta.enderecoOrigem ? ' · ' + p.coleta.enderecoOrigem : ''}
+                                            </p>
+                                            <p className="text-sm text-j-fg mt-1">
+                                                Sua proposta: <strong>{reaisJ(p.valorProposto)}</strong>
+                                                <span className="text-xs text-j-fg2"> · rodada {p.rodada} de {maxRodadas}</span>
+                                            </p>
+                                        </div>
+                                        <JPill tom={situacao.tom}>{situacao.texto}</JPill>
+                                    </div>
+
+                                    {contraAberta && (
+                                        <div className="mt-3 pt-3 border-t space-y-3">
+                                            <JBanner tom="info" titulo={'O vendedor sugeriu ' + reaisJ(contra.valorProposto)}>
+                                                {contra.justificativa ? '“' + contra.justificativa + '” · ' : ''}
+                                                Responda até {dataHoraCurtaJ(contra.expiraEm)}.
+                                                {contra.rodada >= maxRodadas ? ' É a última rodada: só cabe aceitar ou recusar.' : ''}
+                                            </JBanner>
+                                            <div className="flex gap-2 flex-wrap">
+                                                <JButton tamanho="md" icone="check" carregando={agindoNaNegociacao === contra.id}
+                                                    onClick={() => responderContraproposta(p, true)}>
+                                                    Aceitar {reaisJ(contra.valorProposto)}
+                                                </JButton>
+                                                {contra.rodada < maxRodadas && (
+                                                    <JButton tamanho="md" tipo="tonal" icone="swap_horiz"
+                                                        disabled={agindoNaNegociacao === contra.id}
+                                                        onClick={() => setNovaPropostaPara(p)}>
+                                                        Nova proposta
+                                                    </JButton>
+                                                )}
+                                                <JButton tamanho="md" tipo="alt" icone="close"
+                                                    disabled={agindoNaNegociacao === contra.id}
+                                                    onClick={() => responderContraproposta(p, false)}>
+                                                    Recusar
+                                                </JButton>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {(p.rodada > 1 || contra) && (
+                                        <div className="mt-3 pt-3 border-t">
+                                            <button type="button"
+                                                onClick={() => setRodadasAbertas(a => ({ ...a, [p.id]: !a[p.id] }))}
+                                                className="text-sm text-j-blue hover:underline inline-flex items-center gap-1">
+                                                <JIcon nome={rodadasAbertas[p.id] ? 'expand_less' : 'history'} style={{ fontSize: '1.1rem' }} />
+                                                {rodadasAbertas[p.id] ? 'Esconder as rodadas' : 'Ver as rodadas da negociação'}
+                                            </button>
+                                            {rodadasAbertas[p.id] && (
+                                                <div className="mt-2">
+                                                    <RodadasDaNegociacao negociacaoId={p.id} eu="comprador" atualizadoEm={versaoPropostas} />
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </Card>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {novaPropostaPara && (
+                <FolhaDeValorJ
+                    titulo="Nova proposta"
+                    subtitulo={'O vendedor sugeriu ' + reaisJ(novaPropostaPara.contraproposta.valorProposto) +
+                        '. Esta será a rodada ' + (novaPropostaPara.contraproposta.rodada + 1) + ' de ' + maxRodadas + '.'}
+                    rotuloBotao="Enviar proposta"
+                    onEnviar={enviarNovaProposta}
+                    onFechar={() => setNovaPropostaPara(null)}
+                />
+            )}
+
             {/* Lista de compras */}
             {comprasFiltradas.length === 0 ? (
                 <Card className="text-center text-j-fg2 py-8">
@@ -518,9 +719,11 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                             <p className="text-lg font-bold text-j-tint ">
                                                 {emReais(compra.preco_final)}
                                             </p>
-                                            {frete > 0 && (
+                                            {frete > 0 && compra.tipo_logistica !== 'retirada' && (
                                                 <p className="text-xs text-j-fg2 ">
-                                                    + {emReais(frete)} de frete se houver entrega
+                                                    {compra.tipo_logistica
+                                                        ? '+ ' + emReais(frete) + ' de frete'
+                                                        : '+ ' + emReais(frete) + ' de frete se houver transporte'}
                                                 </p>
                                             )}
                                         </div>
@@ -641,7 +844,11 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                     {etapa.chave === 'aguardando_transporte' && (
                                         <p className="text-sm text-j-fg2 ">
                                             <i className="fas fa-box mr-1"></i>
-                                            Aguardando o vendedor iniciar a entrega.
+                                            {compra.tipo_logistica === 'retirada'
+                                                ? 'Você busca o material na data combinada: a parada está em A Minha Rota, com o contato do vendedor.'
+                                                : compra.tipo_logistica === 'terceirizada'
+                                                    ? 'A transportadora busca o material na data combinada.'
+                                                    : 'Aguardando o vendedor iniciar a entrega.'}
                                         </p>
                                     )}
 
@@ -692,7 +899,69 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                 {/* Escolha do transporte. O alerta do frete é exigência do
                                     fluxo: o comprador não pode descobrir que a entrega
                                     encarece a compra só na hora de pagar. */}
-                                {escolhendo && (
+                                {escolhendo && modoDaCompra(compra) && (
+                                    <div className="mt-3 pt-3 border-t space-y-3">
+                                        {/* Quem faz o transporte (decisão do João, 30/11/2026).
+                                            No modo do comprador a pergunta é uma só; nos outros
+                                            dois não há o que perguntar, só dizer quem leva. */}
+                                        {modoDaCompra(compra) === 'comprador' ? (
+                                            <div>
+                                                <p className="text-sm font-semibold text-j-fg mb-2">Você tem transporte próprio?</p>
+                                                <JSegmented
+                                                    rotulo="Você tem transporte próprio?"
+                                                    valor={tipoEscolhido}
+                                                    onChange={setTipoEscolhido}
+                                                    opcoes={[
+                                                        { valor: 'retirada', rotulo: 'Sim, eu busco' },
+                                                        { valor: 'terceirizada', rotulo: 'Não, quero uma transportadora' }
+                                                    ]}
+                                                />
+                                                <p className="text-xs text-j-fg2 mt-2">
+                                                    {tipoEscolhido === 'retirada'
+                                                        ? 'Você busca o material no endereço do vendedor. O frete não entra no total.'
+                                                        : tipoEscolhido === 'terceirizada'
+                                                            ? 'Depois do pagamento, a solicitação vai para as transportadoras da região. O frete entra no total.'
+                                                            : 'Responda para ver o total.'}
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <JBanner tom="info" titulo={INFO_DO_MODO[modoDaCompra(compra)].rotuloParaComprador || INFO_DO_MODO[modoDaCompra(compra)].rotulo}>
+                                                {INFO_DO_MODO[modoDaCompra(compra)].compra}
+                                            </JBanner>
+                                        )}
+
+                                        {totalPrevisto(compra, tipoEscolhido) && (
+                                            <JKeyValues itens={[
+                                                ['Material', reaisJ(totalPrevisto(compra, tipoEscolhido).valorMaterial)],
+                                                ['Frete', Number(totalPrevisto(compra, tipoEscolhido).freteCobrado) > 0 ? reaisJ(totalPrevisto(compra, tipoEscolhido).freteCobrado) : 'sem frete'],
+                                                ['Taxa da plataforma', reaisJ(totalPrevisto(compra, tipoEscolhido).comissaoComprador)],
+                                                ['Total', <span className="j-total">{reaisJ(totalPrevisto(compra, tipoEscolhido).totalComprador)}</span>]
+                                            ]} />
+                                        )}
+
+                                        {erroLogistica && (
+                                            <p className="text-sm text-j-bad ">{erroLogistica}</p>
+                                        )}
+
+                                        <div className="flex gap-2">
+                                            <button
+                                                onClick={() => salvarLogistica(compra.collection_id)}
+                                                disabled={!tipoEscolhido || salvandoLogistica}
+                                                className="px-4 py-2 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-40 "
+                                            >
+                                                {salvandoLogistica ? 'Salvando...' : 'Confirmar e ir para o pagamento'}
+                                            </button>
+                                            <button
+                                                onClick={() => { setEscolhendoTransporte(null); setTipoEscolhido(null); setErroLogistica(''); }}
+                                                className="px-4 py-2 border border-j-sep text-j-fg text-sm rounded-xl"
+                                            >
+                                                Cancelar
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {escolhendo && !modoDaCompra(compra) && (
                                     <div className="mt-3 pt-3 border-t space-y-3">
                                         <p className="text-sm font-semibold text-j-fg ">Como o material chega até você?</p>
 

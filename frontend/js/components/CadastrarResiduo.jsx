@@ -71,31 +71,19 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
     // Etapa 4: Pagamento
     const [formasPagamento, setFormasPagamento] = useState(new Set(['pix']));
 
-    // Rótulos das modalidades em um lugar só: a etapa 3 marca e a etapa 5
-    // resume, e duas listas soltas acabariam com nomes diferentes na mesma tela.
-    const OPCOES_LOGISTICA = [
-        { id: 'retirada', icon: '🚗', label: 'Retirada' },
-        { id: 'entrega_gerador', icon: '📦', label: 'Eu entrego' },
-        { id: 'terceirizada', icon: '🚚', label: 'Transportadora' }
-    ];
+    // "Quem faz o transporte?" (decisão do João, 30/11/2026): uma escolha
+    // ÚNICA por janela, no lugar das três modalidades soltas. Continua por
+    // janela (RF20, modalidade de entrega por janela) e vira, no envio, a
+    // lista `tiposLogistica` que a janela sempre gravou — os três modos e as
+    // listas de cada um estão em common.jsx (TIPOS_DO_MODO, INFO_DO_MODO).
+    const rotuloDoModo = (modo) => (INFO_DO_MODO[modo] ? INFO_DO_MODO[modo].rotulo : 'Não escolhido');
 
-    const rotuloLogistica = (id) => {
-        const opcao = OPCOES_LOGISTICA.find(o => o.id === id);
-        return opcao ? opcao.label : id;
-    };
-
-    // O que o comprador poderá escolher é a união das modalidades das janelas —
-    // não existe campo separado de modalidade no card, justamente para não haver
-    // duas fontes da mesma verdade.
-    const modalidadesOferecidas = () => {
-        const uniao = [];
-        disponibilidades.forEach(d => {
-            (d.tiposLogistica || []).forEach(t => {
-                if (!uniao.includes(t)) uniao.push(t);
-            });
-        });
-        return uniao;
-    };
+    // Com transportadora no caminho (terceiro, ou o comprador sem transporte
+    // próprio) o frete é o que ela recebe: zero deixaria a viagem sem
+    // pagamento, e o servidor recusaria a cobrança depois. Zero só faz
+    // sentido quando o próprio vendedor entrega.
+    const modoPrecisaDeFrete = (modo) => modo === 'terceiro' || modo === 'comprador';
+    const freteEmNumero = () => parseFloat(String(precoFrete).replace(',', '.'));
 
     useEffect(() => {
         fakeApi.getMaterialTypes().then(setMaterialTypes);
@@ -211,24 +199,18 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         setFormasPagamento(newSet);
     };
 
+    // A janela nova começa com a escolha da anterior: na prática o vendedor
+    // usa o mesmo transporte em todos os horários, e repetir a pergunta a cada
+    // janela era trabalho à toa. A primeira começa sem escolha, para ninguém
+    // publicar um modo que não decidiu.
     const addDisponibilidade = () => {
-        setDisponibilidades([...disponibilidades, { dia: '', horaInicio: '', horaFim: '', tiposLogistica: ['retirada'] }]);
+        const anterior = disponibilidades[disponibilidades.length - 1];
+        setDisponibilidades([...disponibilidades, { dia: '', horaInicio: '', horaFim: '', modo: anterior ? anterior.modo : null }]);
     };
 
     const updateDisponibilidade = (index, field, value) => {
         const updated = [...disponibilidades];
-        updated[index][field] = value;
-        setDisponibilidades(updated);
-    };
-
-    const toggleLogistica = (index, tipo) => {
-        const updated = [...disponibilidades];
-        const current = updated[index].tiposLogistica;
-        if (current.includes(tipo)) {
-            updated[index].tiposLogistica = current.filter(t => t !== tipo);
-        } else {
-            updated[index].tiposLogistica = [...current, tipo];
-        }
+        updated[index] = { ...updated[index], [field]: value };
         setDisponibilidades(updated);
     };
 
@@ -259,7 +241,12 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             if (disponibilidades.length === 0) { setError('Adicione pelo menos uma disponibilidade.'); return false; }
             for (let d of disponibilidades) {
                 if (!d.dia || !d.horaInicio || !d.horaFim) { setError('Preencha todos os campos de disponibilidade.'); return false; }
-                if (d.tiposLogistica.length === 0) { setError('Selecione pelo menos um tipo de logística por horário.'); return false; }
+                if (!TIPOS_DO_MODO[d.modo]) { setError('Escolha quem faz o transporte em cada horário.'); return false; }
+            }
+            const frete = freteEmNumero();
+            if (disponibilidades.some(d => modoPrecisaDeFrete(d.modo)) && !(frete > 0)) {
+                setError('Com transportadora no caminho o frete não pode ser zero: ele é o que a transportadora recebe. Volte à etapa Preço e informe o frete, ou escolha "Eu, o vendedor".');
+                return false;
             }
         }
         if (etapa === 4) {
@@ -298,11 +285,14 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                 observacoes: observacoes || null,
                 formasPagamento: Array.from(formasPagamento),
                 materiais: montarMateriais(),
+                // O modo vira a lista exata da regra: transportadora =
+                // ['terceirizada']; comprador = ['retirada', 'terceirizada'];
+                // vendedor = ['entrega_gerador'].
                 disponibilidades: disponibilidades.map(d => ({
                     dia: d.dia,
                     horaInicio: d.horaInicio,
                     horaFim: d.horaFim,
-                    tiposLogistica: d.tiposLogistica
+                    tiposLogistica: TIPOS_DO_MODO[d.modo].slice()
                 }))
             };
 
@@ -473,8 +463,9 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                     <div className="border-t pt-5">
                         <label className="block text-base font-medium text-j-fg mb-1">Preço do frete (R$) *</label>
                         <p className="text-xs text-j-fg2 mb-2">
-                            Cobrado do comprador quando ele escolhe entrega ou transportadora. Na
-                            retirada ninguém paga frete, mas o card precisa ter o valor definido.
+                            Calculado e pedido em todos os casos. Entra no total do comprador quando
+                            uma transportadora leva ou quando você entrega; só fica de fora quando o
+                            comprador busca com transporte próprio. Zero só vale se você mesmo entregar.
                         </p>
                         <input type="number" min="0" step="0.01" className="w-full px-4 py-3 border rounded-xl" placeholder="Ex: 80.00" value={precoFrete} onChange={e => setPrecoFrete(e.target.value)} />
 
@@ -571,11 +562,11 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
             {/* ETAPA 3: Disponibilidade */}
             {etapa === 3 && (
                 <div className="space-y-5">
-                    <p className="text-j-fg2 text-sm">Informe os dias e horários que você está disponível para entrega/retirada.</p>
+                    <p className="text-j-fg2 text-sm">Informe os dias e horários em que o material pode sair.</p>
                     <p className="text-xs text-j-fg bg-j-tint-bg border border-j-sep rounded-xl p-3">
-                        Cada horário precisa de pelo menos uma modalidade marcada. O comprador só
-                        poderá escolher entre as modalidades do horário que ele reservar — o que
-                        não estiver marcado aqui não aparece para ele.
+                        Em cada horário, diga quem faz o transporte. O horário novo já vem com a
+                        escolha do anterior; troque se precisar. O comprador vê o que você escolheu
+                        aqui, e o frete entra ou não no total conforme essa escolha.
                     </p>
                     {disponibilidades.map((d, index) => (
                         <div key={index} className="border rounded-xl p-4 space-y-3 relative">
@@ -594,17 +585,29 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                                     <input type="time" className="w-full px-3 py-2 border rounded-xl text-sm" value={d.horaFim} onChange={e => updateDisponibilidade(index, 'horaFim', e.target.value)} />
                                 </div>
                             </div>
-                            <div>
-                                <label className="block text-xs text-j-fg2 mb-1">Modalidades que o comprador poderá escolher neste horário: *</label>
-                                <div className="flex flex-wrap gap-2">
-                                    {OPCOES_LOGISTICA.map(tipo => (
-                                        <label key={tipo.id} className={`flex items-center gap-1 px-3 py-1.5 border rounded-full text-xs cursor-pointer ${d.tiposLogistica.includes(tipo.id) ? 'bg-j-tint-bg border-j-tint text-j-tint ' : 'bg-j-fill border-j-sep text-j-fg2 '}`}>
-                                            <input type="checkbox" className="hidden" checked={d.tiposLogistica.includes(tipo.id)} onChange={() => toggleLogistica(index, tipo.id)} />
-                                            <span>{tipo.icon}</span> {tipo.label}
-                                        </label>
-                                    ))}
+                            <fieldset>
+                                <legend className="block text-xs text-j-fg2 mb-1">Quem faz o transporte? *</legend>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup">
+                                    {MODOS_TRANSPORTE.map(modo => {
+                                        const info = INFO_DO_MODO[modo];
+                                        const marcado = d.modo === modo;
+                                        return (
+                                            <label key={modo} className={`flex items-start gap-2 p-3 border rounded-xl cursor-pointer ${marcado ? 'border-j-tint bg-j-tint-bg' : 'border-j-sep hover:bg-j-fill'}`}>
+                                                <input type="radio" name={'modo-' + index} value={modo} aria-label={info.rotulo} className="mt-1 h-4 w-4 text-j-tint" checked={marcado} onChange={() => updateDisponibilidade(index, 'modo', modo)} />
+                                                <span>
+                                                    <span className="flex items-center gap-1 text-sm font-medium text-j-fg"><JIcon nome={info.icone} style={{ fontSize: '1.1rem' }} />{info.rotulo}</span>
+                                                    <span className="block text-xs text-j-fg2 mt-0.5">{info.cadastro}</span>
+                                                </span>
+                                            </label>
+                                        );
+                                    })}
                                 </div>
-                            </div>
+                                {modoPrecisaDeFrete(d.modo) && !(freteEmNumero() > 0) && (
+                                    <p className="text-xs text-j-warn mt-2">
+                                        Com transportadora no caminho o frete não pode ser zero. Informe o frete na etapa Preço.
+                                    </p>
+                                )}
+                            </fieldset>
                         </div>
                     ))}
                     <button onClick={addDisponibilidade} className="w-full py-3 border-2 border-dashed border-j-sep rounded-xl text-j-fg2 hover:border-j-tint hover:text-j-tint transition-colors">
@@ -639,9 +642,18 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                         <p><strong>Endereço:</strong> {endereco}, {numero}</p>
                         {observacoes && <p><strong>Observações:</strong> {observacoes}</p>}
                         <p><strong>Preço:</strong> {modeloPreco === 'fixo' ? `R$ ${precoSugerido} (fixo)` : modeloPreco === 'fixo_negociavel' ? `R$ ${precoSugerido} (aceita propostas)` : 'Apenas propostas'}</p>
-                        <p><strong>Frete:</strong> {emReais(parseFloat(String(precoFrete).replace(',', '.')) || 0)} <span className="text-j-fg2 ">(cobrado só em entrega ou transportadora)</span></p>
+                        <p><strong>Frete:</strong> {emReais(freteEmNumero() || 0)} <span className="text-j-fg2 ">(fica fora do total só quando o comprador busca com transporte próprio)</span></p>
                         <p><strong>Disponibilidades:</strong> {disponibilidades.length} horário(s)</p>
-                        <p><strong>Modalidades oferecidas:</strong> {modalidadesOferecidas().length > 0 ? modalidadesOferecidas().map(rotuloLogistica).join(', ') : 'Nenhuma'}</p>
+                        <div>
+                            <strong>Quem faz o transporte:</strong>
+                            <ul className="mt-1 space-y-0.5">
+                                {disponibilidades.map((d, i) => (
+                                    <li key={i} className="text-j-fg2">
+                                        {d.dia ? d.dia.split('-').reverse().join('/') : 'Sem data'} {d.horaInicio}–{d.horaFim}: <span className="text-j-fg">{rotuloDoModo(d.modo)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
                         <p><strong>Pagamento:</strong> {Array.from(formasPagamento).map(f => f.charAt(0).toUpperCase() + f.slice(1)).join(', ')}</p>
                     </div>
                 </div>

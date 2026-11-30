@@ -87,7 +87,7 @@ const CompraConcluidaModal = ({ isOpen, onClose, coletaId, transacao, coleta, on
 
     const getTipoEntregaLabel = () => {
         const map = {
-            'retirada': '🚗 Retirada pelo comprador',
+            'retirada': '🚗 Comprador buscou (transporte próprio)',
             'entrega_gerador': '📦 Entrega pelo vendedor',
             'terceirizada': '🚚 Transportadora'
         };

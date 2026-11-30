@@ -59,9 +59,17 @@ const grupoDe = (coleta) => {
 // Mesmos nomes do card de compra, para a pessoa reconhecer a forma de
 // entrega quando o card abrir.
 const ENTREGA = {
-    retirada: { icone: 'fa-car', rotulo: 'Retirada' },
+    retirada: { icone: 'fa-car', rotulo: 'Comprador busca' },
     entrega_gerador: { icone: 'fa-box', rotulo: 'Vendedor entrega' },
     terceirizada: { icone: 'fa-truck', rotulo: 'Transportadora' },
+};
+
+// Quem faz o transporte (regra de 30/11/2026): quando o servidor manda os
+// modos das janelas, o chip diz o modo, e não a lista de modalidades solta.
+const MODO = {
+    terceiro: { icone: 'fa-truck', rotulo: 'Transportadora' },
+    comprador: { icone: 'fa-car', rotulo: 'Comprador busca ou transportadora' },
+    vendedor: { icone: 'fa-box', rotulo: 'Vendedor entrega' },
 };
 
 const listaDe = (valor) => {
@@ -271,7 +279,8 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
 
                     <ul className="md:flex-1 md:overflow-y-auto p-4 space-y-2">
                         {visiveis.map(coleta => {
-                            const entregas = listaDe(coleta.modalidades_entrega);
+                            const modos = listaDe(coleta.modos_transporte).filter(m => MODO[m]);
+                            const entregas = modos.length > 0 ? [] : listaDe(coleta.modalidades_entrega);
                             const emNegociacao = (coleta.status || '').toLowerCase() === 'negociando';
                             const preco = precoDe(coleta);
                             return (
@@ -294,7 +303,11 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
                                                 {coleta.quantidade ? `${coleta.quantidade} · ` : ''}{coleta.address || 'Endereço não informado'}
                                             </p>
                                             <div className="mt-2 flex flex-wrap gap-1">
-                                                {entregas.length > 0 ? entregas.map(tipo => {
+                                                {modos.length > 0 ? modos.map(modo => (
+                                                    <span key={modo} className="text-[11px] px-1.5 py-0.5 rounded bg-j-fill text-j-fg2 ">
+                                                        <i className={`fas ${MODO[modo].icone} mr-1`} aria-hidden="true"></i>{MODO[modo].rotulo}
+                                                    </span>
+                                                )) : entregas.length > 0 ? entregas.map(tipo => {
                                                     const e = ENTREGA[tipo] || { icone: 'fa-circle-info', rotulo: tipo };
                                                     return (
                                                         <span key={tipo} className="text-[11px] px-1.5 py-0.5 rounded bg-j-fill text-j-fg2 ">

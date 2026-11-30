@@ -461,7 +461,9 @@ const App = () => {
             case 'cadastrar': return <CadastrarResiduo user={auth.user} onColetaCriada={handleColetaCriada} />;
             case 'minhas-coletas': return <MinhasColetasUsuario coletas={minhasColetas} />;
             case 'gestao': return <GestaoDeRotas coletas={coletas} onViewProfile={setProfileUserId} filters={mapFilters} onColetasAtualizadas={setColetas} />;
-            case 'minha-rota': return <MinhaRota coletas={coletas} onCompleteCollection={handleCompleteCollection} />;
+            // A rota do dia vem do servidor (GET /rota/minha), só com as paradas de
+            // quem está logado: a lista de coletas do mapa não entra mais aqui.
+            case 'minha-rota': return <MinhaRota onNavigateChat={abrirChat} />;
             case 'minhas-compras': return (
                 <MinhasCompras
                     coletas={coletas}

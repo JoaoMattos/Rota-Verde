@@ -414,3 +414,206 @@ const PasswordValidator = ({ rules }) => {
         </div>
     );
 };
+
+// ===================================================================
+// QUEM FAZ O TRANSPORTE (decisão do João, 30/11/2026)
+//
+// No cadastro do resíduo cada janela diz quem transporta. Não há campo
+// novo: cada modo é uma combinação de `tiposLogistica`, a lista que a
+// janela já guarda. A MESMA regra mora na API
+// (api/src/comum/modo-transporte.ts) e no app
+// (mobile/lib/features/mapa/data/modo_de_transporte.dart); quem decide
+// e confere é o servidor — aqui é só para montar e mostrar.
+//
+//   terceiro   ['terceirizada']              transportadora; o frete entra
+//   comprador  ['retirada', 'terceirizada']  "Você tem transporte próprio?"
+//   vendedor   ['entrega_gerador']           o vendedor entrega; o frete entra
+// ===================================================================
+const MODOS_TRANSPORTE = ['terceiro', 'comprador', 'vendedor'];
+
+const TIPOS_DO_MODO = {
+    terceiro: ['terceirizada'],
+    comprador: ['retirada', 'terceirizada'],
+    vendedor: ['entrega_gerador']
+};
+
+const INFO_DO_MODO = {
+    terceiro: {
+        icone: 'local_shipping',
+        rotulo: 'Transportadora (terceiro)',
+        cadastro: 'O sistema calcula o frete e, depois do pagamento, abre a solicitação para as transportadoras da região.',
+        compra: 'Uma transportadora parceira faz o transporte. O frete entra no total.'
+    },
+    comprador: {
+        icone: 'person',
+        rotulo: 'O comprador',
+        cadastro: 'No pagamento o comprador diz se tem transporte próprio. Se tiver, ele busca e o frete sai do total; se não, uma transportadora leva.',
+        compra: 'Quem cuida do transporte é você: busque com transporte próprio ou peça uma transportadora.'
+    },
+    vendedor: {
+        icone: 'storefront',
+        rotulo: 'Eu, o vendedor',
+        rotuloParaComprador: 'O vendedor',
+        cadastro: 'Você entrega com transporte próprio. O frete entra no total que o comprador paga e fica com você.',
+        compra: 'O vendedor entrega com transporte próprio. O frete entra no total.'
+    }
+};
+
+// A modalidade gravada na compra (`tipoLogistica`), dita para quem lê.
+const ROTULO_DA_MODALIDADE = {
+    retirada: 'Comprador busca (transporte próprio)',
+    entrega_gerador: 'O vendedor entrega',
+    terceirizada: 'Transportadora'
+};
+
+// A lista da janela como lista de textos, venha como vier (a coluna é JSON
+// e já chegou como texto em registros antigos).
+const lerTiposLogistica = (valor) => {
+    let bruto = valor;
+    if (typeof bruto === 'string') {
+        try { bruto = JSON.parse(bruto); } catch (e) { return []; }
+    }
+    return Array.isArray(bruto) ? bruto.filter(t => typeof t === 'string') : [];
+};
+
+// O modo cuja lista é exatamente a da janela; nulo para combinação antiga.
+const modoExatoDoTransporte = (tipos) => {
+    const lidos = new Set(lerTiposLogistica(tipos));
+    return MODOS_TRANSPORTE.find(m =>
+        TIPOS_DO_MODO[m].length === lidos.size && TIPOS_DO_MODO[m].every(t => lidos.has(t))
+    ) || null;
+};
+
+// O modo mais parecido (semelhança de Jaccard; empate na ordem de
+// MODOS_TRANSPORTE). Serve para mostrar e editar janela antiga sem quebrar.
+// Conta em frações inteiras, como a API e o app, para desempatarem igual.
+const modoMaisProximoDoTransporte = (tipos) => {
+    const lidos = new Set(lerTiposLogistica(tipos));
+    if (lidos.size === 0) return null;
+    let melhor = null, melhorInter = 0, melhorUniao = 1;
+    MODOS_TRANSPORTE.forEach(m => {
+        const doModo = new Set(TIPOS_DO_MODO[m]);
+        let inter = 0;
+        lidos.forEach(t => { if (doModo.has(t)) inter++; });
+        const uniao = lidos.size + doModo.size - inter;
+        if (inter > 0 && inter * melhorUniao > melhorInter * uniao) {
+            melhor = m; melhorInter = inter; melhorUniao = uniao;
+        }
+    });
+    return melhor;
+};
+
+// "R$ 1.234,50", do número que o servidor mandou (nunca de conta feita aqui).
+const reaisJ = (valor) => {
+    const n = Number(valor);
+    return Number.isFinite(n) ? formatoReaisJ.format(n) : '—';
+};
+
+// ===================================================================
+// RODADAS DA NEGOCIAÇÃO (RF29) — a mesma lista para comprador e vendedor
+// ===================================================================
+const SITUACAO_DA_RODADA = {
+    pendente: { tom: 'warn', texto: 'Aguardando resposta' },
+    aceita: { tom: 'ok', texto: 'Aceita' },
+    recusada: { tom: 'bad', texto: 'Recusada' },
+    expirada: { tom: 'neutral', texto: 'Expirada' },
+    contra_proposta: { tom: 'info', texto: 'Respondida com outro valor' }
+};
+
+const dataHoraCurtaJ = (valor) => {
+    if (!valor) return '';
+    const d = new Date(valor);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+};
+
+// Busca GET /compras/negociacao/:id/rodadas e mostra as rodadas em ordem:
+// rodada, quem propôs, valor e situação. `eu` diz de que lado está quem lê,
+// para a linha dizer "Você" em vez do próprio nome.
+const RodadasDaNegociacao = ({ negociacaoId, eu, atualizadoEm }) => {
+    const [estado, setEstado] = useState({ carregando: true, erro: '', dados: null });
+
+    useEffect(() => {
+        let cancelado = false;
+        if (!fakeApi || typeof fakeApi.getRodadasNegociacao !== 'function') {
+            setEstado({ carregando: false, erro: 'Histórico indisponível nesta versão.', dados: null });
+            return undefined;
+        }
+        setEstado(e => ({ ...e, carregando: true, erro: '' }));
+        fakeApi.getRodadasNegociacao(negociacaoId)
+            .then(dados => { if (!cancelado) setEstado({ carregando: false, erro: '', dados }); })
+            .catch(err => { if (!cancelado) setEstado({ carregando: false, erro: err.message || 'Não foi possível carregar as rodadas.', dados: null }); });
+        return () => { cancelado = true; };
+    }, [negociacaoId, atualizadoEm]);
+
+    if (estado.carregando) return <p className="j-body-sm text-j-fg2 py-2">Carregando as rodadas…</p>;
+    if (estado.erro) return <p className="j-body-sm text-j-bad py-2">{estado.erro}</p>;
+    const dados = estado.dados || {};
+    const rodadas = dados.rodadas || [];
+    const max = dados.maxRodadas || 5;
+
+    return (
+        <div>
+            <JSectionHeader>Rodadas da negociação ({rodadas.length} de {max})</JSectionHeader>
+            <JGroup>
+                {rodadas.map(r => {
+                    const situacao = SITUACAO_DA_RODADA[r.status] || { tom: 'neutral', texto: r.status };
+                    const quem = r.papel === eu
+                        ? 'Você'
+                        : (r.papel === 'vendedor' ? 'Vendedor' : 'Comprador') + (r.proponente && r.proponente.nomeCompleto ? ' · ' + r.proponente.nomeCompleto : '');
+                    return (
+                        <JRow
+                            key={r.id}
+                            inicio={<span className="j-tile j-tile--sm j-tom-neutral"><span className="j-label">{r.rodada}</span></span>}
+                            titulo={<span>{reaisJ(r.valorProposto)} <span className="j-body-sm text-j-fg2">— {quem}</span></span>}
+                            subtitulo={(r.justificativa ? '“' + r.justificativa + '” · ' : '') + dataHoraCurtaJ(r.criadoEm)}
+                            fim={<JPill tom={situacao.tom}>{situacao.texto}</JPill>}
+                        />
+                    );
+                })}
+            </JGroup>
+            {dados.pendente && dados.pendente.rodada >= max && (
+                <JSectionFooter>Esta é a última rodada: só cabe aceitar ou recusar.</JSectionFooter>
+            )}
+        </div>
+    );
+};
+
+// Folha de valor da contraproposta (vendedor) e da nova proposta
+// (comprador): valor e justificativa opcional. A conta e as regras são do
+// servidor; aqui só se recusa vazio e zero, como nas outras telas.
+const FolhaDeValorJ = ({ titulo, subtitulo, rotuloBotao, valorSugerido, onEnviar, onFechar }) => {
+    const [valor, setValor] = useState(valorSugerido ? String(valorSugerido) : '');
+    const [justificativa, setJustificativa] = useState('');
+    const [enviando, setEnviando] = useState(false);
+    const [erro, setErro] = useState('');
+
+    const enviar = async () => {
+        const numero = parseFloat(String(valor).replace(',', '.'));
+        if (!Number.isFinite(numero) || numero <= 0) { setErro('Informe um valor maior que zero.'); return; }
+        setEnviando(true);
+        setErro('');
+        try {
+            await onEnviar(numero, justificativa.trim() || undefined);
+        } catch (err) {
+            setErro(err.message || 'Não foi possível enviar.');
+            setEnviando(false);
+        }
+    };
+
+    return (
+        <JSheet
+            titulo={titulo}
+            subtitulo={subtitulo}
+            onFechar={enviando ? undefined : onFechar}
+            rodape={<JButton block carregando={enviando} onClick={enviar}>{rotuloBotao}</JButton>}
+        >
+            <JFieldGroup>
+                <JField rotulo="Valor (R$)" erro={erro} type="number" min="0" step="0.01" inputMode="decimal"
+                    value={valor} onChange={e => setValor(e.target.value)} autoFocus />
+                <JField rotulo="Justificativa (opcional)" value={justificativa}
+                    onChange={e => setJustificativa(e.target.value)} maxLength={500} />
+            </JFieldGroup>
+        </JSheet>
+    );
+};

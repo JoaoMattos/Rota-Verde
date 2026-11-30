@@ -231,6 +231,14 @@ const fakeApi = {
             // manda no que o comprador pode escolher continua sendo a janela
             // reservada, que é o recorte mais restritivo.
             modalidades_entrega: c.modalidadesEntrega || [],
+            // Quem faz o transporte nas janelas do card (terceiro, comprador,
+            // vendedor) e o total do comprador em cada modalidade, os dois
+            // calculados pelo servidor. É a prévia que faz o total mudar na
+            // hora em "Você tem transporte próprio?" sem conta nesta tela.
+            // Servidor antigo não manda: lista vazia e nulo, e as telas caem
+            // no comportamento de antes.
+            modos_transporte: c.modosTransporte || [],
+            previa_fechamento: c.previaFechamento || null,
             expira_em: c.expiraEm || null
         }));
     },
@@ -433,6 +441,21 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
+    // RF29. A contraproposta do vendedor (e a nova proposta do comprador em
+    // resposta a ela) vai pela MESMA rota da proposta, com negociacaoPaiId:
+    // quem decide o que ela é, pela negociação respondida, é o servidor. A
+    // resposta de quem recebe usa aceitarNegociacao/recusarNegociacao.
+    contrapropor: async (coletaId, negociacaoPaiId, valorProposto, justificativa) =>
+        fakeApi.enviarProposta(coletaId, valorProposto, justificativa, negociacaoPaiId),
+
+    // As rodadas em ordem, para as duas partes; aceita o id de qualquer rodada.
+    getRodadasNegociacao: async (negociacaoId) => {
+        const response = await fetch(`${API_BASE_URL}/compras/negociacao/${negociacaoId}/rodadas`, {
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
     getMinhasPropostas: async () => {
         const response = await fetch(`${API_BASE_URL}/compras/minhas-propostas`, {
             headers: getAuthHeaders()
@@ -544,6 +567,17 @@ const fakeApi = {
     recusarPropostaFrete: async (propostaId) => {
         const response = await fetch(`${API_BASE_URL}/transporte/${propostaId}/recusar-proposta`, {
             method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        return await handleResponse(response);
+    },
+
+    // "A Minha Rota" (RF40): as paradas do dia de quem está logado, já em
+    // sequência e com o contato de cada empresa. `dia` é AAAA-MM-DD; sem ele
+    // o servidor usa hoje em America/Sao_Paulo.
+    getMinhaRota: async (dia) => {
+        const consulta = dia ? `?dia=${encodeURIComponent(dia)}` : '';
+        const response = await fetch(`${API_BASE_URL}/rota/minha${consulta}`, {
             headers: getAuthHeaders()
         });
         return await handleResponse(response);

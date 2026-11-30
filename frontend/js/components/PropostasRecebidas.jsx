@@ -1,11 +1,21 @@
 // ===================================================================
-// PROPOSTAS RECEBIDAS — Tela para o dono da coleta aceitar/recusar propostas
+// PROPOSTAS RECEBIDAS — Tela para o dono da coleta aceitar, recusar ou
+// contrapropor (RF29)
 // O gerador vê todas as propostas que recebeu nas suas coletas
-// Pode aceitar (define comprador) ou recusar (libera para outros)
+// Pode aceitar (define comprador), recusar (libera para outros) ou
+// contrapropor outro valor: a negociação segue em rodadas, até 5 por
+// comprador, e na última só cabe aceitar ou recusar.
 // ===================================================================
 const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, atualizadoEm }) => {
     const [iniciando, setIniciando] = useState(null);
     const [respondendo, setRespondendo] = useState(null);
+
+    // Contraproposta (RF29): a proposta que o vendedor está respondendo com
+    // outro valor, e quais propostas estão com as rodadas abertas na tela.
+    const [contrapondo, setContrapondo] = useState(null);
+    const [rodadasAbertas, setRodadasAbertas] = useState({});
+    const [maxRodadas, setMaxRodadas] = useState(5);
+    const alternarRodadas = (id) => setRodadasAbertas(a => ({ ...a, [id]: !a[id] }));
 
     // Pagamento de cada venda agendada, por coleta. Não vem dentro da coleta:
     // é consultado à parte, e o vendedor pode vê-lo porque participa da
@@ -132,6 +142,7 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
         try {
             const result = await fakeApi.getPropostasRecebidas();
             setPropostas(result.data || result || []);
+            if (result && result.maxRodadas) setMaxRodadas(result.maxRodadas);
         } catch (err) {
             setError(err.message);
         } finally {
@@ -175,6 +186,22 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
         }
     };
 
+    // O vendedor responde com outro valor. A rota é a mesma da proposta, com a
+    // proposta respondida como pai; o servidor confere rodada, prazo e dono.
+    const enviarContraproposta = async (valor, justificativa) => {
+        const proposta = contrapondo;
+        const coletaId = proposta.coletaId || (proposta.coleta && proposta.coleta.id);
+        await fakeApi.contrapropor(coletaId, proposta.id, valor, justificativa);
+        setContrapondo(null);
+        window.showToast && window.showToast({
+            type: 'success',
+            title: 'Contraproposta enviada',
+            message: 'O comprador pode aceitar, recusar ou responder com outro valor.',
+        });
+        await carregarPropostas();
+        if (onAtualizar) onAtualizar();
+    };
+
     const getStatusColor = (status) => {
         const colors = {
             'pendente': 'bg-j-warn-bg text-j-warn',
@@ -192,19 +219,54 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
             'aceita': 'Aceita',
             'recusada': 'Recusada',
             'expirada': 'Expirada',
-            'contra_proposta': 'Contra-proposta'
+            'contra_proposta': 'Você contrapropôs'
         };
         return labels[status] || status;
     };
+
+    // Como terminou (ou está) a contraproposta que o vendedor fez a uma proposta.
+    const textoDaContraproposta = (c) => {
+        const valor = reaisJ(c.valorProposto);
+        if (c.status === 'pendente') return `Você sugeriu ${valor}. Aguardando o comprador até ${dataHoraCurtaJ(c.expiraEm)}.`;
+        if (c.status === 'aceita') return `O comprador aceitou ${valor}.`;
+        if (c.status === 'recusada') return `O comprador recusou ${valor}.`;
+        if (c.status === 'expirada') return `Sua sugestão de ${valor} expirou sem resposta.`;
+        if (c.status === 'contra_proposta') return `Você sugeriu ${valor}, e o comprador respondeu com outro valor.`;
+        return `Você sugeriu ${valor}.`;
+    };
+
+    // A proposta já passou de uma rodada (ou tem contraproposta): vale o histórico.
+    const temRodadas = (p) => p.rodada > 1 || !!p.contraproposta;
+
+    // Função, e não componente: declarado aqui dentro, um componente seria
+    // outro a cada render, e o histórico seria desmontado e buscado de novo.
+    const blocoDeRodadas = (proposta) => temRodadas(proposta) ? (
+        <div className="mt-3 pt-3 border-t">
+            <button type="button" onClick={() => alternarRodadas(proposta.id)}
+                className="text-sm text-j-blue hover:underline inline-flex items-center gap-1">
+                <JIcon nome={rodadasAbertas[proposta.id] ? 'expand_less' : 'history'} style={{ fontSize: '1.1rem' }} />
+                {rodadasAbertas[proposta.id] ? 'Esconder as rodadas' : 'Ver as rodadas da negociação'}
+            </button>
+            {rodadasAbertas[proposta.id] && (
+                <div className="mt-2">
+                    <RodadasDaNegociacao negociacaoId={proposta.id} eu="vendedor" atualizadoEm={propostas} />
+                </div>
+            )}
+        </div>
+    ) : null;
 
     const formatDate = (dateStr) => {
         if (!dateStr) return '';
         return new Date(dateStr).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     };
 
-    // Separar em pendentes e histórico
+    // Separar em pendentes, as que esperam o comprador responder a uma
+    // contraproposta, e o histórico.
     const pendentes = propostas.filter(p => p.status === 'pendente');
-    const historico = propostas.filter(p => p.status !== 'pendente');
+    const aguardandoComprador = propostas.filter(p =>
+        p.status === 'contra_proposta' && p.contraproposta && p.contraproposta.status === 'pendente'
+    );
+    const historico = propostas.filter(p => p.status !== 'pendente' && aguardandoComprador.indexOf(p) < 0);
 
     if (isLoading) {
         return (
@@ -241,7 +303,7 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                                                 {getStatusLabel(proposta.status)}
                                             </span>
                                             {proposta.rodada > 1 && (
-                                                <span className="text-xs text-j-fg2 ">Rodada {proposta.rodada}/5</span>
+                                                <span className="text-xs text-j-fg2 ">Rodada {proposta.rodada}/{maxRodadas}</span>
                                             )}
                                         </div>
                                         <p className="text-sm text-j-fg font-medium">
@@ -271,8 +333,10 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                                     )}
                                 </div>
 
-                                {/* Botões de ação */}
-                                <div className="mt-3 pt-3 border-t flex gap-2">
+                                {/* Botões de ação. Contrapropor some na última
+                                    rodada: ali só cabe aceitar ou recusar (o
+                                    servidor recusaria uma rodada a mais). */}
+                                <div className="mt-3 pt-3 border-t flex gap-2 flex-wrap">
                                     <button
                                         onClick={() => handleAceitar(proposta.id)}
                                         disabled={actionLoading === proposta.id}
@@ -280,6 +344,15 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                                     >
                                         {actionLoading === proposta.id ? 'Processando...' : '✓ Aceitar Proposta'}
                                     </button>
+                                    {proposta.rodada < maxRodadas && (
+                                        <button
+                                            onClick={() => setContrapondo(proposta)}
+                                            disabled={actionLoading === proposta.id}
+                                            className="flex-1 px-4 py-2.5 bg-j-tint-bg text-j-tint text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-40 transition-colors"
+                                        >
+                                            ⇄ Contrapropor
+                                        </button>
+                                    )}
                                     <button
                                         onClick={() => handleRecusar(proposta.id)}
                                         disabled={actionLoading === proposta.id}
@@ -288,6 +361,43 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                                         {actionLoading === proposta.id ? '...' : '✕ Recusar'}
                                     </button>
                                 </div>
+                                {proposta.rodada >= maxRodadas && (
+                                    <p className="text-xs text-j-fg2 mt-2">Última rodada da negociação: só cabe aceitar ou recusar.</p>
+                                )}
+                                {blocoDeRodadas(proposta)}
+                            </Card>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* CONTRAPROPOSTAS ESPERANDO O COMPRADOR */}
+            {aguardandoComprador.length > 0 && (
+                <div className="mb-8">
+                    <h3 className="text-lg font-semibold text-j-blue mb-3 flex items-center gap-2">
+                        <i className="fas fa-arrows-left-right"></i>
+                        Aguardando o comprador ({aguardandoComprador.length})
+                    </h3>
+                    <div className="space-y-4">
+                        {aguardandoComprador.map(proposta => (
+                            <Card key={proposta.id} className="border-l-4 border-l-j-blue">
+                                <div className="flex justify-between items-start gap-3">
+                                    <div className="flex-1">
+                                        <p className="text-sm text-j-fg font-medium">
+                                            <i className="fas fa-user mr-1 text-j-fg2 "></i>
+                                            {proposta.proponente?.nomeCompleto || 'Comprador'} propôs {reaisJ(proposta.valorProposto)}
+                                        </p>
+                                        <p className="text-sm text-j-blue mt-1">{textoDaContraproposta(proposta.contraproposta)}</p>
+                                        {proposta.contraproposta.justificativa && (
+                                            <p className="text-xs text-j-fg2 mt-1 italic">"{proposta.contraproposta.justificativa}"</p>
+                                        )}
+                                        <p className="text-xs text-j-fg2 mt-1">
+                                            Rodada {proposta.contraproposta.rodada}/{maxRodadas} · {proposta.coleta?.enderecoOrigem || 'Coleta'}
+                                        </p>
+                                    </div>
+                                    <JPill tom="info">Contraproposta</JPill>
+                                </div>
+                                {blocoDeRodadas(proposta)}
                             </Card>
                         ))}
                     </div>
@@ -317,11 +427,15 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                                         <p className="text-sm text-j-fg2 mt-0.5">
                                             {proposta.proponente?.nomeCompleto || 'Comprador'}
                                         </p>
+                                        {proposta.contraproposta && (
+                                            <p className="text-sm text-j-fg mt-1">{textoDaContraproposta(proposta.contraproposta)}</p>
+                                        )}
                                     </div>
                                     <div className="text-xs text-j-fg2 ">
                                         {formatDate(proposta.respondidaEm || proposta.criadoEm)}
                                     </div>
                                 </div>
+                                {blocoDeRodadas(proposta)}
                             </Card>
                         ))}
                     </div>
@@ -432,6 +546,17 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
                         </Card>
                     ))}
                 </div>
+            )}
+
+            {contrapondo && (
+                <FolhaDeValorJ
+                    titulo="Contrapropor"
+                    subtitulo={`${contrapondo.proponente?.nomeCompleto || 'O comprador'} propôs ${reaisJ(contrapondo.valorProposto)}. ` +
+                        `Esta será a rodada ${contrapondo.rodada + 1} de ${maxRodadas}.`}
+                    rotuloBotao="Enviar contraproposta"
+                    onEnviar={enviarContraproposta}
+                    onFechar={() => setContrapondo(null)}
+                />
             )}
 
             {/* VAZIO */}
