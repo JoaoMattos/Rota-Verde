@@ -154,7 +154,7 @@ jobs:
                   partes.append('podspec iOS ' + ','.join(plat) + ' / depende de ' + '; '.join(deps))
               if not partes:
                   partes = ['sem código nativo para iOS (Dart puro ou FFI)']
-              print(f"{os.path.basename(cam)}: " + ' | '.join(partes))
+              print(f"{os.path.basename(os.path.normpath(cam))}: " + ' | '.join(partes))
           PY
             echo "===== SwiftPM: pacote gerado pelo Flutter"
             f=ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift
