@@ -3,6 +3,8 @@ import 'dart:convert';
 import '../../../core/format/quantidade.dart';
 import '../../../core/geo/distancia.dart';
 import '../../../core/ui/material_visual.dart';
+import '../../compra/data/pagamento.dart';
+import 'modo_de_transporte.dart';
 
 /// Como o preço do anúncio funciona (`ModeloPreco` do servidor).
 enum ModeloPreco {
@@ -29,9 +31,13 @@ enum ModeloPreco {
 }
 
 /// Modalidade de saída do material (`TipoLogistica`).
+///
+/// [label] é o rótulo neutro, que serve aos dois lados (o resumo do vendedor,
+/// os relatórios). Para quem compra o texto é outro ("Você busca com
+/// transporte próprio"): ver `modalidade_textos.dart`.
 enum Modalidade {
-  retirada('retirada', 'Retirada'),
-  entregaGerador('entrega_gerador', 'Vendedor entrega'),
+  retirada('retirada', 'Comprador busca (transporte próprio)'),
+  entregaGerador('entrega_gerador', 'O vendedor entrega'),
   terceirizada('terceirizada', 'Transportadora');
 
   const Modalidade(this.codigo, this.label);
@@ -92,6 +98,8 @@ class Oferta {
     this.observacoes,
     this.fotos = const [],
     this.modalidades = const [],
+    this.modosTransporte = const [],
+    this.previaFechamento,
     this.cidade,
     this.estado,
     this.avatarUrl,
@@ -127,6 +135,17 @@ class Oferta {
   final List<String> fotos;
   final List<OfertaMaterial> materiais;
   final List<Modalidade> modalidades;
+
+  /// Quem faz o transporte nas janelas do anúncio (`modosTransporte`), na
+  /// ordem terceiro, comprador, vendedor. As janelas antigas entram pelo modo
+  /// mais próximo, que o servidor calcula. Vazio quando o servidor não manda.
+  final List<ModoDeTransporte> modosTransporte;
+
+  /// A conta que o servidor fechou para cada modalidade (`previaFechamento`),
+  /// com o preço do anúncio e o frete: é com ela que o checkout mostra o total
+  /// mudando na hora, **sem conta no app**. `null` quando não há preço (só
+  /// proposta, antes do aceite) ou quando o servidor não manda.
+  final Map<Modalidade, ResumoFinanceiro>? previaFechamento;
   final int geradorId;
   final String geradorNome;
   final String? cidade;
@@ -159,6 +178,23 @@ class Oferta {
   bool get disponivelParaCompra => compradorId == null && noMapa;
 
   bool get negociando => status == 'negociando';
+
+  /// A conta prévia de uma modalidade, ou `null` se o servidor não a deu.
+  ResumoFinanceiro? previaDe(Modalidade? m) =>
+      m == null ? null : previaFechamento?[m];
+
+  /// O modo de transporte do anúncio quando não há dúvida: todas as janelas
+  /// no mesmo modo (o servidor diz em [modosTransporte]) e a união delas
+  /// ([modalidades]) é exatamente a combinação dele.
+  ///
+  /// Serve à escolha feita depois do aceite, quando o app não sabe qual janela
+  /// ficou reservada. Combinação antiga, janelas em modos diferentes ou
+  /// servidor que não manda os modos dão `null`, e a tela fica como era.
+  ModoDeTransporte? get modoUnico {
+    if (modosTransporte.length != 1) return null;
+    final modo = modosTransporte.single;
+    return ModoDeTransporte.exato(modalidades) == modo ? modo : null;
+  }
 
   /// Status que aparecem no mapa (como na web: disponível e negociando).
   bool get noMapa => status == 'disponivel' || status == 'negociando';
@@ -242,6 +278,8 @@ class Oferta {
         for (final m in (json['modalidadesEntrega'] as List?) ?? const [])
           ?Modalidade.doCodigo(m as String?),
       ],
+      modosTransporte: _modos(json['modosTransporte']),
+      previaFechamento: _previa(json['previaFechamento']),
       geradorId: (json['geradorId'] as int?) ?? (gerador?['id'] as int?) ?? 0,
       geradorNome: (gerador?['nomeCompleto'] as String?) ?? 'Vendedor',
       cidade: gerador?['cidade'] as String?,
@@ -259,6 +297,37 @@ class Oferta {
       atualizadoEm: _data(json['atualizadoEm']),
     );
   }
+}
+
+/// Os modos de transporte que o servidor mandou, sem repetir e na ordem
+/// terceiro, comprador, vendedor. Código desconhecido é ignorado.
+List<ModoDeTransporte> _modos(Object? bruto) {
+  if (bruto is! List) return const [];
+  final achados = {
+    for (final c in bruto) ?ModoDeTransporte.doCodigo(c is String ? c : null),
+  };
+  return [
+    for (final m in ModoDeTransporte.values)
+      if (achados.contains(m)) m,
+  ];
+}
+
+/// A prévia por modalidade. Modalidade desconhecida ou conta ilegível fica de
+/// fora (as outras seguem); nada legível dá `null`, como a ausência.
+Map<Modalidade, ResumoFinanceiro>? _previa(Object? bruto) {
+  if (bruto is! Map) return null;
+  final previa = <Modalidade, ResumoFinanceiro>{};
+  for (final MapEntry(:key, :value) in bruto.entries) {
+    final m = Modalidade.doCodigo(key is String ? key : null);
+    if (m == null || value is! Map) continue;
+    try {
+      previa[m] = ResumoFinanceiro.fromJson(value.cast<String, dynamic>());
+    } on Object {
+      // Valor que não chegou em centavos (o codec não conhecia o campo): a
+      // conta fica de fora, e o checkout mostra só a frase de quem transporta.
+    }
+  }
+  return previa.isEmpty ? null : previa;
 }
 
 /// As fotos de um anúncio: as de `materiais[].fotos`, como a web as lê.

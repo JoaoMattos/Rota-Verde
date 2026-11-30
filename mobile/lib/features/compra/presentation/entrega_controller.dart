@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/endpoints/compras_api.dart';
+import '../../mapa/data/modo_de_transporte.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/pagamento.dart';
 
@@ -10,11 +11,14 @@ import '../data/pagamento.dart';
 ///
 /// O servidor devolve a conta fechada (`resumoFinanceiro`); o app a guarda para
 /// a tela de pagamento mostrar e **não calcula nada**: frete e taxa são dele.
+///
+/// Quando o anúncio está todo num dos três modos de transporte
+/// ([Oferta.modoUnico]), a escolha segue o modo: no do comprador a pergunta é
+/// "Você tem transporte próprio?"; nos outros dois só há uma saída, que já vem
+/// marcada.
 class EntregaController extends ChangeNotifier {
   EntregaController({required this.oferta, required this._compras})
-    : _escolhida = oferta.modalidades.contains(oferta.tipoLogistica)
-          ? oferta.tipoLogistica
-          : null;
+    : _escolhida = _inicial(oferta);
 
   final Oferta oferta;
   final ComprasApi _compras;
@@ -25,9 +29,27 @@ class EntregaController extends ChangeNotifier {
   ResumoFinanceiro? _resumo;
   bool _descartado = false;
 
+  /// A modalidade que já vale ao abrir: a gravada, se o anúncio a oferece; a
+  /// única do modo, quando o modo só tem uma (transportadora ou vendedor).
+  static Modalidade? _inicial(Oferta o) {
+    if (o.modalidades.contains(o.tipoLogistica)) return o.tipoLogistica;
+    final modo = o.modoUnico;
+    if (modo != null && modo.modalidades.length == 1) {
+      return modo.modalidades.single;
+    }
+    return null;
+  }
+
   Modalidade? get escolhida => _escolhida;
   bool get enviando => _enviando;
   String? get erro => _erro;
+
+  /// Quem faz o transporte, quando o anúncio está todo num modo novo; `null`
+  /// mantém a escolha de antes (as três modalidades).
+  ModoDeTransporte? get modo => oferta.modoUnico;
+
+  /// A conta prévia do servidor para a modalidade escolhida (muda na hora).
+  ResumoFinanceiro? get previa => oferta.previaDe(_escolhida);
 
   /// A conta que o servidor fechou, depois de confirmar.
   ResumoFinanceiro? get resumo => _resumo;

@@ -232,7 +232,7 @@ void main() {
   }
 
   testWidgets('entrega, propostas, vazio e cancelada', (tester) async {
-    await abrir(
+    final servidor = await abrir(
       tester,
       escuro: false,
       coletas: [
@@ -256,6 +256,15 @@ void main() {
           'valorProposto': '960.00',
           'status': 'contra_proposta',
           'rodada': 1,
+          // A contraproposta do vendedor, ainda esperando a resposta (RF29).
+          'contraproposta': {
+            'id': 21,
+            'rodada': 2,
+            'valorProposto': '1010.00',
+            'justificativa': 'O lote já vai prensado.',
+            'status': 'pendente',
+            'expiraEm': '2099-01-01T15:00:00.000Z',
+          },
           'coleta': {
             'id': 3,
             'precoSugerido': '1050.00',
@@ -316,6 +325,36 @@ void main() {
     await tester.tap(find.text('Propostas enviadas · 2'));
     await tester.pumpAndSettle();
     await foto(tester, '5.3-propostas-enviadas');
+
+    servidor.json('GET compras/negociacao/21/rodadas', {
+      'negociacaoId': 21,
+      'coletaId': 3,
+      'maxRodadas': 5,
+      'rodadas': [
+        {
+          'id': 5,
+          'rodada': 1,
+          'papel': 'comprador',
+          'valorProposto': '960.00',
+          'status': 'contra_proposta',
+        },
+        {
+          'id': 21,
+          'rodada': 2,
+          'papel': 'vendedor',
+          'proponente': {'id': 2, 'nomeCompleto': 'EcoPack Indústria'},
+          'valorProposto': '1010.00',
+          'justificativa': 'O lote já vai prensado.',
+          'status': 'pendente',
+        },
+      ],
+      'pendente': {'id': 21, 'rodada': 2, 'valorProposto': '1010.00'},
+      'podeResponder': true,
+      'podeContrapropor': true,
+    });
+    await tester.tap(botao('Responder ao vendedor'));
+    await tester.pumpAndSettle();
+    await foto(tester, '5.4-contraproposta-do-vendedor');
   }, skip: pular != null);
 
   testWidgets('nenhuma compra', (tester) async {

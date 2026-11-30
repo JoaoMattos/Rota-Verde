@@ -78,9 +78,9 @@ A Figura 1 consolida as histórias do Quadro 4 em diagrama de casos de uso, rest
 |---|---|---|
 | Modelar o domínio de negócio | Entidades de oferta, material, janela de disponibilidade, transação, pagamento e documento; três perfis de atuação; máquina de estados da oferta (Figura 3) | Concluído |
 | Projetar a arquitetura distribuída | Serviço de aplicação, interface web, aplicativo móvel e persistência separados (Figura 2) | Concluído |
-| Implementar negociação e contratação de frete | Três modelos de preço; proposta e contraproposta em rodadas; aceite do vendedor inclusive no preço fixo; aviso aos demais interessados; frete definido pelo vendedor com sugestão do sistema; propostas de transportadoras | Concluído |
+| Implementar negociação e contratação de frete | Três modelos de preço; proposta e contraproposta em rodadas; aceite do vendedor inclusive no preço fixo; aviso aos demais interessados; quem faz o transporte definido em cada janela (transportadora, comprador ou vendedor), com frete calculado pelo sistema e confirmado pelo vendedor; aceite do frete pela transportadora | Concluído |
 | Construir a descoberta em mapa | Um marcador por empresa, com contagem de ofertas; painel com perfil e catálogo; card de compra aberto a partir do catálogo; filtros do mapa | Concluído; correção do filtro do mapa pendente |
-| Desenvolver o aplicativo móvel | Esqueleto, acesso à API, autenticação com armazenamento seguro, navegação por papel e tema | Em desenvolvimento |
+| Desenvolver o aplicativo móvel | Acesso à API, autenticação com armazenamento seguro, navegação por papel e tema; mapa de ofertas, compra, pagamento, documentos, cadastro de resíduo, fretes e rota da transportadora, mensagens, relatórios, notificações e perfil | Concluído em 03/11/2026, na branch `Dev` |
 | Levantar documentos e avaliar a viabilidade da emissão | NF-e e manifesto de transporte caracterizados; exigências de certificado e credenciamento documentadas (Seção 5.3.2) | Concluído |
 | Implementar a emissão documental e validar por cenários | Emissão da NF-e, do manifesto e do DANFE ao fim do pagamento; cenários de uso (Seção 5.5) | Concluído em ambiente simulado |
 

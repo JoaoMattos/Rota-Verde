@@ -185,7 +185,7 @@ const AdminSparkline = ({ valores, cor, rotulo }) => {
     const pontos = lista.map((v, i) => `${(i * passo).toFixed(1)},${(40 - (v / maximo) * 36).toFixed(1)}`).join(' ');
     return (
         <svg viewBox="0 0 220 44" width="100%" role="img" aria-label={rotulo}>
-            <polyline points={pontos} fill="none" stroke={cor} strokeWidth="2" strokeLinejoin="round" />
+            <polyline points={pontos} fill="none" style={{ stroke: cor }} strokeWidth="2" strokeLinejoin="round" />
         </svg>
     );
 };

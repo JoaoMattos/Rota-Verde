@@ -161,17 +161,23 @@ void main() {
     expect(aplicar('Ver 3 ofertas'), findsOneWidget);
   });
 
-  testWidgets('como o material sai filtra por modalidade', (tester) async {
-    await abrir(tester);
+  testWidgets(
+    'o transporte filtra por modalidade, com o texto de quem compra',
+    (tester) async {
+      await abrir(tester);
+      expect(find.text('Transporte'), findsOneWidget);
+      expect(chip('Vendedor entrega'), findsOneWidget);
 
-    await tocar(tester, chip('Transportadora'));
-    // A oferta padrão aceita retirada e transportadora; a do papelão só a
-    // transportadora; a sucata só retirada.
-    expect(aplicar('Ver 2 ofertas'), findsOneWidget);
+      await tocar(tester, chip('Transportadora'));
+      // A oferta padrão aceita retirada e transportadora; a do papelão só a
+      // transportadora; a sucata só retirada.
+      expect(aplicar('Ver 2 ofertas'), findsOneWidget);
 
-    await tocar(tester, chip('Retirada'));
-    expect(aplicar('Ver 3 ofertas'), findsOneWidget);
-  });
+      // "Eu busco" é a retirada: o comprador vai com transporte próprio.
+      await tocar(tester, chip('Eu busco'));
+      expect(aplicar('Ver 3 ofertas'), findsOneWidget);
+    },
+  );
 
   testWidgets('"Limpar" do alto zera tudo, e só liga quando há filtro', (
     tester,
@@ -184,7 +190,7 @@ void main() {
     expect(aplicar('Ver 3 ofertas'), findsOneWidget);
 
     await tocar(tester, chip('Papel'));
-    await tocar(tester, chip('Retirada'));
+    await tocar(tester, chip('Eu busco'));
     expect(aplicar('Ver 0 ofertas'), findsOneWidget);
 
     await tester.tap(find.text('Limpar').first);

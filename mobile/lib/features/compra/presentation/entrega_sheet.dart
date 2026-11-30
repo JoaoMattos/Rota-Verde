@@ -11,6 +11,7 @@ import '../../../core/ui/nav.dart';
 import '../../mapa/data/oferta.dart';
 import 'entrega_controller.dart';
 import 'modalidade_textos.dart';
+import 'transporte_na_compra.dart';
 
 /// Como o material chega até a pessoa (tela 4.8).
 ///
@@ -65,28 +66,43 @@ class _EntregaFolha extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final m in Modalidade.values) ...[
-                        Opacity(
-                          opacity: c.oferecida(m) ? 1 : 0.5,
-                          child: JOptionCard(
-                            title: tituloDaModalidade(m),
-                            subtitle: c.oferecida(m)
-                                ? detalheDaModalidade(m, c.oferta)
-                                : 'O vendedor não oferece esta forma.',
-                            selected: c.escolhida == m,
-                            onTap: c.oferecida(m) ? () => c.escolher(m) : null,
+                      // Anúncio todo num modo novo: a pergunta (ou a frase de
+                      // quem transporta) e o total do servidor. Senão, as três
+                      // modalidades, como era.
+                      if (c.modo case final modo?)
+                        TransporteDoCheckout(
+                          modo: modo,
+                          oferta: c.oferta,
+                          escolhida: c.escolhida,
+                          onEscolher: c.escolher,
+                          previa: c.previa,
+                        )
+                      else ...[
+                        for (final m in Modalidade.values) ...[
+                          Opacity(
+                            opacity: c.oferecida(m) ? 1 : 0.5,
+                            child: JOptionCard(
+                              title: tituloDaModalidade(m),
+                              subtitle: c.oferecida(m)
+                                  ? detalheDaModalidade(m, c.oferta)
+                                  : 'O vendedor não oferece esta forma.',
+                              selected: c.escolhida == m,
+                              onTap: c.oferecida(m)
+                                  ? () => c.escolher(m)
+                                  : null,
+                            ),
                           ),
+                          const SizedBox(height: 8),
+                        ],
+                        const SizedBox(height: 4),
+                        const JBanner(
+                          tone: JTone.info,
+                          text:
+                              'A entrega aumenta o preço final, como um '
+                              'frete. O total, com a taxa da plataforma, '
+                              'aparece no pagamento.',
                         ),
-                        const SizedBox(height: 8),
                       ],
-                      const SizedBox(height: 4),
-                      const JBanner(
-                        tone: JTone.info,
-                        text:
-                            'A entrega aumenta o preço final, como um frete. '
-                            'O total, com a taxa da plataforma, aparece no '
-                            'pagamento.',
-                      ),
                       if (c.erro != null) ...[
                         const SizedBox(height: 10),
                         JBanner(tone: JTone.bad, text: c.erro!),

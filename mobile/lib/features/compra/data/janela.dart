@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/format/datas.dart';
+import '../../mapa/data/modo_de_transporte.dart';
 import '../../mapa/data/oferta.dart';
 
 /// Uma janela de data e hora que o vendedor deixou livre para a coleta
@@ -43,6 +44,11 @@ class Janela {
   /// A única modalidade da janela, quando não há o que escolher.
   Modalidade? get modalidadeUnica =>
       modalidades.length == 1 ? modalidades.first : null;
+
+  /// Quem faz o transporte nesta janela, quando ela é uma das três combinações
+  /// novas; `null` numa janela antiga, que fica com o comportamento de antes
+  /// (a lista de modalidades para escolher).
+  ModoDeTransporte? get modo => ModoDeTransporte.exato(modalidades);
 
   factory Janela.fromJson(Map<String, dynamic> json) {
     final dia = DateTime.parse(json['dia'] as String).toUtc();

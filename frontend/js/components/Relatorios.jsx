@@ -27,36 +27,36 @@ const Relatorios = ({ coletas }) => {
 
     return (
         <div>
-            <h2 className="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-100">Relatórios</h2>
+            <h2 className="text-3xl font-bold mb-6 text-j-fg ">Relatórios</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <Card>
-                    <h3 className="font-bold text-gray-600 dark:text-gray-300">Total Recolhido (Mês)</h3>
-                    <p className="text-3xl font-bold text-green-500 dark:text-green-400 mt-2">{totalRecolhidoKg.toFixed(1)} kg</p>
+                    <h3 className="font-bold text-j-fg2 ">Total Recolhido (Mês)</h3>
+                    <p className="text-3xl font-bold text-j-tint mt-2">{totalRecolhidoKg.toFixed(1)} kg</p>
                 </Card>
                 <Card>
-                    <h3 className="font-bold text-gray-600 dark:text-gray-300">Recolhas Realizadas</h3>
-                    <p className="text-3xl font-bold text-blue-500 dark:text-blue-400 mt-2">{coletas.filter(c => c.status.toLowerCase() === 'recolhida').length}</p>
+                    <h3 className="font-bold text-j-fg2 ">Recolhas Realizadas</h3>
+                    <p className="text-3xl font-bold text-j-blue mt-2">{coletas.filter(c => c.status.toLowerCase() === 'recolhida').length}</p>
                 </Card>
                 <Card>
-                    <h3 className="font-bold text-gray-600 dark:text-gray-300">Recolhas Pendentes</h3>
-                    <p className="text-3xl font-bold text-yellow-500 dark:text-yellow-400 mt-2">{coletas.filter(c => c.status.toLowerCase() === 'pendente').length}</p>
+                    <h3 className="font-bold text-j-fg2 ">Recolhas Pendentes</h3>
+                    <p className="text-3xl font-bold text-j-warn mt-2">{coletas.filter(c => c.status.toLowerCase() === 'pendente').length}</p>
                 </Card>
             </div>
             <Card>
-                <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-gray-100">Histórico de Todas as Recolhas</h3>
+                <h3 className="text-xl font-bold mb-4 text-j-fg ">Histórico de Todas as Recolhas</h3>
                 <div className="overflow-x-auto">
                     <table className="w-full text-left min-w-[600px]">
                         <thead>
-                            <tr className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+                            <tr className="bg-j-fill text-j-fg ">
                                 <th className="p-3">Cliente / Empresa</th>
                                 <th className="p-3">Estado</th>
                                 <th className="p-3">Data Agendada</th>
                                 <th className="p-3">Quantidade</th>
                             </tr>
                         </thead>
-                        <tbody className="text-gray-800 dark:text-gray-100">
+                        <tbody className="text-j-fg ">
                             {coletas.map(c => (
-                                <tr key={c.collection_id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-900">
+                                <tr key={c.collection_id} className="border-b hover:bg-j-fill ">
                                     <td className="p-3">{c.empresa || c.company_name}</td>
                                     <td className="p-3"><StatusBadge status={c.status} /></td>
                                     <td className="p-3">{c.scheduled_date ? new Date(c.scheduled_date).toLocaleDateString() : 'N/A'}</td>

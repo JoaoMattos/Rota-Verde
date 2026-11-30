@@ -323,7 +323,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
         const texto = emReais(valor);
         if (texto === null) return null;
         return (
-            <div className={`flex justify-between ${destaque ? 'text-base font-bold text-gray-900 dark:text-gray-100 pt-2 border-t' : 'text-sm text-gray-600 dark:text-gray-300'}`}>
+            <div className={`flex justify-between ${destaque ? 'text-base font-bold text-j-fg pt-2 border-t' : 'text-sm text-j-fg2 '}`}>
                 <span>{rotulo}</span>
                 <span>{texto}</span>
             </div>
@@ -331,8 +331,8 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
     };
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-xl max-w-lg w-full max-h-[88vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-j-dim bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="j-dialogo max-w-lg w-full max-h-[88vh] overflow-y-auto">
 
                 {/* Faixa do topo: três estados, porque são três as respostas
                     possíveis do servidor. Ela nunca fecha e nunca sai da
@@ -341,7 +341,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                 {/* Confirmado que é simulação: a advertência de que nenhum
                     dinheiro se move não pode sumir da vista em momento nenhum. */}
                 {eSimulado === true && (
-                    <div className="sticky top-0 z-10 bg-amber-400 text-amber-950 px-5 py-3 border-b-2 border-amber-600">
+                    <div className="sticky top-0 z-10 bg-j-warn-bg text-j-warn px-5 py-3 border-b-2 border-j-warn">
                         <p className="font-bold text-sm flex items-center gap-2">
                             <i className="fas fa-triangle-exclamation"></i>
                             AMBIENTE DE SIMULAÇÃO
@@ -357,7 +357,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                     simulação. Só o nome de quem processa, que é informação e
                     não advertência. */}
                 {eSimulado === false && nomeProvedor && (
-                    <div className="sticky top-0 z-10 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-5 py-2 border-b">
+                    <div className="sticky top-0 z-10 bg-j-fill text-j-fg px-5 py-2 border-b">
                         <p className="text-xs">Pagamento processado por <strong>{nomeProvedor}</strong>.</p>
                     </div>
                 )}
@@ -367,7 +367,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                     curso não aparece faixa nenhuma — dizer que falhou antes de
                     ter falhado também seria afirmar o que não se sabe. */}
                 {provedorDesconhecido && !carregando && (
-                    <div className="sticky top-0 z-10 bg-red-600 text-white px-5 py-3 border-b-2 border-red-800">
+                    <div className="sticky top-0 z-10 bg-j-bad-bg text-j-bad px-5 py-3 border-b border-j-sep">
                         <p className="font-bold text-sm flex items-center gap-2">
                             <i className="fas fa-circle-question"></i>
                             Não foi possível confirmar o provedor de pagamento
@@ -381,31 +381,31 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
 
                 <div className="p-6">
                     <div className="flex justify-between items-start mb-1">
-                        <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Pagamento da compra</h3>
-                        <button onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                        <h3 className="text-xl font-bold text-j-fg ">Pagamento da compra</h3>
+                        <button onClick={onClose} aria-label="Fechar" className="j-circ"><JIcon nome="close" /></button>
                     </div>
                     {compra && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{compra.empresa} — {compra.address}</p>
+                        <p className="text-sm text-j-fg2 mb-4">{compra.empresa} — {compra.address}</p>
                     )}
 
                     {/* Resumo do valor. Os números são os que o servidor devolveu. */}
-                    <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 space-y-1 mb-5">
+                    <div className="bg-j-fill rounded-xl p-4 space-y-1 mb-5">
                         {linhaResumo('Material', valorMaterial)}
                         {/* Na retirada não há frete: linha zerada só confundiria. */}
                         {linhaResumo('Frete', Number(valorFrete) > 0 ? valorFrete : null)}
                         {linhaResumo('Taxa da plataforma (' + TAXA_PLATAFORMA_TEXTO + ' do material)', taxaComprador)}
                         {linhaResumo('Total a pagar', valorTotal, true)}
                         {emReais(valorTotal) === null && (
-                            <p className="text-sm text-gray-500 dark:text-gray-400">Os valores aparecem quando a cobrança é aberta.</p>
+                            <p className="text-sm text-j-fg2 ">Os valores aparecem quando a cobrança é aberta.</p>
                         )}
                     </div>
 
                     {erro && (
-                        <div className="bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 p-3 rounded-lg mb-4 text-sm">{erro}</div>
+                        <div className="bg-j-bad-bg text-j-bad p-3 rounded-xl mb-4 text-sm">{erro}</div>
                     )}
 
                     {carregando && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400 py-4">Carregando...</p>
+                        <p className="text-sm text-j-fg2 py-4">Carregando...</p>
                     )}
 
                     {/* Bloqueio por provedor não confirmado. Vem antes de tudo e
@@ -419,21 +419,21 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         mais nada a cobrar — é recibo, não decisão. */}
                     {!carregando && provedorDesconhecido && !estaPago && (
                         <div className="space-y-4">
-                            <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                                <p className="font-semibold text-red-800 dark:text-red-300 text-sm">
+                            <div className="bg-j-bad-bg border border-j-sep rounded-xl p-4">
+                                <p className="font-semibold text-j-bad text-sm">
                                     <i className="fas fa-circle-question mr-1"></i> Pagamento bloqueado
                                 </p>
-                                <p className="text-sm text-red-700 dark:text-red-300 mt-1">
+                                <p className="text-sm text-j-bad mt-1">
                                     Não foi possível confirmar o provedor de pagamento, e por isso não
                                     dá para saber se esta cobrança movimenta dinheiro de verdade.
                                     Pagar sem essa confirmação seria descobrir depois.
                                 </p>
                                 {erroProvedor && (
-                                    <p className="text-xs text-red-600 dark:text-red-400 mt-2">{erroProvedor}</p>
+                                    <p className="text-xs text-j-bad mt-2">{erroProvedor}</p>
                                 )}
                             </div>
                             <button onClick={reconsultarProvedor} disabled={carregando}
-                                className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                                className="w-full py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90 disabled:opacity-40">
                                 <i className="fas fa-rotate-right mr-1"></i> Tentar de novo
                             </button>
                         </div>
@@ -441,13 +441,13 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
 
                     {!carregando && estaPago && (
                         <div className="text-center py-6">
-                            <i className="fas fa-circle-check text-green-600 text-4xl mb-3"></i>
-                            <p className="font-semibold text-gray-800 dark:text-gray-100">Pagamento confirmado{sufixoSimulacao}</p>
-                            <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                            <i className="fas fa-circle-check text-j-tint text-4xl mb-3"></i>
+                            <p className="font-semibold text-j-fg ">Pagamento confirmado{sufixoSimulacao}</p>
+                            <p className="text-sm text-j-fg2 mt-1">
                                 O valor fica em custódia até você confirmar o recebimento do material.
                             </p>
                             <button onClick={onClose}
-                                className="mt-5 px-5 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700">
+                                className="mt-5 px-5 py-2.5 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl hover:opacity-90">
                                 Fechar
                             </button>
                         </div>
@@ -457,16 +457,16 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         continua no fluxo com outro meio de pagamento. */}
                     {!carregando && !provedorDesconhecido && foiRecusado && (
                         <div className="space-y-4">
-                            <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                                <p className="font-semibold text-red-800 dark:text-red-300 text-sm">
+                            <div className="bg-j-bad-bg border border-j-sep rounded-xl p-4">
+                                <p className="font-semibold text-j-bad text-sm">
                                     <i className="fas fa-circle-xmark mr-1"></i> Pagamento recusado
                                 </p>
-                                <p className="text-sm text-red-700 dark:text-red-300 mt-1">
+                                <p className="text-sm text-j-bad mt-1">
                                     {motivoRecusa || 'O provedor recusou a cobrança.'}
                                 </p>
                             </div>
                             <button onClick={escolherOutroMeio} disabled={processando}
-                                className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                                className="w-full py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90 disabled:opacity-40">
                                 Tentar outro meio de pagamento
                             </button>
                         </div>
@@ -474,16 +474,16 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
 
                     {!carregando && !provedorDesconhecido && semResposta && (
                         <div className="space-y-4">
-                            <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-                                <p className="font-semibold text-yellow-800 dark:text-yellow-300 text-sm">
+                            <div className="bg-j-warn-bg border border-j-sep rounded-xl p-4">
+                                <p className="font-semibold text-j-warn text-sm">
                                     <i className="fas fa-hourglass-half mr-1"></i> O provedor não respondeu
                                 </p>
-                                <p className="text-sm text-yellow-800 dark:text-yellow-300 mt-1">
+                                <p className="text-sm text-j-warn mt-1">
                                     A cobrança ficou sem resposta. Você pode tentar outro meio de pagamento.
                                 </p>
                             </div>
                             <button onClick={escolherOutroMeio} disabled={processando}
-                                className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                                className="w-full py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90 disabled:opacity-40">
                                 Tentar outro meio de pagamento
                             </button>
                         </div>
@@ -496,16 +496,16 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                         qual dos dois textos vale é a marca que veio do servidor. */}
                     {!carregando && !provedorDesconhecido && aguardandoPix && (
                         <div className="space-y-4">
-                            <p className="text-sm text-gray-700 dark:text-gray-300">
+                            <p className="text-sm text-j-fg ">
                                 {eSimulado
                                     ? 'Copie o código abaixo. Ele é um código de simulação e nenhum banco o reconhece.'
                                     : 'Copie o código abaixo e pague no aplicativo do seu banco.'}
                             </p>
-                            <div className="bg-gray-100 dark:bg-gray-800 border rounded-lg p-3">
-                                <p className="text-xs font-mono text-gray-700 dark:text-gray-300 break-all">{codigoPix}</p>
+                            <div className="bg-j-fill border rounded-xl p-3">
+                                <p className="text-xs font-mono text-j-fg break-all">{codigoPix}</p>
                             </div>
                             <button onClick={copiarCodigo}
-                                className="w-full py-2.5 border border-green-600 text-green-700 dark:text-green-300 font-semibold rounded-lg hover:bg-green-50">
+                                className="w-full py-2.5 border border-j-tint text-j-tint font-semibold rounded-xl hover:bg-j-tint-bg">
                                 <i className="fas fa-copy mr-1"></i> {copiado ? 'Código copiado' : 'Copiar código'}
                             </button>
                             {/* Fechar o ciclo do Pix pela tela só existe porque
@@ -516,23 +516,23 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                             {eSimulado === true && (
                                 <>
                                     <button onClick={() => confirmarPix('aprovado')} disabled={processando}
-                                        className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                                        className="w-full py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90 disabled:opacity-40">
                                         {processando ? 'Confirmando...' : 'Confirmar pagamento (simulação)'}
                                     </button>
                                     <button onClick={() => confirmarPix('recusado')} disabled={processando}
-                                        className="w-full py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 underline">
+                                        className="w-full py-2 text-sm text-j-fg2 hover:text-j-fg underline">
                                         Simular recusa do banco
                                     </button>
                                 </>
                             )}
                             {eSimulado === false && (
-                                <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+                                <p className="text-xs text-j-fg2 text-center">
                                     Depois de pagar no aplicativo do banco, feche e abra esta tela de
                                     novo para ver a confirmação.
                                 </p>
                             )}
                             <button onClick={escolherOutroMeio} disabled={processando}
-                                className="w-full py-2 text-sm text-gray-600 dark:text-gray-300 hover:text-gray-800">
+                                className="w-full py-2 text-sm text-j-fg2 hover:text-j-fg">
                                 Escolher outro meio de pagamento
                             </button>
                         </div>
@@ -541,28 +541,28 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                     {!carregando && !provedorDesconhecido && !estaPago && !foiRecusado && !aguardandoPix && !semResposta && (
                         <div className="space-y-5">
                             {expirou && (
-                                <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
-                                    <p className="text-sm text-yellow-800 dark:text-yellow-300">
+                                <div className="bg-j-warn-bg border border-j-sep rounded-xl p-3">
+                                    <p className="text-sm text-j-warn ">
                                         A cobrança anterior expirou. Escolha o meio de pagamento de novo.
                                     </p>
                                 </div>
                             )}
 
                             <div>
-                                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Como quer pagar?</p>
+                                <p className="text-sm font-semibold text-j-fg mb-2">Como quer pagar?</p>
                                 <div className="space-y-2">
                                     {meiosVisiveis.map(m => (
                                         <button key={m.chave}
                                             onClick={() => { setMetodo(m.chave); setCartaoEscolhido(null); setErro(''); }}
                                             className={`w-full p-3 border rounded-xl text-left transition-all flex items-center gap-3 ${
                                                 metodo === m.chave
-                                                    ? 'border-green-500 bg-green-50 dark:bg-green-950 ring-2 ring-green-200'
-                                                    : 'border-gray-200 dark:border-gray-700 hover:border-green-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                                                    ? 'border-j-tint bg-j-tint-bg ring-2 ring-j-tint-bg'
+                                                    : 'border-j-sep hover:border-j-tint hover:bg-j-fill '
                                             }`}>
-                                            <i className={`fas ${m.icone} text-lg text-gray-600 dark:text-gray-300 w-6 text-center`}></i>
+                                            <i className={`fas ${m.icone} text-lg text-j-fg2 w-6 text-center`}></i>
                                             <div>
-                                                <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm">{m.titulo}</p>
-                                                <p className="text-xs text-gray-500 dark:text-gray-400">{m.desc}</p>
+                                                <p className="font-semibold text-j-fg text-sm">{m.titulo}</p>
+                                                <p className="text-xs text-j-fg2 ">{m.desc}</p>
                                             </div>
                                         </button>
                                     ))}
@@ -576,10 +576,10 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                                 provedor é simulado é a mesma mentira da faixa. */}
                             {metodo && metodo !== 'pix' && (
                                 <div className="border-t pt-4">
-                                    <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                    <p className="text-sm font-semibold text-j-fg mb-1">
                                         {eSimulado ? 'Cartão de teste' : 'Cartão'}
                                     </p>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                                    <p className="text-xs text-j-fg2 mb-3">
                                         Não há campo para digitar cartão: esta tela não processa dado real de cartão.
                                         {eSimulado
                                             ? ' Escolha um dos cartões publicados pelo provedor para simular o resultado.'
@@ -587,7 +587,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                                     </p>
 
                                     {cartoesTeste.length === 0 ? (
-                                        <p className="text-sm text-red-600 dark:text-red-400">
+                                        <p className="text-sm text-j-bad ">
                                             O provedor não devolveu nenhum cartão de teste.
                                         </p>
                                     ) : (
@@ -599,13 +599,13 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
                                                 return (
                                                     <button key={id}
                                                         onClick={() => { setCartaoEscolhido(id); setErro(''); }}
-                                                        className={`w-full p-3 border rounded-lg text-left transition-all ${
+                                                        className={`w-full p-3 border rounded-xl text-left transition-all ${
                                                             cartaoEscolhido === id
-                                                                ? 'border-green-500 bg-green-50 dark:bg-green-950 ring-2 ring-green-200'
-                                                                : 'border-gray-200 dark:border-gray-700 hover:border-green-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                                                                ? 'border-j-tint bg-j-tint-bg ring-2 ring-j-tint-bg'
+                                                                : 'border-j-sep hover:border-j-tint hover:bg-j-fill '
                                                         }`}>
-                                                        <p className="font-medium text-gray-800 dark:text-gray-100 text-sm">{rotulo}</p>
-                                                        {desc && <p className="text-xs text-gray-500 dark:text-gray-400">{desc}</p>}
+                                                        <p className="font-medium text-j-fg text-sm">{rotulo}</p>
+                                                        {desc && <p className="text-xs text-j-fg2 ">{desc}</p>}
                                                     </button>
                                                 );
                                             })}
@@ -614,14 +614,14 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
 
                                     {metodo === 'credito' && (
                                         <div className="mt-4">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                            <label className="block text-sm font-medium text-j-fg mb-1">
                                                 Parcelas
                                             </label>
                                             {/* Só o número de parcelas. O valor de cada uma é
                                                 conta de dinheiro, e quem faz conta é o servidor. */}
                                             <select value={parcelas}
                                                 onChange={e => setParcelas(Number(e.target.value))}
-                                                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-200 focus:border-green-500">
+                                                className="w-full px-3 py-2 border rounded-xl focus:ring-2 focus:ring-j-tint-bg focus:border-j-tint">
                                                 {Array.from({ length: parcelasMaximas }, (_, i) => i + 1).map(n => (
                                                     <option key={n} value={n}>{n}x</option>
                                                 ))}
@@ -633,7 +633,7 @@ const PagamentoModal = ({ isOpen, coletaId, compra, resumo, onClose, onPago }) =
 
                             {metodo && (
                                 <button onClick={cobrar} disabled={processando}
-                                    className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400">
+                                    className="w-full py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90 disabled:opacity-40">
                                     {processando
                                         ? 'Processando...'
                                         : (metodo === 'pix'

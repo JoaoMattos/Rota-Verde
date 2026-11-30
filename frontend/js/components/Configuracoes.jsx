@@ -235,21 +235,21 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
             aria-checked={ligado}
             disabled={desabilitado}
             onClick={onClick}
-            className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-300 dark:focus:ring-green-700 ${
-                ligado ? 'bg-green-600' : 'bg-gray-300 dark:bg-gray-600'
+            className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-j-tint  ${
+                ligado ? 'bg-j-tint' : 'bg-j-fill '
             } ${desabilitado ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
         >
-            <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${ligado ? 'translate-x-6' : 'translate-x-1'}`}></span>
+            <span className={`inline-block h-4 w-4 transform rounded-full bg-j-card transition-transform ${ligado ? 'translate-x-6' : 'translate-x-1'}`}></span>
         </button>
     );
 
     const SecaoTitulo = ({ icone, titulo, subtitulo }) => (
         <div className="mb-4">
-            <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-                <i className={`fas ${icone} text-green-600 dark:text-green-400`}></i>
+            <h3 className="text-lg font-bold text-j-fg flex items-center gap-2">
+                <i className={`fas ${icone} text-j-tint `}></i>
                 {titulo}
             </h3>
-            {subtitulo && <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{subtitulo}</p>}
+            {subtitulo && <p className="text-sm text-j-fg2 mt-0.5">{subtitulo}</p>}
         </div>
     );
 
@@ -257,8 +257,8 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
     if (carregando) {
         return (
             <div className="max-w-3xl mx-auto">
-                <h2 className="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-100">Configurações</h2>
-                <p className="text-gray-500 dark:text-gray-400 py-8 text-center">Carregando...</p>
+                <h2 className="text-3xl font-bold mb-6 text-j-fg ">Configurações</h2>
+                <p className="text-j-fg2 py-8 text-center">Carregando...</p>
             </div>
         );
     }
@@ -266,14 +266,14 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
     if (erroCarga) {
         return (
             <div className="max-w-3xl mx-auto">
-                <h2 className="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-100">Configurações</h2>
-                <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                    <p className="font-semibold text-red-800 dark:text-red-300 text-sm">
+                <h2 className="text-3xl font-bold mb-6 text-j-fg ">Configurações</h2>
+                <div className="bg-j-bad-bg border border-j-sep rounded-xl p-4">
+                    <p className="font-semibold text-j-bad text-sm">
                         <i className="fas fa-circle-exclamation mr-1"></i> Não foi possível carregar suas preferências
                     </p>
-                    <p className="text-sm text-red-700 dark:text-red-400 mt-1">{erroCarga}</p>
+                    <p className="text-sm text-j-bad mt-1">{erroCarga}</p>
                     <button onClick={carregarPreferencias}
-                        className="mt-3 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700">
+                        className="mt-3 px-4 py-2 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl hover:opacity-90">
                         <i className="fas fa-rotate-right mr-1"></i> Tentar de novo
                     </button>
                 </div>
@@ -288,7 +288,7 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
 
     return (
         <div className="max-w-3xl mx-auto space-y-6 pb-10">
-            <h2 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Configurações</h2>
+            <h2 className="text-3xl font-bold text-j-fg ">Configurações</h2>
 
             {/* ============================== CONTA ============================== */}
             <Card>
@@ -296,55 +296,55 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">E-mail</label>
+                        <label className="block text-sm font-medium text-j-fg mb-1">E-mail</label>
                         <input type="text" disabled readOnly value={(user && user.email) || ''}
-                            className="w-full px-4 py-2.5 border dark:border-gray-600 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400" />
+                            className="w-full px-4 py-2.5 border rounded-xl bg-j-fill text-j-fg2 " />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        <label className="block text-sm font-medium text-j-fg mb-1">
                             {user && user.cnpj ? 'CNPJ' : 'CPF'}
                         </label>
                         <input type="text" disabled readOnly value={(user && (user.cnpj || user.cpf)) || ''}
-                            className="w-full px-4 py-2.5 border dark:border-gray-600 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400" />
+                            className="w-full px-4 py-2.5 border rounded-xl bg-j-fill text-j-fg2 " />
                     </div>
                 </div>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">
+                <p className="text-sm text-j-fg2 mb-5">
                     E-mail, documento e os demais dados de cadastro se editam no seu perfil.{' '}
                     <a href="#" onClick={(e) => { e.preventDefault(); onOpenEditProfile && onOpenEditProfile(); }}
-                        className="text-green-600 dark:text-green-400 hover:underline font-medium">
+                        className="text-j-tint hover:underline font-medium">
                         Ir para o perfil <i className="fas fa-arrow-up-right-from-square text-xs ml-0.5"></i>
                     </a>
                 </p>
 
-                <hr className="border-gray-200 dark:border-gray-700 mb-5" />
+                <hr className="border-j-sep mb-5" />
 
-                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-200 mb-3">Trocar senha</h4>
+                <h4 className="text-sm font-bold text-j-fg mb-3">Trocar senha</h4>
                 <form onSubmit={handleSubmitSenha} className="space-y-3">
                     <input type="password" placeholder="Senha atual" value={senhaAtual}
                         onChange={(e) => { setSenhaAtual(e.target.value); setErroSenha(''); setSucessoSenha(''); }}
-                        className="w-full px-4 py-2.5 border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500" />
+                        className="w-full px-4 py-2.5 border rounded-xl bg-j-card text-j-fg placeholder-j-fg3 " />
                     <input type="password" placeholder="Nova senha" value={novaSenha}
                         onChange={handleNovaSenhaChange}
-                        className="w-full px-4 py-2.5 border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500" />
+                        className="w-full px-4 py-2.5 border rounded-xl bg-j-card text-j-fg placeholder-j-fg3 " />
                     {novaSenha && <PasswordValidator rules={regrasSenha} />}
                     <input type="password" placeholder="Confirmar nova senha" value={confirmarSenha}
                         onChange={(e) => { setConfirmarSenha(e.target.value); setErroSenha(''); }}
-                        className="w-full px-4 py-2.5 border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500" />
+                        className="w-full px-4 py-2.5 border rounded-xl bg-j-card text-j-fg placeholder-j-fg3 " />
 
                     {erroSenha && (
-                        <div className="bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 p-3 rounded-lg text-sm">{erroSenha}</div>
+                        <div className="bg-j-bad-bg text-j-bad p-3 rounded-xl text-sm">{erroSenha}</div>
                     )}
                     {sucessoSenha && (
-                        <div className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 p-3 rounded-lg text-sm">
+                        <div className="bg-j-tint-bg text-j-tint p-3 rounded-xl text-sm">
                             <i className="fas fa-circle-check mr-1"></i> {sucessoSenha}
                         </div>
                     )}
 
                     <button type="submit" disabled={trocandoSenha}
-                        className="px-5 py-2.5 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400 dark:disabled:bg-gray-600">
+                        className="px-5 py-2.5 bg-j-tint text-j-tint-ink text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-40 ">
                         {trocandoSenha ? 'Salvando...' : 'Trocar senha'}
                     </button>
-                    <p className="text-xs text-gray-400 dark:text-gray-500">
+                    <p className="text-xs text-j-fg2 ">
                         Trocar a senha não desconecta sessões já abertas em outros aparelhos.
                     </p>
                 </form>
@@ -361,32 +361,32 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
                             <button key={c.valor} type="button" onClick={() => escolherTema(c.valor)}
                                 className={`text-left border-2 rounded-xl p-4 transition-all ${
                                     selecionado
-                                        ? 'border-green-500 ring-2 ring-green-200 dark:ring-green-800'
-                                        : 'border-gray-200 dark:border-gray-600 hover:border-green-300'
+                                        ? 'border-j-tint ring-2 ring-j-tint-bg '
+                                        : 'border-j-sep hover:border-j-tint'
                                 }`}>
                                 {/* Prévia em miniatura: não depende da classe 'dark' da
                                     página, ela mesma simula o resultado. */}
-                                <div className={`h-12 rounded-lg mb-3 border flex items-center justify-end p-2 gap-1 ${
-                                    c.valor === 'escuro' ? 'bg-gray-800 border-gray-600'
-                                    : c.valor === 'claro' ? 'bg-gray-50 border-gray-200'
-                                    : 'bg-gradient-to-r from-gray-50 to-gray-800 dark:from-gray-50 dark:to-gray-800 border-gray-300'
+                                <div className={`h-12 rounded-xl mb-3 border flex items-center justify-end p-2 gap-1 ${
+                                    c.valor === 'escuro' ? 'bg-black border-j-sep'
+                                    : c.valor === 'claro' ? 'bg-[#F2F2F7] border-j-sep'
+                                    : 'bg-gradient-to-r from-[#F2F2F7] to-black border-j-sep'
                                 }`}>
-                                    <span className={`block w-3 h-3 rounded-full ${c.valor === 'escuro' ? 'bg-gray-500' : 'bg-gray-300'}`}></span>
+                                    <span className={`block w-3 h-3 rounded-full ${c.valor === 'escuro' ? 'bg-[#1C1C1E]' : 'bg-white'}`}></span>
                                 </div>
-                                <p className="font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-                                    <i className={`fas ${c.icone} text-green-600 dark:text-green-400`}></i>
+                                <p className="font-semibold text-j-fg flex items-center gap-2">
+                                    <i className={`fas ${c.icone} text-j-tint `}></i>
                                     {c.titulo}{rotuloTema(c.valor)}
-                                    {selecionado && <i className="fas fa-circle-check text-green-600 dark:text-green-400 ml-auto"></i>}
+                                    {selecionado && <i className="fas fa-circle-check text-j-tint ml-auto"></i>}
                                 </p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{c.descricao}</p>
+                                <p className="text-xs text-j-fg2 mt-1">{c.descricao}</p>
                             </button>
                         );
                     })}
                 </div>
 
-                {salvandoTema && <p className="text-xs text-gray-400 dark:text-gray-500 mt-3">Salvando no servidor...</p>}
+                {salvandoTema && <p className="text-xs text-j-fg2 mt-3">Salvando no servidor...</p>}
                 {erroTema && (
-                    <div className="bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-300 p-3 rounded-lg text-sm mt-3">
+                    <div className="bg-j-warn-bg border border-j-sep text-j-warn p-3 rounded-xl text-sm mt-3">
                         <i className="fas fa-triangle-exclamation mr-1"></i> {erroTema}
                     </div>
                 )}
@@ -397,32 +397,32 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
                 <SecaoTitulo icone="fa-bell" titulo="Notificações" subtitulo="O que avisamos e o que não avisamos." />
 
                 {categorias.length === 0 ? (
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Nenhuma categoria de notificação disponível.</p>
+                    <p className="text-sm text-j-fg2 ">Nenhuma categoria de notificação disponível.</p>
                 ) : (
-                    <div className="divide-y divide-gray-100 dark:divide-gray-700">
+                    <div className="divide-y divide-j-sep ">
                         {categorias.map(cat => {
                             const travada = !cat.podeDesligar;
                             return (
                                 <div key={cat.chave} className="py-3 flex items-start justify-between gap-4">
                                     <div className="flex-1">
-                                        <p className="font-medium text-gray-800 dark:text-gray-100 text-sm">
+                                        <p className="font-medium text-j-fg text-sm">
                                             {cat.titulo}
                                             {travada && (
-                                                <span className="ml-2 text-xs font-normal text-gray-400 dark:text-gray-500">
+                                                <span className="ml-2 text-xs font-normal text-j-fg2 ">
                                                     <i className="fas fa-lock mr-0.5"></i> sempre ligada
                                                 </span>
                                             )}
                                         </p>
                                         {cat.descricao && (
-                                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{cat.descricao}</p>
+                                            <p className="text-xs text-j-fg2 mt-0.5">{cat.descricao}</p>
                                         )}
                                         {travada && (
-                                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                                            <p className="text-xs text-j-fg2 mt-0.5">
                                                 Avisos de segurança e de falha não podem ser desligados.
                                             </p>
                                         )}
                                         {erroNotif[cat.chave] && (
-                                            <p className="text-xs text-red-600 dark:text-red-400 mt-1">{erroNotif[cat.chave]}</p>
+                                            <p className="text-xs text-j-bad mt-1">{erroNotif[cat.chave]}</p>
                                         )}
                                     </div>
                                     <div className="flex-shrink-0 pt-1">
@@ -442,9 +442,9 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
             {/* ============================== SESSÕES (desabilitada) ============================== */}
             <Card className="opacity-90">
                 <SecaoTitulo icone="fa-laptop-mobile" titulo="Sessões" subtitulo="Encerrar acesso em outros aparelhos." />
-                <div className="bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 rounded-lg p-4">
-                    <p className="text-sm text-gray-600 dark:text-gray-300">
-                        <i className="fas fa-circle-info mr-1 text-gray-400 dark:text-gray-500"></i>
+                <div className="bg-j-fill border border-j-sep rounded-xl p-4">
+                    <p className="text-sm text-j-fg2 ">
+                        <i className="fas fa-circle-info mr-1 text-j-fg2 "></i>
                         Esta seção ainda não funciona. Hoje, ao entrar, você recebe um token que
                         vale até expirar sozinho — não existe, por enquanto, um jeito de o
                         servidor derrubar esse acesso antes disso. Fazer isso direito é trabalho
@@ -459,16 +459,16 @@ const Configuracoes = ({ user, onOpenEditProfile }) => {
             {/* ============================== PRIVACIDADE ============================== */}
             <Card>
                 <SecaoTitulo icone="fa-shield-halved" titulo="Privacidade" subtitulo="Quais dados guardamos." />
-                <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                <p className="text-sm text-j-fg2 leading-relaxed">
                     Guardamos os dados do seu cadastro (nome, e-mail, endereço e documento),
                     o histórico das suas coletas e compras, as mensagens trocadas pelo chat
                     desta plataforma e as preferências desta tela. Eles existem para operar o
                     Rota Verde — encontrar coleta, calcular frete, emitir documento fiscal e
                     avisar você do que interessa — e não são usados para nada além disso.
                 </p>
-                <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">
+                <p className="text-sm text-j-fg2 mt-3">
                     Dúvida sobre seus dados? Fale com a gente em{' '}
-                    <a href="mailto:contato@rotaverde.com.br" className="text-green-600 dark:text-green-400 hover:underline font-medium">
+                    <a href="mailto:contato@rotaverde.com.br" className="text-j-tint hover:underline font-medium">
                         contato@rotaverde.com.br
                     </a>.
                 </p>

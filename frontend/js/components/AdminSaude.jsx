@@ -83,7 +83,7 @@ const AdminSaude = ({ user }) => {
                     <dl>
                         <dt>Emitidos (24 h)</dt><dd>{admNumero(doc.emitido || 0)}</dd>
                         <dt>Pendentes</dt><dd>{admNumero(doc.pendente || 0)}</dd>
-                        <dt>Falhas</dt><dd style={{ color: (doc.falhou || 0) > 0 ? '#f87171' : undefined }}>{admNumero(doc.falhou || 0)}</dd>
+                        <dt>Falhas</dt><dd style={{ color: (doc.falhou || 0) > 0 ? 'var(--j-bad)' : undefined }}>{admNumero(doc.falhou || 0)}</dd>
                         <dt>Rejeitados</dt><dd>{admNumero(doc.rejeitado || 0)}</dd>
                     </dl>
                 </div>
@@ -115,8 +115,8 @@ const AdminSaude = ({ user }) => {
                                     <tr key={r.rota}>
                                         <td className="m">{r.rota}</td>
                                         <td className="n">{admNumero(r.chamadas)}</td>
-                                        <td className="n" style={{ color: r.p95Ms > 500 ? '#fbbf24' : undefined }}>{Math.round(r.p95Ms)} ms</td>
-                                        <td className="n" style={{ color: r.taxaErros > 0.02 ? '#f87171' : undefined }}>{admPercentual(r.taxaErros)}</td>
+                                        <td className="n" style={{ color: r.p95Ms > 500 ? 'var(--j-warn)' : undefined }}>{Math.round(r.p95Ms)} ms</td>
+                                        <td className="n" style={{ color: r.taxaErros > 0.02 ? 'var(--j-bad)' : undefined }}>{admPercentual(r.taxaErros)}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -136,13 +136,13 @@ const AdminSaude = ({ user }) => {
             <section className="adm-two">
                 <div className="adm-p">
                     <div className="adm-ph">Armazenamento <small>risco conhecido</small></div>
-                    <div className="adm-pad" style={{ fontSize: 13, lineHeight: 1.55, color: '#c5d6cc' }}>
-                        Fotos de entrega e anexos do chat ficam em <b style={{ color: '#fbbf24' }}>base64 dentro do banco</b> (até
+                    <div className="adm-pad" style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--j-fg)' }}>
+                        Fotos de entrega e anexos do chat ficam em <b style={{ color: 'var(--j-warn)' }}>base64 dentro do banco</b> (até
                         2 MB cada). O dump, baixado à mão pelo phpMyAdmin, é o primeiro limite a ser atingido.
                         <div className="adm-bar" style={{ height: 10, margin: '12px 0 6px' }}>
                             <i className="w" style={{ width: `${Math.min(100, participacaoBase64)}%` }}></i>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: '#8fa59a' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: "ui-monospace, monospace", fontSize: 12, color: 'var(--j-fg-2)' }}>
                             <span>{d ? `${admBytes(d.armazenamento.bytesComBase64)} nas tabelas com arquivo` : '—'}</span>
                             <span>{d ? `${admBytes(d.armazenamento.tamanhoTotalBytes)} no total` : ''}</span>
                         </div>

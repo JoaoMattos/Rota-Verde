@@ -19,9 +19,12 @@ import '../data/parada.dart';
 /// As viagens da transportadora: os fretes que ela aceitou e em que ponto cada
 /// um está.
 ///
-/// O servidor não tem uma rota "minha rota": a lista sai de `GET
-/// /transporte/minhas-propostas`, ficando só com as propostas **aceitas**, e o
-/// estado de cada viagem é o da coleta. Quem pagou se sabe pela cobrança (`GET
+/// A lista sai de `GET /transporte/minhas-propostas`, ficando só com as
+/// propostas **aceitas**, e o estado de cada viagem é o da coleta. As paradas
+/// de um dia, em ordem (RF40, `GET /rota/minha`), são do
+/// `RotaDoDiaController`; a aba as liga a estas viagens pelo `coletaId`, e é
+/// por aqui que continuam o início da viagem e a fila. Quem pagou se sabe pela
+/// cobrança (`GET
 /// /pagamentos/:coletaId`, que a transportadora pode ler depois do aceite),
 /// consultada para as viagens agendadas: sem resposta, a viagem fica bloqueada,
 /// que é o lado seguro (o servidor também a recusaria).

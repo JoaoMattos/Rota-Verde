@@ -21,6 +21,7 @@ import {
   paraReais,
   type TipoLogisticaFinanceiro,
 } from '../comum/calculo-financeiro';
+import { modoExato, type ModoTransporte } from '../comum/modo-transporte';
 
 // ============================================================
 // CONSTANTES CONFIGURÁVEIS — Fácil de alterar
@@ -56,6 +57,37 @@ const AVISO_PAGAMENTO_PENDENTE =
   'Esta compra ainda não tem pagamento concluído. Abra a cobrança em Minhas ' +
   'Compras e conclua o pagamento — mesmo que a entrega já esteja a caminho — ' +
   'para então confirmar o recebimento.';
+
+/**
+ * Por que a modalidade foi recusada, dito no modo da janela.
+ *
+ * Só as janelas cadastradas na regra de "Quem faz o transporte?" chegam aqui:
+ * nelas a modalidade da compra TEM de ser uma das que a janela oferece (ver
+ * `agendarColeta` e `definirLogistica`).
+ */
+const RECUSA_DO_MODO: Record<ModoTransporte, string> = {
+  terceiro:
+    'Neste horário o transporte é feito por uma transportadora. A forma de ' +
+    'entrega desta compra é "Transportadora".',
+  comprador:
+    'Neste horário quem cuida do transporte é o comprador: escolha buscar o ' +
+    'material com transporte próprio ou contratar uma transportadora.',
+  vendedor:
+    'Neste horário o vendedor entrega com transporte próprio. A forma de ' +
+    'entrega desta compra é "O vendedor entrega".',
+};
+
+/** "R$ 1.234,50": para os textos das notificações novas. */
+function emReais(valor: unknown): string {
+  const n = Number(valor);
+  return (
+    'R$ ' +
+    (Number.isFinite(n) ? n : 0).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
+}
 
 @Injectable()
 export class ComprasService {
@@ -164,6 +196,29 @@ export class ComprasService {
   // ENVIAR PROPOSTA — Modelo Variável ou Fixo+Negociável
   // ============================================================
 
+  /**
+   * Uma proposta de preço numa coleta, em qualquer rodada da negociação.
+   *
+   * A rota é a mesma para os quatro casos, de propósito: o app já chamava
+   * `POST /compras/:coletaId/proposta` com `negociacaoPaiId` para contrapropor
+   * (`ComprasApi.contrapropor`), e uma rota por caso obrigaria as telas a
+   * saberem de antemão em que caso estão. Quem decide é a negociação-pai:
+   *
+   *   sem pai                         primeira proposta do comprador (rodada 1)
+   *   vendedor, pai = proposta        CONTRAPROPOSTA (RF29): a proposta vira
+   *     pendente do comprador         `contra_proposta` e nasce a do vendedor
+   *   comprador, pai = contraproposta nova proposta em resposta: a
+   *     pendente do vendedor          contraproposta vira `contra_proposta`
+   *   comprador, pai = proposta dele  nova rodada depois de uma recusa (o
+   *     recusada ou expirada          caminho que já existia)
+   *
+   * `contra_proposta` quer dizer "respondida com outra proposta": o valor de
+   * enum já existia no banco e nunca tinha sido gravado.
+   *
+   * As rodadas formam uma cadeia (`negociacaoPaiId`) de no máximo
+   * MAX_RODADAS_NEGOCIACAO. Na última rodada não cabe outra proposta: só
+   * aceitar ou recusar.
+   */
   async enviarProposta(
     coletaId: number,
     proponenteId: number,
@@ -177,7 +232,11 @@ export class ComprasService {
       throw new NotFoundException('Coleta não encontrada');
     }
 
-    if (coleta.geradorId === proponenteId) {
+    const ehVendedor = coleta.geradorId === proponenteId;
+
+    // O vendedor só propõe em resposta a uma proposta: contraproposta. Sem
+    // pai, continua valendo a regra de sempre.
+    if (ehVendedor && !data.negociacaoPaiId) {
       throw new ForbiddenException('Você não pode fazer proposta na sua própria coleta');
     }
 
@@ -193,45 +252,124 @@ export class ComprasService {
       );
     }
 
-    // Verificar limite de rodadas
-    if (data.negociacaoPaiId) {
-      const negociacaoPai = await this.prisma.negociacao.findUnique({
-        where: { id: data.negociacaoPaiId },
-      });
+    // As telas já recusam valor vazio ou zero antes de enviar; o servidor
+    // passa a recusar também, porque um valor desses aceito viraria o preço
+    // final da compra.
+    const valor = Number(data.valorProposto);
+    if (!Number.isFinite(valor) || valor <= 0) {
+      throw new BadRequestException('Informe um valor de proposta maior que zero.');
+    }
 
-      if (!negociacaoPai) {
+    // Quem é o comprador desta cadeia: o próprio proponente, menos na
+    // contraproposta, em que é o dono da proposta respondida.
+    let compradorDaCadeia: number = proponenteId;
+    let tipo: 'inicial' | 'contraproposta' | 'resposta' | 'nova_rodada' = 'inicial';
+    let pai: {
+      id: number;
+      coletaId: number;
+      proponenteId: number;
+      rodada: number;
+      status: string;
+      expiraEm: Date;
+      negociacaoPai: { id: number; proponenteId: number } | null;
+    } | null = null;
+
+    if (data.negociacaoPaiId) {
+      pai = await this.buscarNegociacaoComPai(data.negociacaoPaiId);
+
+      if (!pai) {
         throw new NotFoundException('Negociação pai não encontrada');
       }
 
-      if (negociacaoPai.rodada >= MAX_RODADAS_NEGOCIACAO) {
+      if (pai.coletaId !== coletaId) {
+        throw new BadRequestException('Esta negociação não pertence a esta coleta.');
+      }
+
+      if (pai.rodada >= MAX_RODADAS_NEGOCIACAO) {
         throw new BadRequestException(
-          `Limite de ${MAX_RODADAS_NEGOCIACAO} rodadas de negociação atingido`,
+          `Limite de ${MAX_RODADAS_NEGOCIACAO} rodadas de negociação atingido. ` +
+            'Na última rodada só é possível aceitar ou recusar.',
         );
       }
+
+      const paiDoVendedor = pai.proponenteId === coleta.geradorId;
+
+      if (ehVendedor) {
+        if (paiDoVendedor) {
+          throw new BadRequestException(
+            'Esta proposta é sua. A contraproposta responde a uma proposta do comprador.',
+          );
+        }
+        await this.exigirPendenteNoPrazo(pai);
+        compradorDaCadeia = pai.proponenteId;
+        tipo = 'contraproposta';
+      } else if (paiDoVendedor) {
+        // Só o comprador a quem a contraproposta foi feita responde a ela.
+        if (pai.negociacaoPai?.proponenteId !== proponenteId) {
+          throw new ForbiddenException('Esta contraproposta não foi feita para você.');
+        }
+        await this.exigirPendenteNoPrazo(pai);
+        tipo = 'resposta';
+      } else if (pai.proponenteId === proponenteId) {
+        // O caminho antigo: nova rodada depois de o vendedor recusar (ou de o
+        // prazo vencer). Proposta ainda aberta, aceita ou já respondida com
+        // contraproposta não abre rodada nova por aqui.
+        if (pai.status === 'contra_proposta') {
+          throw new BadRequestException(
+            'O vendedor respondeu a esta proposta com outro valor. Responda à contraproposta dele.',
+          );
+        }
+        if (!['recusada', 'expirada'].includes(pai.status)) {
+          throw new BadRequestException(
+            `Esta proposta não pode receber nova rodada (status: ${pai.status}).`,
+          );
+        }
+        tipo = 'nova_rodada';
+      } else {
+        throw new ForbiddenException('Esta negociação não é sua.');
+      }
+    }
+
+    // Coleta já fechada com outra pessoa (compra pelo preço anunciado) não
+    // recebe proposta: aceitá-la depois trocaria o comprador de uma compra que
+    // já tem dono.
+    if (coleta.compradorId && coleta.compradorId !== compradorDaCadeia) {
+      throw new BadRequestException('Esta coleta já foi fechada com outro comprador.');
     }
 
     const expiraEm = new Date();
     expiraEm.setHours(expiraEm.getHours() + TEMPO_EXPIRACAO_PROPOSTA_HORAS);
+    const rodada = pai ? pai.rodada + 1 : 1;
 
-    // Calcular rodada
-    const rodada = data.negociacaoPaiId
-      ? (await this.prisma.negociacao.findUnique({ where: { id: data.negociacaoPaiId } }))!.rodada + 1
-      : 1;
+    const negociacao = await this.prisma.$transaction(async (tx) => {
+      // A proposta respondida fecha ANTES de a nova nascer, e só se ainda
+      // estiver pendente: duas respostas ao mesmo tempo (dois cliques, duas
+      // abas) não podem abrir duas rodadas a partir do mesmo pai.
+      if (pai && (tipo === 'contraproposta' || tipo === 'resposta')) {
+        const fechada = await tx.negociacao.updateMany({
+          where: { id: pai.id, status: 'pendente' },
+          data: { status: 'contra_proposta', respondidaEm: new Date() },
+        });
+        if (fechada.count === 0) {
+          throw new BadRequestException('Esta proposta acabou de ser respondida.');
+        }
+      }
 
-    const negociacao = await this.prisma.negociacao.create({
-      data: {
-        coletaId,
-        proponenteId,
-        valorProposto: data.valorProposto,
-        justificativa: data.justificativa || null,
-        negociacaoPaiId: data.negociacaoPaiId || null,
-        rodada,
-        expiraEm,
-      },
-      include: {
-        proponente: { select: { id: true, nomeCompleto: true } },
-        coleta: { select: { id: true, enderecoOrigem: true } },
-      },
+      return tx.negociacao.create({
+        data: {
+          coletaId,
+          proponenteId,
+          valorProposto: valor,
+          justificativa: data.justificativa || null,
+          negociacaoPaiId: pai ? pai.id : null,
+          rodada,
+          expiraEm,
+        },
+        include: {
+          proponente: { select: { id: true, nomeCompleto: true } },
+          coleta: { select: { id: true, enderecoOrigem: true } },
+        },
+      });
     });
 
     // Atualizar status da coleta se ainda estava disponível
@@ -242,22 +380,78 @@ export class ComprasService {
       });
     }
 
-    // Notificação para o gerador
-    await this.criarNotificacao(
-      coleta.geradorId,
-      'nova_negociacao',
-      'Nova proposta recebida',
-      `Você recebeu uma proposta de R$ ${data.valorProposto} para sua coleta.`,
-      { coletaId, negociacaoId: negociacao.id, valorProposto: data.valorProposto },
-    );
+    if (tipo === 'contraproposta') {
+      // `nova_negociacao` é o tipo que já existe para "chegou proposta": a
+      // contraproposta é exatamente isso, vista do outro lado.
+      await this.criarNotificacao(
+        compradorDaCadeia,
+        'nova_negociacao',
+        'Contraproposta do vendedor',
+        `O vendedor sugeriu ${emReais(valor)} pela coleta. Aceite, recuse ou responda com outro valor` +
+          (rodada >= MAX_RODADAS_NEGOCIACAO ? ' — esta é a última rodada.' : '.'),
+        { coletaId, negociacaoId: negociacao.id, valorProposto: valor, rodada },
+      );
+    } else {
+      // Notificação para o gerador
+      await this.criarNotificacao(
+        coleta.geradorId,
+        'nova_negociacao',
+        'Nova proposta recebida',
+        `Você recebeu uma proposta de R$ ${data.valorProposto} para sua coleta.`,
+        { coletaId, negociacaoId: negociacao.id, valorProposto: data.valorProposto, rodada },
+      );
+    }
 
     return negociacao;
   }
 
+  /** A negociação com o proponente da negociação-pai (o comprador de uma contraproposta). */
+  private buscarNegociacaoComPai(negociacaoId: number) {
+    return this.prisma.negociacao.findUnique({
+      where: { id: negociacaoId },
+      include: { negociacaoPai: { select: { id: true, proponenteId: true } } },
+    });
+  }
+
+  /**
+   * A proposta precisa estar aberta para ser respondida. A vencida é gravada
+   * como `expirada` na hora — o mesmo padrão de "verificar no request" do resto
+   * do fluxo, porque não há agendador rodando.
+   */
+  private async exigirPendenteNoPrazo(negociacao: {
+    id: number;
+    status: string;
+    expiraEm: Date;
+  }) {
+    if (negociacao.status !== 'pendente') {
+      throw new BadRequestException(
+        `Esta proposta já foi respondida (status: ${negociacao.status})`,
+      );
+    }
+
+    if (new Date() > negociacao.expiraEm) {
+      await this.prisma.negociacao.update({
+        where: { id: negociacao.id },
+        data: { status: 'expirada' },
+      });
+      throw new BadRequestException('Esta proposta expirou');
+    }
+  }
+
   // ============================================================
-  // GERADOR RESPONDE PROPOSTA (aceitar / recusar)
+  // RESPONDER PROPOSTA (aceitar / recusar)
   // ============================================================
 
+  /**
+   * Aceita ou recusa uma rodada pendente.
+   *
+   * Responde quem NÃO propôs: o vendedor responde a proposta do comprador (o
+   * caminho de sempre), e o comprador responde a contraproposta do vendedor.
+   * As rotas são as mesmas para os dois lados — `PATCH
+   * /compras/negociacao/:id/aceitar` e `/recusar` —, e o aceite tem um só
+   * miolo (`aceitarNegociacao`): aceitar a contraproposta é o mesmo que o
+   * vendedor aceitar uma proposta, com o preço da contraproposta.
+   */
   async responderProposta(
     negociacaoId: number,
     userId: number,
@@ -268,6 +462,7 @@ export class ComprasService {
       include: {
         coleta: true,
         proponente: { select: { id: true, nomeCompleto: true } },
+        negociacaoPai: { select: { id: true, proponenteId: true } },
       },
     });
 
@@ -275,34 +470,51 @@ export class ComprasService {
       throw new NotFoundException('Negociação não encontrada');
     }
 
-    // Só o gerador (dono da coleta) pode responder
-    if (negociacao.coleta.geradorId !== userId) {
+    const vendedorId = negociacao.coleta.geradorId;
+    const ehContraproposta = negociacao.proponenteId === vendedorId;
+    const compradorId = ehContraproposta
+      ? (negociacao.negociacaoPai?.proponenteId ?? null)
+      : negociacao.proponenteId;
+
+    if (ehContraproposta) {
+      if (!compradorId || compradorId !== userId) {
+        throw new ForbiddenException(
+          'Só o comprador a quem a contraproposta foi feita pode respondê-la',
+        );
+      }
+    } else if (vendedorId !== userId) {
+      // Só o gerador (dono da coleta) responde a proposta do comprador.
       throw new ForbiddenException('Apenas o dono da coleta pode responder propostas');
     }
 
-    if (negociacao.status !== 'pendente') {
-      throw new BadRequestException(
-        `Esta proposta já foi respondida (status: ${negociacao.status})`,
-      );
-    }
-
-    // Verificar se expirou
-    if (new Date() > negociacao.expiraEm) {
-      await this.prisma.negociacao.update({
-        where: { id: negociacaoId },
-        data: { status: 'expirada' },
-      });
-      throw new BadRequestException('Esta proposta expirou');
-    }
+    await this.exigirPendenteNoPrazo(negociacao);
 
     if (acao === 'aceitar') {
-      return this.aceitarNegociacao(negociacao);
+      // Aceitar fecha a venda com este comprador. Coleta que já saiu da
+      // negociação, ou que já tem outro comprador (compra pelo preço
+      // anunciado), não pode ter o comprador trocado por um aceite tardio.
+      if (!['disponivel', 'negociando'].includes(negociacao.coleta.status)) {
+        throw new BadRequestException(
+          `Coleta não está mais em negociação (status: ${negociacao.coleta.status})`,
+        );
+      }
+      if (
+        negociacao.coleta.compradorId &&
+        negociacao.coleta.compradorId !== compradorId
+      ) {
+        throw new BadRequestException('Esta coleta já foi fechada com outro comprador.');
+      }
+      return this.aceitarNegociacao(negociacao, compradorId!, ehContraproposta);
     } else {
-      return this.recusarNegociacao(negociacao);
+      return this.recusarNegociacao(negociacao, ehContraproposta);
     }
   }
 
-  private async aceitarNegociacao(negociacao: any) {
+  private async aceitarNegociacao(
+    negociacao: any,
+    compradorId: number,
+    ehContraproposta: boolean,
+  ) {
     const expiraEm = new Date();
     expiraEm.setMinutes(expiraEm.getMinutes() + TEMPO_LIMITE_COMPRA_MINUTOS);
 
@@ -315,11 +527,13 @@ export class ComprasService {
       },
     });
 
-    // Atualizar coleta
+    // Atualizar coleta. O comprador é sempre o da cadeia — numa contraproposta
+    // quem propôs foi o vendedor, e gravá-lo como comprador seria vender a
+    // coleta para o próprio dono.
     const coleta = await this.prisma.coleta.update({
       where: { id: negociacao.coletaId },
       data: {
-        compradorId: negociacao.proponenteId,
+        compradorId,
         precoFinal: negociacao.valorProposto,
         expiraEm,
       },
@@ -335,20 +549,33 @@ export class ComprasService {
     // sistema já sabia que não viria.
     const perdedores = await this.encerrarPropostasPerdedoras(
       negociacao.coletaId,
-      negociacao.proponenteId,
+      compradorId,
     );
 
-    // Notificação para o comprador
-    await this.criarNotificacao(
-      negociacao.proponenteId,
-      'negociacao_aceita',
-      'Proposta aceita!',
-      `Sua proposta de R$ ${negociacao.valorProposto} foi aceita! Escolha a data para agendamento.`,
-      { coletaId: negociacao.coletaId, negociacaoId: negociacao.id },
-    );
+    if (ehContraproposta) {
+      await this.criarNotificacao(
+        negociacao.coleta.geradorId,
+        'negociacao_aceita',
+        'Contraproposta aceita!',
+        `O comprador aceitou sua contraproposta de ${emReais(negociacao.valorProposto)}. ` +
+          'Agora ele escolhe a data e o horário da coleta.',
+        { coletaId: negociacao.coletaId, negociacaoId: negociacao.id },
+      );
+    } else {
+      // Notificação para o comprador
+      await this.criarNotificacao(
+        negociacao.proponenteId,
+        'negociacao_aceita',
+        'Proposta aceita!',
+        `Sua proposta de R$ ${negociacao.valorProposto} foi aceita! Escolha a data para agendamento.`,
+        { coletaId: negociacao.coletaId, negociacaoId: negociacao.id },
+      );
+    }
 
     return {
-      message: 'Proposta aceita com sucesso',
+      message: ehContraproposta
+        ? 'Contraproposta aceita. Escolha a data e o horário da coleta.'
+        : 'Proposta aceita com sucesso',
       coleta,
       expiraEm,
       propostasEncerradas: perdedores,
@@ -363,6 +590,10 @@ export class ComprasService {
    * mal — a coleta simplesmente foi fechada com outra pessoa, e quem chegou
    * até aqui é exatamente o público que a plataforma quer de volta amanhã.
    *
+   * Contraproposta pendente do vendedor para outro comprador também se
+   * encerra, e quem é avisado é esse comprador (o dono da proposta que ela
+   * respondia), nunca o vendedor.
+   *
    * @returns quantos compradores foram avisados
    */
   private async encerrarPropostasPerdedoras(
@@ -371,7 +602,12 @@ export class ComprasService {
   ): Promise<number> {
     const pendentes = await this.prisma.negociacao.findMany({
       where: { coletaId, status: 'pendente' },
-      select: { id: true, proponenteId: true },
+      select: {
+        id: true,
+        proponenteId: true,
+        coleta: { select: { geradorId: true } },
+        negociacaoPai: { select: { proponenteId: true } },
+      },
     });
 
     if (pendentes.length === 0) return 0;
@@ -387,14 +623,19 @@ export class ComprasService {
     // O aviso vai só para quem não ficou com a coleta. Um mesmo comprador pode
     // ter mais de uma proposta em aberto (rodadas de negociação), então avisa
     // uma vez por pessoa.
-    const perdedoras = pendentes.filter((n) => n.proponenteId !== vencedorId);
     const avisados = new Set<number>();
-    for (const proposta of perdedoras) {
-      if (avisados.has(proposta.proponenteId)) continue;
-      avisados.add(proposta.proponenteId);
+    for (const proposta of pendentes) {
+      const geradorId = proposta.coleta?.geradorId;
+      const comprador =
+        proposta.proponenteId === geradorId
+          ? proposta.negociacaoPai?.proponenteId
+          : proposta.proponenteId;
+      if (!comprador || comprador === vencedorId || comprador === geradorId) continue;
+      if (avisados.has(comprador)) continue;
+      avisados.add(comprador);
 
       await this.criarNotificacao(
-        proposta.proponenteId,
+        comprador,
         'venda_fechada_outro',
         'Esta coleta foi fechada',
         'Obrigado pelo interesse nesta coleta — ela acabou de ser fechada com ' +
@@ -407,7 +648,7 @@ export class ComprasService {
     return avisados.size;
   }
 
-  private async recusarNegociacao(negociacao: any) {
+  private async recusarNegociacao(negociacao: any, ehContraproposta = false) {
     await this.prisma.negociacao.update({
       where: { id: negociacao.id },
       data: {
@@ -446,6 +687,25 @@ export class ComprasService {
       });
     }
 
+    if (ehContraproposta) {
+      // O comprador recusou o valor do vendedor: a negociação termina aqui. Se
+      // quisesse continuar, ele teria respondido com outra proposta.
+      await this.criarNotificacao(
+        negociacao.coleta.geradorId,
+        'negociacao_recusada',
+        'Contraproposta recusada',
+        `O comprador recusou sua contraproposta de ${emReais(negociacao.valorProposto)}.`,
+        { coletaId: negociacao.coletaId, negociacaoId: negociacao.id },
+      );
+
+      return {
+        message: 'Contraproposta recusada',
+        podeReenviar: false,
+        rodadaAtual: negociacao.rodada,
+        maxRodadas: MAX_RODADAS_NEGOCIACAO,
+      };
+    }
+
     // Notificação para o comprador
     await this.criarNotificacao(
       negociacao.proponenteId,
@@ -467,7 +727,65 @@ export class ComprasService {
   // LISTAR NEGOCIAÇÕES
   // ============================================================
 
+  /**
+   * Grava como `expirada` a proposta pendente cujo prazo já passou.
+   *
+   * Sem agendador rodando, a lista mostraria "aguardando resposta" numa
+   * proposta que ninguém mais pode aceitar — e a tela ofereceria botões que o
+   * servidor ia recusar.
+   */
+  private async expirarVencidas(where: Record<string, unknown>) {
+    await this.prisma.negociacao.updateMany({
+      where: { ...where, status: 'pendente', expiraEm: { lt: new Date() } },
+      data: { status: 'expirada' },
+    });
+  }
+
+  /** Os campos de uma rodada que as telas mostram. */
+  private static readonly CAMPOS_DA_RODADA = {
+    id: true,
+    rodada: true,
+    proponenteId: true,
+    valorProposto: true,
+    justificativa: true,
+    status: true,
+    expiraEm: true,
+    criadoEm: true,
+    respondidaEm: true,
+  } as const;
+
+  /**
+   * A contraproposta do vendedor a uma proposta, se houver: a filha cujo
+   * proponente é outro. A filha do próprio comprador é a nova rodada depois de
+   * uma recusa, e aparece na lista como item próprio.
+   */
+  private contrapropostaDe(proposta: {
+    proponenteId: number;
+    negociacoesFilhas?: Array<{ proponenteId: number } & Record<string, unknown>>;
+  }) {
+    const filha = (proposta.negociacoesFilhas ?? []).find(
+      (f) => f.proponenteId !== proposta.proponenteId,
+    );
+    if (!filha) return null;
+    const { proponenteId: _quem, ...rodada } = filha;
+    return rodada;
+  }
+
+  /**
+   * As propostas que o usuário fez como comprador, cada uma com a
+   * contraproposta do vendedor (`contraproposta`), quando houver.
+   *
+   * A contraproposta vem ANINHADA, e não como item solto, de propósito: os
+   * builds antigos do app e a web publicada leem cada item como "a minha
+   * proposta" — um item do vendedor ali apareceria como proposta que o
+   * comprador nunca fez. Aninhada, quem não a conhece só vê a proposta dele
+   * com o status `contra_proposta`, que já tinha texto pronto nas telas.
+   */
   async listarMinhasPropostas(userId: number) {
+    await this.expirarVencidas({
+      OR: [{ proponenteId: userId }, { negociacaoPai: { proponenteId: userId } }],
+    });
+
     const propostas = await this.prisma.negociacao.findMany({
       where: { proponenteId: userId },
       include: {
@@ -483,17 +801,39 @@ export class ComprasService {
             gerador: { select: { id: true, nomeCompleto: true, avatarUrl: true } },
           },
         },
+        negociacoesFilhas: {
+          select: ComprasService.CAMPOS_DA_RODADA,
+          orderBy: { criadoEm: 'desc' },
+        },
       },
       orderBy: { criadoEm: 'desc' },
     });
 
-    return { data: propostas };
+    return {
+      data: propostas.map(({ negociacoesFilhas, ...proposta }) => ({
+        ...proposta,
+        contraproposta: this.contrapropostaDe({ ...proposta, negociacoesFilhas }),
+      })),
+      maxRodadas: MAX_RODADAS_NEGOCIACAO,
+    };
   }
 
+  /**
+   * As propostas que compradores fizeram nas coletas do usuário, cada uma com
+   * a contraproposta que ele mesmo fez (`contraproposta`), quando houver.
+   *
+   * As contrapropostas do vendedor NÃO entram como itens: a web publicada e os
+   * builds antigos do app mostrariam a proposta do próprio vendedor com os
+   * botões de aceitar e recusar — que o servidor recusaria, porque quem
+   * responde a contraproposta é o comprador.
+   */
   async listarPropostasRecebidas(userId: number) {
+    await this.expirarVencidas({ coleta: { geradorId: userId } });
+
     const propostas = await this.prisma.negociacao.findMany({
       where: {
         coleta: { geradorId: userId },
+        proponenteId: { not: userId },
       },
       include: {
         coleta: {
@@ -508,11 +848,132 @@ export class ComprasService {
         proponente: {
           select: { id: true, nomeCompleto: true, avatarUrl: true, cidade: true, estado: true },
         },
+        negociacoesFilhas: {
+          select: ComprasService.CAMPOS_DA_RODADA,
+          orderBy: { criadoEm: 'desc' },
+        },
       },
       orderBy: { criadoEm: 'desc' },
     });
 
-    return { data: propostas };
+    return {
+      data: propostas.map(({ negociacoesFilhas, ...proposta }) => ({
+        ...proposta,
+        contraproposta: this.contrapropostaDe({ ...proposta, negociacoesFilhas }),
+      })),
+      maxRodadas: MAX_RODADAS_NEGOCIACAO,
+    };
+  }
+
+  /**
+   * As rodadas de uma negociação, em ordem (RF29: "registrando as rodadas da
+   * negociação").
+   *
+   * Aceita o id de QUALQUER rodada: sobe pela `negociacaoPaiId` até a
+   * primeira proposta e desce pelas filhas até a última. Só as duas partes
+   * veem — o comprador da cadeia e o dono da coleta —, porque ali estão os
+   * valores que cada um aceitou ou recusou.
+   *
+   * `podeResponder` diz se quem pergunta é quem deve responder a rodada
+   * pendente, para a tela não oferecer botão que o servidor recusaria.
+   */
+  async listarRodadas(negociacaoId: number, userId: number) {
+    const alvo = await this.prisma.negociacao.findUnique({
+      where: { id: negociacaoId },
+      include: { coleta: { select: { id: true, geradorId: true, status: true } } },
+    });
+
+    if (!alvo) {
+      throw new NotFoundException('Negociação não encontrada');
+    }
+
+    // Uma consulta só, e a cadeia montada em memória: a coleta tem poucas
+    // negociações, e subir e descer com uma consulta por rodada custaria até
+    // dez idas ao banco.
+    const todas = await this.prisma.negociacao.findMany({
+      where: { coletaId: alvo.coletaId },
+      include: { proponente: { select: { id: true, nomeCompleto: true } } },
+      orderBy: [{ rodada: 'asc' }, { criadoEm: 'asc' }],
+    });
+    const porId = new Map(todas.map((n) => [n.id, n]));
+    const doAlvo = porId.get(alvo.id);
+    if (!doAlvo) {
+      throw new NotFoundException('Negociação não encontrada');
+    }
+
+    const acima: typeof todas = [];
+    let atual = doAlvo;
+    // O limite de passos protege de um laço num dado corrompido à mão.
+    for (let i = 0; i < todas.length && atual.negociacaoPaiId; i++) {
+      const pai = porId.get(atual.negociacaoPaiId);
+      if (!pai) break;
+      acima.unshift(pai);
+      atual = pai;
+    }
+
+    const abaixo: typeof todas = [];
+    atual = doAlvo;
+    for (let i = 0; i < todas.length; i++) {
+      const filhas = todas.filter((n) => n.negociacaoPaiId === atual.id);
+      if (filhas.length === 0) break;
+      atual = filhas[filhas.length - 1];
+      abaixo.push(atual);
+    }
+
+    const cadeia = [...acima, doAlvo, ...abaixo];
+    const vendedorId = alvo.coleta.geradorId;
+    const compradorId =
+      cadeia[0].proponenteId !== vendedorId ? cadeia[0].proponenteId : null;
+
+    if (userId !== vendedorId && userId !== compradorId) {
+      throw new ForbiddenException('Você não participa desta negociação');
+    }
+
+    // A rodada vencida aparece como vencida, e fica gravada assim.
+    const agora = new Date();
+    const vencidas = cadeia.filter(
+      (n) => n.status === 'pendente' && n.expiraEm < agora,
+    );
+    if (vencidas.length > 0) {
+      await this.prisma.negociacao.updateMany({
+        where: { id: { in: vencidas.map((n) => n.id) }, status: 'pendente' },
+        data: { status: 'expirada' },
+      });
+      for (const n of vencidas) n.status = 'expirada';
+    }
+
+    const rodadas = cadeia.map((n) => ({
+      id: n.id,
+      rodada: n.rodada,
+      proponenteId: n.proponenteId,
+      papel: n.proponenteId === vendedorId ? 'vendedor' : 'comprador',
+      proponente: n.proponente,
+      valorProposto: n.valorProposto,
+      justificativa: n.justificativa,
+      status: n.status,
+      criadoEm: n.criadoEm,
+      respondidaEm: n.respondidaEm,
+      expiraEm: n.expiraEm,
+    }));
+
+    const pendente = rodadas.find((r) => r.status === 'pendente') ?? null;
+    const coletaAberta = ['disponivel', 'negociando'].includes(alvo.coleta.status);
+    const podeResponder =
+      !!pendente && coletaAberta && pendente.proponenteId !== userId;
+
+    return {
+      negociacaoId: alvo.id,
+      coletaId: alvo.coletaId,
+      compradorId,
+      vendedorId,
+      maxRodadas: MAX_RODADAS_NEGOCIACAO,
+      rodadaAtual: rodadas[rodadas.length - 1].rodada,
+      rodadas,
+      pendente,
+      podeResponder,
+      podeContrapropor:
+        podeResponder && pendente!.rodada < MAX_RODADAS_NEGOCIACAO,
+    };
   }
 
   // ============================================================
@@ -594,6 +1055,24 @@ export class ComprasService {
       );
     }
 
+    // A modalidade escolhida tem de pertencer à janela quando a janela foi
+    // cadastrada na regra de "Quem faz o transporte?" (30/11/2026). Ali a
+    // combinação É a decisão do vendedor — numa janela "Eu, o vendedor", uma
+    // retirada pelo comprador seria outra operação, com outro valor. Recusar
+    // aqui não prende ninguém: a conferência vem ANTES da reserva, e as telas
+    // só oferecem o que a janela tem.
+    //
+    // Janela antiga (combinação fora das três) segue a regra de antes,
+    // descrita mais abaixo: escolha fora dela é ignorada, não recusada.
+    const escolhido = (tipoLogistica ?? '').trim();
+    const modoDaJanela = modoExato(tiposLogistica);
+    if (modoDaJanela && escolhido && !tiposLogistica.includes(escolhido)) {
+      throw new BadRequestException(
+        'Esta forma de transporte não é oferecida no horário escolhido. ' +
+          RECUSA_DO_MODO[modoDaJanela],
+      );
+    }
+
     // Reservar o slot
     await this.prisma.disponibilidade.update({
       where: { id: disponibilidadeId },
@@ -631,11 +1110,14 @@ export class ComprasService {
     // mais de uma e nada veio, aí sim fica nulo e a tela de Minhas Compras
     // pergunta, porque aí existe uma escolha de verdade a fazer.
     //
-    // Escolha fora do que a janela oferece é IGNORADA, não recusada: o
-    // agendamento segue, e a modalidade fica para a etapa seguinte. Recusar o
-    // agendamento inteiro por causa disso travava o comprador numa tela sem
-    // saída.
-    const escolhido = (tipoLogistica ?? '').trim();
+    // Na janela antiga, escolha fora do que ela oferece é IGNORADA, não
+    // recusada: o agendamento segue, e a modalidade fica para a etapa
+    // seguinte. Recusar o agendamento inteiro por causa disso travava o
+    // comprador numa tela sem saída. (Nas janelas da regra nova a escolha
+    // fora já foi recusada acima, antes da reserva.)
+    //
+    // Janela "O comprador" (retirada ou transportadora) sem escolha: fica
+    // nula, e Minhas Compras faz a pergunta "Você tem transporte próprio?".
     const modalidadeDefinida =
       escolhido && tiposLogistica.includes(escolhido)
         ? escolhido
@@ -1070,6 +1552,19 @@ export class ComprasService {
       // CONFIRMAÇÃO de uma retirada fora de hora — não para impedir o
       // comprador de escolher e seguir. A operação continua; a divergência
       // fica registrada para quem for executá-la resolver com a outra parte.
+      //
+      // EXCETO nas janelas da regra de "Quem faz o transporte?" (30/11/2026,
+      // também decisão dele): ali a combinação é o que o vendedor decidiu
+      // sobre o transporte e sobre o valor, e a modalidade da compra tem de
+      // ser uma das dela — numa janela "O comprador" só cabem retirada ou
+      // transportadora. A janela antiga continua com o aviso de sempre. As
+      // telas publicadas não chegam aqui com escolha fora da janela nova: elas
+      // gravam a modalidade já no agendamento, a partir da própria janela.
+      const modoDaJanela = modoExato(tiposDisponiveis);
+      if (modoDaJanela && !tiposDisponiveis.includes(data.tipoLogistica)) {
+        throw new BadRequestException(RECUSA_DO_MODO[modoDaJanela]);
+      }
+
       if (!tiposDisponiveis.includes(data.tipoLogistica)) {
         this.log.warn(
           `Coleta ${coletaId}: modalidade '${data.tipoLogistica}' fora do que a ` +

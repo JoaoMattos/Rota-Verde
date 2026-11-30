@@ -24,10 +24,10 @@ const ROTULO_PAPEL_CONVERSA = {
 };
 
 const ESTILO_PAPEL_CONVERSA = {
-    gerador: 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300',
-    comprador: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
-    transportadora: 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300',
-    participante: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
+    gerador: 'bg-j-vidro-bg text-j-vidro  ',
+    comprador: 'bg-j-blue-bg text-j-blue  ',
+    transportadora: 'bg-j-warn-bg text-j-warn  ',
+    participante: 'bg-j-fill text-j-fg2  '
 };
 
 // Rótulo e ícone de cada evento de sistema (issue #40, critério "eventos da
@@ -89,7 +89,7 @@ const LADO_MAXIMO_ANEXO = 1280;
 const AnexoDaMensagem = ({ anexo, onAmpliar }) => {
     if (anexo === undefined) {
         return (
-            <div className="w-40 h-28 rounded bg-black bg-opacity-10 dark:bg-opacity-30 animate-pulse flex items-center justify-center text-[10px] opacity-70">
+            <div className="w-40 h-28 rounded bg-j-dim bg-opacity-10 dark:bg-opacity-30 animate-pulse flex items-center justify-center text-[10px] opacity-70">
                 Carregando imagem...
             </div>
         );
@@ -503,7 +503,7 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
         if (partes.length === 1) return texto;
         return partes.map((parte, i) =>
             parte.toLowerCase() === termo.toLowerCase()
-                ? <mark key={i} className="bg-yellow-300 dark:bg-yellow-500 text-gray-900 rounded px-0.5">{parte}</mark>
+                ? <mark key={i} className="bg-j-warn text-j-fg rounded px-0.5">{parte}</mark>
                 : <React.Fragment key={i}>{parte}</React.Fragment>
         );
     };
@@ -639,7 +639,7 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
             // `statusLeituraDaMensagem`, que só faz sentido para quem enviou.
             return (
                 <div key={m.id} className="flex justify-center">
-                    <div className="flex items-center gap-1.5 bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-[11px] px-3 py-1 rounded-full max-w-[85%] text-center">
+                    <div className="flex items-center gap-1.5 bg-j-fill text-j-fg2 text-[11px] px-3 py-1 rounded-full max-w-[85%] text-center">
                         <i className={`fas ${ICONE_EVENTO_SISTEMA[m.evento] || 'fa-info-circle'} shrink-0`}></i>
                         <span>{destacarTrecho(m.texto || ROTULO_EVENTO_SISTEMA[m.evento] || 'Atualização da transação', termoNormalizado)}</span>
                     </div>
@@ -653,9 +653,9 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
 
         return (
             <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[70%] p-3 rounded-lg shadow-sm ${isMe ? 'bg-green-600 text-white rounded-br-none' : 'bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-bl-none'}`}>
+                <div className={`max-w-[70%] px-3 py-2 rounded-[18px] ${isMe ? 'bg-j-tint text-j-tint-ink rounded-br-[6px]' : 'bg-j-bubble text-j-fg rounded-bl-[6px]'}`}>
                     {!isMe && (
-                        <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 block mb-1">{m.remetenteNome}</span>
+                        <span className="text-[10px] font-bold text-j-fg2 block mb-1">{m.remetenteNome}</span>
                     )}
                     {m.temAnexo && (
                         <AnexoDaMensagem anexo={anexo} onAmpliar={abrirImagemAmpliada} />
@@ -665,7 +665,7 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
                             {destacarTrecho(m.texto, termoNormalizado)}
                         </p>
                     )}
-                    <span className={`text-[10px] mt-1 flex items-center justify-end gap-1 ${isMe ? 'text-green-200' : 'text-gray-400 dark:text-gray-400'}`}>
+                    <span className={`text-[10px] mt-1 flex items-center justify-end gap-1 ${isMe ? 'text-j-tint-ink opacity-75' : 'text-j-fg2'}`}>
                         {formatTime(m.criadoEm)}
                         {isMe && status && (
                             <i
@@ -683,63 +683,63 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
         <>
             <div className="flex flex-col md:flex-row h-full gap-4">
                 <Card className="w-full md:w-1/3 flex flex-col h-[70vh] p-0 overflow-hidden">
-                    <div className="p-4 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex items-center">
-                        <i className="fas fa-list mr-2 text-gray-500 dark:text-gray-400"></i>
-                        <h3 className="font-bold text-gray-700 dark:text-gray-300">Conversas</h3>
+                    <div className="p-4 border-b bg-j-fill flex items-center">
+                        <i className="fas fa-list mr-2 text-j-fg2 "></i>
+                        <h3 className="font-bold text-j-fg ">Conversas</h3>
                     </div>
                     <div className="flex-1 overflow-y-auto">
                         {isLoadingConversas ? (
-                            <p className="p-4 text-center text-gray-500 dark:text-gray-400 text-sm">Carregando conversas...</p>
+                            <p className="p-4 text-center text-j-fg2 text-sm">Carregando conversas...</p>
                         ) : erroConversas ? (
                             <div className="p-4 text-center text-sm">
-                                <p className="text-red-600 dark:text-red-400 mb-2">{erroConversas}</p>
+                                <p className="text-j-bad mb-2">{erroConversas}</p>
                                 <button
                                     onClick={() => { setIsLoadingConversas(true); carregarConversas(); }}
-                                    className="text-green-700 dark:text-green-400 font-semibold hover:underline"
+                                    className="text-j-tint font-semibold hover:underline"
                                 >
                                     Tentar de novo
                                 </button>
                             </div>
                         ) : conversas.length === 0 ? (
-                            <p className="p-4 text-center text-gray-500 dark:text-gray-400 text-sm">Nenhuma conversa ainda. Elas aparecem aqui quando você compra, vende ou transporta um resíduo.</p>
+                            <p className="p-4 text-center text-j-fg2 text-sm">Nenhuma conversa ainda. Elas aparecem aqui quando você compra, vende ou transporta um resíduo.</p>
                         ) : (
                             conversas.map(conversa => (
                                 <div
                                     key={conversa.coletaId}
                                     onClick={() => setSelectedCollectionId(conversa.coletaId)}
-                                    className={`p-4 border-b dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 ${selectedCollectionId === conversa.coletaId ? 'bg-green-50 dark:bg-green-900/30 border-l-4 border-l-green-500' : ''}`}
+                                    className={`p-4 border-b cursor-pointer hover:bg-j-fill  ${selectedCollectionId === conversa.coletaId ? 'bg-j-tint-bg border-l-4 border-l-j-tint' : ''}`}
                                 >
                                     <div className="flex items-start justify-between gap-2">
-                                        <div className="font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-2 min-w-0">
+                                        <div className="font-semibold text-j-fg flex items-center gap-2 min-w-0">
                                             <span className="truncate">{nomeDasOutrasPartes(conversa)}</span>
                                             {conversa.novo && (
-                                                <span className="shrink-0 bg-green-600 text-white px-1.5 py-0.5 rounded text-[10px] font-bold">Novo</span>
+                                                <span className="shrink-0 bg-j-tint text-j-tint-ink px-1.5 py-0.5 rounded text-[10px] font-bold">Novo</span>
                                             )}
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
-                                            <span className="text-[10px] text-gray-400 dark:text-gray-400">
+                                            <span className="text-[10px] text-j-fg2 ">
                                                 {formatMomentoLista(conversa.ultimaMensagem && conversa.ultimaMensagem.criadoEm)}
                                             </span>
                                             {conversa.naoLidas > 0 && (
-                                                <span className="bg-red-500 text-white min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center">
+                                                <span className="bg-j-bad text-white min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center">
                                                     {conversa.naoLidas > 99 ? '99+' : conversa.naoLidas}
                                                 </span>
                                             )}
                                         </div>
                                     </div>
 
-                                    <div className="text-xs text-gray-600 dark:text-gray-300 mt-1 flex items-center gap-2 min-w-0">
+                                    <div className="text-xs text-j-fg2 mt-1 flex items-center gap-2 min-w-0">
                                         <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold ${ESTILO_PAPEL_CONVERSA[conversa.papel] || ESTILO_PAPEL_CONVERSA.participante}`}>
                                             {ROTULO_PAPEL_CONVERSA[conversa.papel] || conversa.papel}
                                         </span>
                                         <span className="truncate">{conversa.resumoMaterial}</span>
                                     </div>
 
-                                    <p className={`text-xs mt-1 truncate ${conversa.naoLidas > 0 ? 'text-gray-800 dark:text-gray-100 font-medium' : 'text-gray-500 dark:text-gray-400'}`}>
+                                    <p className={`text-xs mt-1 truncate ${conversa.naoLidas > 0 ? 'text-j-fg font-medium' : 'text-j-fg2 '}`}>
                                         {previaDaConversa(conversa)}
                                     </p>
 
-                                    <div className="text-[10px] text-gray-400 dark:text-gray-400 mt-1">
+                                    <div className="text-[10px] text-j-fg2 mt-1">
                                         Coleta #{conversa.coletaId} · {ROTULO_STATUS_CONVERSA[conversa.statusColeta] || conversa.statusColeta}
                                     </div>
                                 </div>
@@ -750,15 +750,15 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
 
                 <Card className="w-full md:w-2/3 flex flex-col h-[70vh] p-0 overflow-hidden relative">
                     {!selectedCollectionId ? (
-                        <div className="flex-1 flex flex-col items-center justify-center text-gray-400 dark:text-gray-500">
+                        <div className="flex-1 flex flex-col items-center justify-center text-j-fg2 ">
                             <i className="fas fa-comments text-5xl mb-4"></i>
                             <p>Selecione uma conversa para começar</p>
                         </div>
                     ) : (
                         <>
-                            <div className="p-4 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-900">
+                            <div className="p-4 border-b flex justify-between items-center bg-j-fill ">
                                 <div className="flex items-center min-w-0">
-                                    <div className="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center mr-3 overflow-hidden shrink-0">
+                                    <div className="w-10 h-10 rounded-full bg-j-fill flex items-center justify-center mr-3 overflow-hidden shrink-0">
                                         {avatarDaConversa(conversaSelecionada) ? (
                                             <img src={avatarDaConversa(conversaSelecionada)} alt="" className="w-full h-full object-cover" />
                                         ) : (
@@ -766,10 +766,10 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
                                         )}
                                     </div>
                                     <div className="min-w-0">
-                                        <h3 className="font-bold text-gray-800 dark:text-gray-100 text-lg leading-tight truncate">
+                                        <h3 className="font-bold text-j-fg text-lg leading-tight truncate">
                                             {conversaSelecionada ? nomeDasOutrasPartes(conversaSelecionada) : `Coleta #${selectedCollectionId}`}
                                         </h3>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                        <p className="text-xs text-j-fg2 truncate">
                                             Coleta #{selectedCollectionId}
                                             {conversaSelecionada ? ` · ${conversaSelecionada.resumoMaterial}` : ''}
                                         </p>
@@ -781,29 +781,29 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
                             </div>
 
                             {truncado && (
-                                <div className="px-4 py-1 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-[11px] text-center border-b dark:border-gray-700 shrink-0">
+                                <div className="px-4 py-1 bg-j-warn-bg text-j-warn text-[11px] text-center border-b shrink-0">
                                     Mostrando só as mensagens mais recentes desta conversa.
                                 </div>
                             )}
 
-                            <div className="px-4 py-2 border-b dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center gap-2 shrink-0">
-                                <i className="fas fa-search text-gray-400 dark:text-gray-400 text-sm"></i>
+                            <div className="px-4 py-2 border-b bg-j-card flex items-center gap-2 shrink-0">
+                                <i className="fas fa-search text-j-fg2 text-sm"></i>
                                 <input
                                     type="text"
                                     value={termoBusca}
                                     onChange={(e) => setTermoBusca(e.target.value)}
                                     placeholder="Buscar nesta conversa..."
-                                    className="flex-1 text-sm outline-none bg-transparent min-w-0 text-gray-800 dark:text-gray-100"
+                                    className="flex-1 text-sm outline-none bg-transparent min-w-0 text-j-fg "
                                 />
                                 {buscando && (
                                     <>
-                                        <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0 whitespace-nowrap">
+                                        <span className="text-xs text-j-fg2 shrink-0 whitespace-nowrap">
                                             {mensagensFiltradas.length} {mensagensFiltradas.length === 1 ? 'resultado' : 'resultados'}
                                         </span>
                                         <button
                                             type="button"
                                             onClick={() => setTermoBusca('')}
-                                            className="text-gray-400 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 shrink-0"
+                                            className="text-j-fg2 hover:text-j-fg2 shrink-0"
                                             title="Limpar busca"
                                         >
                                             <i className="fas fa-times"></i>
@@ -812,18 +812,18 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
                                 )}
                             </div>
 
-                            <div className="flex-1 p-4 overflow-y-auto bg-gray-100 dark:bg-gray-900 flex flex-col space-y-2">
+                            <div className="flex-1 p-4 overflow-y-auto bg-j-card flex flex-col space-y-2">
                                 {isLoadingMessages ? (
-                                    <p className="text-center text-gray-500 dark:text-gray-400">Carregando...</p>
+                                    <p className="text-center text-j-fg2 ">Carregando...</p>
                                 ) : erroMensagens ? (
                                     <div className="text-center text-sm">
-                                        <p className="text-red-600 dark:text-red-400 mb-2">{erroMensagens}</p>
-                                        <button onClick={carregarMensagens} className="text-green-700 dark:text-green-400 font-semibold hover:underline">
+                                        <p className="text-j-bad mb-2">{erroMensagens}</p>
+                                        <button onClick={carregarMensagens} className="text-j-tint font-semibold hover:underline">
                                             Tentar de novo
                                         </button>
                                     </div>
                                 ) : mensagensFiltradas.length === 0 ? (
-                                    <p className="text-center text-gray-500 dark:text-gray-400 text-sm">
+                                    <p className="text-center text-j-fg2 text-sm">
                                         {buscando ? 'Nenhuma mensagem encontrada.' : 'Envie uma mensagem para iniciar o chat.'}
                                     </p>
                                 ) : (
@@ -832,22 +832,22 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
                                 <div ref={messagesEndRef} />
                             </div>
 
-                            <div className="p-3 bg-white dark:bg-gray-800 border-t dark:border-gray-700">
+                            <div className="p-3 bg-j-card border-t ">
                                 {(anexoPendente || carregandoAnexo) && (
                                     <div className="flex items-center gap-2 mb-2">
                                         {carregandoAnexo ? (
-                                            <span className="text-xs text-gray-500 dark:text-gray-400">Preparando imagem...</span>
+                                            <span className="text-xs text-j-fg2 ">Preparando imagem...</span>
                                         ) : (
                                             <>
                                                 <img
                                                     src={anexoPendente.conteudo}
                                                     alt="Prévia do anexo"
-                                                    className="w-14 h-14 object-cover rounded border dark:border-gray-600"
+                                                    className="w-14 h-14 object-cover rounded border "
                                                 />
                                                 <button
                                                     type="button"
                                                     onClick={() => setAnexoPendente(null)}
-                                                    className="text-xs text-red-600 dark:text-red-400 hover:underline"
+                                                    className="text-xs text-j-bad hover:underline"
                                                 >
                                                     Remover
                                                 </button>
@@ -855,8 +855,8 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
                                         )}
                                     </div>
                                 )}
-                                {erroAnexo && <p className="text-xs text-red-600 dark:text-red-400 mb-2">{erroAnexo}</p>}
-                                {erroEnvio && <p className="text-xs text-red-600 dark:text-red-400 mb-2">{erroEnvio}</p>}
+                                {erroAnexo && <p className="text-xs text-j-bad mb-2">{erroAnexo}</p>}
+                                {erroEnvio && <p className="text-xs text-j-bad mb-2">{erroEnvio}</p>}
 
                                 <form onSubmit={handleSendMessage} className="flex gap-2 items-center">
                                     <input
@@ -873,21 +873,21 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
                                         type="button"
                                         onClick={() => inputArquivoRef.current && inputArquivoRef.current.click()}
                                         disabled={carregandoAnexo}
-                                        className="w-10 h-10 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition shrink-0 disabled:opacity-50"
+                                        className="w-10 h-10 rounded-full flex items-center justify-center text-j-fg2 hover:bg-j-fill transition shrink-0 disabled:opacity-50"
                                         title="Anexar imagem"
                                     >
                                         <i className="fas fa-paperclip"></i>
                                     </button>
                                     <input
                                         type="text"
-                                        className="flex-1 px-4 py-2 border dark:border-gray-600 rounded-full focus:outline-none focus:border-green-500 bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100 text-sm min-w-0"
+                                        className="flex-1 px-4 py-2 border rounded-full focus:outline-none focus:border-j-tint bg-j-fill text-j-fg text-sm min-w-0"
                                         placeholder="Escreva sua mensagem..."
                                         value={newMessageText}
                                         onChange={(e) => setNewMessageText(e.target.value)}
                                     />
                                     <button
                                         type="submit"
-                                        className="bg-green-600 text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-green-700 transition disabled:bg-gray-300 dark:disabled:bg-gray-600 shrink-0"
+                                        className="bg-j-tint text-j-tint-ink w-10 h-10 rounded-full flex items-center justify-center hover:opacity-90 transition disabled:opacity-40 shrink-0"
                                         disabled={enviando || (!newMessageText.trim() && !anexoPendente)}
                                     >
                                         <i className={`fas ${enviando ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`}></i>
@@ -901,7 +901,7 @@ const ChatView = ({ currentUser, initialCollectionId }) => {
 
             {imagemAmpliada && (
                 <div
-                    className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4"
+                    className="fixed inset-0 bg-j-dim bg-opacity-80 flex items-center justify-center z-50 p-4"
                     onClick={() => setImagemAmpliada(null)}
                 >
                     <img

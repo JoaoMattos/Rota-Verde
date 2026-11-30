@@ -13,6 +13,7 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/price.dart';
 import '../../../core/ui/tiles.dart';
+import '../../compra/presentation/modalidade_textos.dart';
 import '../../denuncia/data/denuncia.dart';
 import '../../denuncia/presentation/denuncia_sheet.dart';
 import '../data/oferta.dart';
@@ -237,7 +238,18 @@ class OfertaCard extends StatelessWidget {
                               textAlign: TextAlign.right,
                             ),
                           ),
-                        if (oferta.modalidades.isNotEmpty)
+                        // Quem faz o transporte, pelos modos das janelas que o
+                        // servidor manda, um por linha (em texto, que quebra
+                        // com a letra grande); sem eles (servidor de antes),
+                        // as modalidades, como era.
+                        if (oferta.modosTransporte.isNotEmpty)
+                          JKeyValue(
+                            'Transporte',
+                            value: oferta.modosTransporte
+                                .map(modoParaQuemCompra)
+                                .join('\n'),
+                          )
+                        else if (oferta.modalidades.isNotEmpty)
                           JKeyValue(
                             'Como sai',
                             widget: Wrap(
@@ -246,7 +258,7 @@ class OfertaCard extends StatelessWidget {
                               alignment: WrapAlignment.end,
                               children: [
                                 for (final m in oferta.modalidades)
-                                  JPill(m.label, tone: JTone.neutral),
+                                  JPill(rotuloDoFiltro(m), tone: JTone.neutral),
                               ],
                             ),
                           ),

@@ -135,10 +135,34 @@ cortados no teto de linhas) e `naoIncluido` (hash de senha, fotos, conteúdo de
 anexos e de documentos fiscais, dados de Pix, dados de terceiros). **429** se
 pedir duas vezes em um minuto.
 
+## Rotas da versão final do TCC (30/11/2026), sem recurso no `/health`
+
+Escritas junto com a API no ramo `feat/requisitos-do-tcc`. Ao contrário das de
+cima, **não passam por um recurso do `/health`**: o app as chama direto, e um
+servidor que ainda não as tem responde 404, que a tela trata como "não foi
+possível carregar" (rota do dia), "histórico indisponível" (rodadas) ou a
+mensagem da recusa (contraproposta). O detalhe de cada campo está em
+`lib/core/api/README.md`.
+
+| Requisito | O que liga no app | Rotas |
+|---|---|---|
+| RF29, contraproposta em rodadas (até 5) | "Contrapropor" na proposta recebida; "Aceitar", "Recusar" e "Nova proposta" na contraproposta, em Comprar; histórico das rodadas nos dois lados | `POST /compras/:coletaId/proposta` com `negociacaoPaiId`; `PATCH /compras/negociacao/:id/aceitar` e `/recusar` respondidos por quem não propôs; `contraproposta` e `maxRodadas` em `GET /compras/minhas-propostas` e `/propostas-recebidas`; **nova** `GET /compras/negociacao/:id/rodadas` |
+| Quem faz o transporte (decisão do dono do projeto) | "Quem faz o transporte?" por horário no cadastro; "Você tem transporte próprio?" e o total que muda na hora no checkout | `modosTransporte` e `previaFechamento` em `GET /coletas` e `/coletas/:id`; as três listas exatas de `tiposLogistica` em `POST /coletas`; 400 em `agendar` e `logistica` fora da janela |
+| RF40, A Minha Rota | aba Rota (transportadora) abre na rota do dia; "A minha rota" em Mais para quem compra e busca ou vende e entrega | **nova** `GET /rota/minha?dia=AAAA-MM-DD` |
+
+Os três modos de transporte são combinações de `tiposLogistica` da janela, sem
+campo novo: transportadora = `['terceirizada']`, comprador = `['retirada',
+'terceirizada']`, vendedor = `['entrega_gerador']`. Combinação antiga vai para
+o modo de maior semelhança de Jaccard, com empate na ordem terceiro, comprador,
+vendedor; a mesma função existe no app (`ModoDeTransporte.maisProximo`), na API
+e na web. No checkout, só as três combinações exatas usam a pergunta nova; as
+antigas continuam com a lista de modalidades de antes.
+
 ## O que o app ainda não tem por falta de rota ou de decisão
 
-Não há contrato aqui porque falta decidir antes: contraproposta do vendedor
-(a API só tem o estado), check-in com foto e GPS (rota e lugar para guardar a
-foto), push (serviço de envio e rota de token), foto do local e do perfil
-(onde guardar arquivos), número do pedido para o comprador e endereço de
-entrega. Estão em `Pendências e Decisões` no cofre do projeto.
+Não há contrato aqui porque falta decidir antes: check-in com foto e GPS (rota
+e lugar para guardar a foto), push (serviço de envio e rota de token), foto do
+local e do perfil (onde guardar arquivos), número do pedido para o comprador e
+endereço de entrega. Estão em `Pendências e Decisões` no cofre do projeto. A
+contraproposta do vendedor, que estava nesta lista, entrou em 30/11/2026
+(acima).

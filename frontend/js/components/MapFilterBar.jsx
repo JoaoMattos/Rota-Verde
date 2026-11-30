@@ -1,4 +1,4 @@
-// BARRA DE FILTROS DO MAPA
+// FILTROS DO MAPA (botão no cabeçalho + folha/diálogo do design J)
 const MapFilterBar = ({ coletas, onFilterChange }) => {
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [filterRegiao, setFilterRegiao] = useState('');
@@ -44,16 +44,9 @@ const MapFilterBar = ({ coletas, onFilterChange }) => {
         onFilterChange({ filterRegiao, filterMateriais, filterQtdMin, filterQtdMax, parseKg });
     }, [filterRegiao, filterMateriais, filterQtdMin, filterQtdMax]);
 
-    // Fechar ao clicar fora
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (isFilterOpen && filterRef.current && !filterRef.current.contains(e.target)) {
-                setIsFilterOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [isFilterOpen]);
+    // Fechar ao clicar fora, no Esc ou no X é com a própria folha (JSheet):
+    // ela é desenhada fora deste elemento (portal no <body>), então o antigo
+    // "clique fora do filterRef" fecharia a folha a cada clique dentro dela.
 
     const resultCount = pendentes.filter(c => {
         let visible = true;
@@ -67,71 +60,54 @@ const MapFilterBar = ({ coletas, onFilterChange }) => {
         return visible;
     }).length;
 
+    // Design J: no cabeçalho fica só o botão (chip com a contagem de
+    // filtros ligados); o filtro completo abre numa folha no celular e num
+    // diálogo no computador, como no app. Os filtros e o que eles fazem não
+    // mudaram.
     return (
-        <div className="relative" ref={filterRef}>
-            <button
-                onClick={() => setIsFilterOpen(!isFilterOpen)}
-                className="flex items-center gap-2 px-4 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg hover:border-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 transition-all duration-200"
-            >
-                <i className="fas fa-filter text-green-600 dark:text-green-400 text-sm"></i>
-                <span className="font-medium text-gray-700 dark:text-gray-300 text-sm">Filtros</span>
-                {activeFilterCount > 0 && (
-                    <span className="bg-green-600 text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">{activeFilterCount}</span>
-                )}
-                <i className={`fas fa-chevron-down text-gray-400 dark:text-gray-400 text-xs transition-transform duration-200 ml-1 ${isFilterOpen ? 'rotate-180' : ''}`}></i>
-            </button>
-
-            {isFilterOpen && (
-                <div className="absolute top-full left-0 mt-2 w-[420px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl p-5 space-y-4 z-[1000]">
-                    <div className="flex justify-between items-center">
-                        <h3 className="font-bold text-gray-700 dark:text-gray-300 text-sm uppercase tracking-wider"><i className="fas fa-sliders-h mr-2 text-green-600 dark:text-green-400"></i>Filtrar coletas</h3>
-                        {activeFilterCount > 0 && (
-                            <button onClick={clearFilters} className="text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium flex items-center gap-1">
-                                <i className="fas fa-times-circle"></i> Limpar
-                            </button>
-                        )}
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1.5">Região / Bairro</label>
-                        <select value={filterRegiao} onChange={e => setFilterRegiao(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none dark:bg-gray-900 dark:text-gray-100">
-                            <option value="">Todas as regiões</option>
-                            {regioes.map(r => <option key={r} value={r}>{r}</option>)}
-                        </select>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1.5">Tipos de Materiais</label>
-                        <div className="flex flex-wrap gap-2">
-                            {allMateriais.map(mat => (
-                                <button key={mat} onClick={() => handleMaterialToggle(mat)}
-                                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all duration-150 ${
-                                        filterMateriais.has(mat) ? 'bg-green-600 text-white border-green-600 shadow-sm' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-green-400 hover:text-green-700 dark:hover:text-green-400'
-                                    }`}>
-                                    {filterMateriais.has(mat) && <i className="fas fa-check mr-1 text-[10px]"></i>}{mat}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1.5">Quantidade Aproximada (kg)</label>
-                        <div className="flex items-center gap-3">
-                            <input type="number" placeholder="Mín" value={filterQtdMin} onChange={e => setFilterQtdMin(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none dark:bg-gray-900 dark:text-gray-100" min="0" />
-                            <span className="text-gray-400 dark:text-gray-400 text-sm">até</span>
-                            <input type="number" placeholder="Máx" value={filterQtdMax} onChange={e => setFilterQtdMax(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none dark:bg-gray-900 dark:text-gray-100" min="0" />
-                        </div>
-                    </div>
-
-                    <div className="pt-2 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400">
-                        <i className="fas fa-map-marker-alt mr-1 text-green-500 dark:text-green-400"></i>
-                        {resultCount} coleta(s) encontrada(s)
-                    </div>
-                </div>
+        <div className="relative flex items-center gap-2" ref={filterRef}>
+            <JChip ligado={activeFilterCount > 0} icone="tune" onClick={() => setIsFilterOpen(true)} aria-haspopup="dialog">
+                Filtros{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ''}
+            </JChip>
+            {activeFilterCount > 0 && (
+                <button type="button" onClick={clearFilters} className="j-btn j-btn--plain j-btn--sm" style={{ minHeight: '2rem' }}>Limpar</button>
             )}
+
+            <JSheet
+                aberto={isFilterOpen}
+                onFechar={() => setIsFilterOpen(false)}
+                titulo="Filtrar ofertas"
+                subtitulo={`${resultCount} ${resultCount === 1 ? 'coleta encontrada' : 'coletas encontradas'}`}
+                rodape={<>
+                    {activeFilterCount > 0 && <JButton tipo="alt" onClick={clearFilters}>Limpar filtros</JButton>}
+                    <JButton onClick={() => setIsFilterOpen(false)}>Ver {resultCount} {resultCount === 1 ? 'coleta' : 'coletas'}</JButton>
+                </>}
+            >
+                <JSectionHeader>Região ou bairro</JSectionHeader>
+                <JFieldGroup>
+                    <JField como="select" rotulo="Região" value={filterRegiao} onChange={e => setFilterRegiao(e.target.value)}>
+                        <option value="">Todas as regiões</option>
+                        {regioes.map(r => <option key={r} value={r}>{r}</option>)}
+                    </JField>
+                </JFieldGroup>
+
+                <JSectionHeader>Materiais</JSectionHeader>
+                {allMateriais.length > 0 ? (
+                    <div className="j-chips">
+                        {allMateriais.map(mat => (
+                            <JChip key={mat} ligado={filterMateriais.has(mat)} icone={filterMateriais.has(mat) ? 'check' : undefined} onClick={() => handleMaterialToggle(mat)}>{mat}</JChip>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="j-body-sm text-j-fg2 px-4">Nenhum material nas ofertas disponíveis.</p>
+                )}
+
+                <JSectionHeader>Quantidade aproximada (kg)</JSectionHeader>
+                <div className="grid grid-cols-2 gap-3">
+                    <JFieldGroup><JField rotulo="Mínimo" type="number" min="0" inputMode="numeric" placeholder="0" value={filterQtdMin} onChange={e => setFilterQtdMin(e.target.value)} /></JFieldGroup>
+                    <JFieldGroup><JField rotulo="Máximo" type="number" min="0" inputMode="numeric" placeholder="Sem limite" value={filterQtdMax} onChange={e => setFilterQtdMax(e.target.value)} /></JFieldGroup>
+                </div>
+            </JSheet>
         </div>
     );
 };

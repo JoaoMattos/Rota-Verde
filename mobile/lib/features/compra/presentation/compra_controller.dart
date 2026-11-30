@@ -3,8 +3,10 @@ import 'package:flutter/foundation.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/endpoints/coletas_api.dart';
 import '../../../core/api/endpoints/compras_api.dart';
+import '../../mapa/data/modo_de_transporte.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/janela.dart';
+import '../data/pagamento.dart';
 
 /// Em que passo da compra a pessoa está.
 enum EtapaDaCompra {
@@ -99,6 +101,18 @@ class CompraController extends ChangeNotifier {
   /// A pessoa ainda precisa escolher como o material chega.
   bool get precisaEscolherModalidade =>
       _janela != null && _janela!.modalidades.length > 1;
+
+  /// Quem faz o transporte na janela escolhida, quando ela é uma das três
+  /// combinações novas. No modo do comprador, a escolha da modalidade é a
+  /// resposta a "Você tem transporte próprio?" (sim é retirada; não,
+  /// transportadora). `null` numa janela antiga, que segue com a lista de
+  /// modalidades de antes.
+  ModoDeTransporte? get modoDaJanela => _janela?.modo;
+
+  /// A conta que o servidor fechou para a modalidade que vale agora
+  /// (`previaFechamento`): troca na hora quando a pessoa troca a resposta.
+  /// `null` sem modalidade ou sem prévia (anúncio só de proposta).
+  ResumoFinanceiro? get previa => oferta.previaDe(modalidade);
 
   bool get podeConfirmar =>
       _etapa == EtapaDaCompra.escolhendoData &&

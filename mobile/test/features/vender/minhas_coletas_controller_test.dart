@@ -234,6 +234,78 @@ void main() {
       expect(c.pendentesDe(2), 1);
     });
 
+    test('a contraproposta aberta separa o que espera o comprador', () async {
+      servidor.json('GET compras/propostas-recebidas', {
+        'data': [
+          propostaRecebida(10, coletaId: 1),
+          propostaRecebida(
+            14,
+            coletaId: 1,
+            status: 'contra_proposta',
+            contraproposta: rodadaJson(21),
+          ),
+          propostaRecebida(
+            15,
+            coletaId: 1,
+            status: 'contra_proposta',
+            contraproposta: rodadaJson(22, status: 'aceita'),
+          ),
+        ],
+        'maxRodadas': 4,
+      });
+      final c = criar();
+      await c.carregar();
+
+      expect(c.maxRodadas, 4);
+      expect(c.propostasEmAberto.map((p) => p.id), [10]);
+      expect(c.propostasAguardandoComprador.map((p) => p.id), [14]);
+      expect(c.propostasDoHistorico.map((p) => p.id), [15]);
+      // Esperar o comprador não pede nada do vendedor.
+      expect(c.pedemAcao, 1);
+    });
+
+    test('contrapropor manda o valor ligado à proposta e recarrega', () async {
+      servidor.json('POST compras/1/proposta', {'id': 21, 'rodada': 2});
+      final c = criar();
+      await c.carregar();
+      final p = c.propostasEmAberto.first;
+
+      expect(
+        await c.contrapropor(
+          p,
+          valorCentavos: 90000,
+          justificativa: 'Prensado',
+        ),
+        isTrue,
+      );
+      expect(servidor.de('POST compras/1/proposta').single.corpo, {
+        'valorProposto': 900,
+        'justificativa': 'Prensado',
+        'negociacaoPaiId': 10,
+      });
+      expect(
+        servidor.de('GET compras/propostas-recebidas').length,
+        greaterThanOrEqualTo(2),
+      );
+    });
+
+    test('as rodadas: lidas da rota, ou nulas se ela falhar', () async {
+      servidor.json(
+        'GET compras/negociacao/10/rodadas',
+        historicoJson([rodadaJson(21), rodadaJson(10, rodada: 1)]),
+      );
+      final c = criar();
+      final h = await c.carregarRodadas(10);
+      expect([for (final r in h!.rodadas) r.rodada], [1, 2]);
+
+      servidor.erro(
+        'GET compras/negociacao/10/rodadas',
+        'Proibido',
+        status: 403,
+      );
+      expect(await c.carregarRodadas(10), isNull);
+    });
+
     test('erro nas propostas não derruba a lista de anúncios', () async {
       servidor.erro(
         'GET compras/propostas-recebidas',

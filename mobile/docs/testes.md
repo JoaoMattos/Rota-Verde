@@ -1,11 +1,33 @@
 # Testes do aplicativo (tarefa #78)
 
-Estado em **03/11/2026**: **1.551 testes** passam (mais 136 capturas de tela, que
-só rodam sob demanda) e `flutter analyze` sem aviso. Os 14 novos são do mapa do
-OpenStreetMap (`test/core/ui/fundo_do_mapa_osm_test.dart`). A cobertura de linhas
-foi de **95,5 %** (19.567 de 20.485) em 30/10/2026 e **não foi recalculada**
-depois do OpenStreetMap. A base era de 94 testes quando o desenvolvimento
-começou.
+Estado em **30/11/2026**: **1.648 testes** passam (mais 140 capturas de tela, que
+só rodam sob demanda) e `flutter analyze` sem aviso. Os 97 novos são da versão
+final do TCC (seção abaixo). A cobertura de linhas, recalculada em 30/11/2026
+com `flutter test --coverage`, é de **95,6 %** (20.648 de 21.591); antes destas
+mudanças, no mesmo dia, era de 95,5 % (19.659 de 20.579). A base era de 94
+testes quando o desenvolvimento começou.
+
+Num clone do Windows com `core.autocrlf` ligado, as três verificações das
+fichas das lojas falhavam por causa do CRLF (não do texto);
+`test/loja/contrato_da_loja_test.dart` passou a ler os arquivos sem o `\r`.
+
+## O que entrou em 30/11/2026 (versão final do TCC)
+
+Três mudanças, com o contrato da API escrito no mesmo ramo
+(`feat/requisitos-do-tcc`; ver `lib/core/api/README.md`). Os testes usam o
+servidor de mentira, que confere rota, método e corpo:
+
+| Mudança | Testes |
+|---|---|
+| **RF29, contraproposta em rodadas** | `test/core/api/negociacao_e_rota_api_test.dart` (contrapropor, aceitar/recusar, rodadas, listas com `contraproposta` e `maxRodadas`, reais em centavos); `test/features/compra/negociacao_test.dart` (leitura tolerante da rodada, do histórico e da contraproposta aninhada, quinta rodada, prazo vencido); `test/features/vender/contraproposta_do_vendedor_test.dart` (o vendedor contrapõe com `negociacaoPaiId`, o botão some na quinta rodada e quando o servidor diz que não dá, a seção "Aguardando o comprador", o histórico em ordem); `test/features/compra/contraproposta_do_comprador_test.dart` (o comprador aceita e vai à escolha da data, recusa, manda nova proposta na rodada seguinte, sem nova proposta na quinta); casos novos em `minhas_compras_controller_test.dart` e `minhas_coletas_controller_test.dart` |
+| **Quem faz o transporte** | `test/features/mapa/modo_de_transporte_test.dart` (os três modos, a combinação exata, o modo mais próximo por Jaccard com as combinações antigas e o empate, `modosTransporte`, `previaFechamento` e o modo único da oferta, o modo da janela); `cadastro_controller_test.dart` e `cadastrar_residuo_screen_test.dart` ("Quem faz o transporte?" por horário, o horário novo herda a escolha, as três listas exatas enviadas, frete maior que zero com transportadora); `compra_sheets_test.dart` (no modo do comprador o total muda entre "Sim" e "Não" e o fio leva `retirada` ou `terceirizada`; nos outros dois modos não há pergunta; a janela antiga segue como era); `contraproposta_do_comprador_test.dart` (a mesma escolha depois do aceite); rótulos novos em `mapa_screen_test.dart` e `filtros_do_mapa_test.dart` |
+| **RF40, A Minha Rota** | `test/features/transporte/rota_do_dia_test.dart` (leitura tolerante das paradas, hoje em São Paulo, rótulos do dia; o controlador pede `?dia=`, anda pelos dias e descarta a resposta atrasada); `test/features/transporte/rota_do_dia_screen_test.dart` (seletor de dia e calendário, ordem, horário, contato com ligação e e-mail, cópia quando o aparelho não abre, a parada abre a viagem do frete com "Iniciar viagem", viagens de outros dias, vazio e erro); `test/features/transporte/minha_rota_screen_test.dart` (a rota de quem compra ou vende, aberta por Mais) |
+
+Os testes antigos da aba Rota passaram a abrir a parte "Todas as viagens"
+(`abrirRota(..., todasAsViagens: true)`, o padrão), onde a lista de fretes de
+antes continua igual. As capturas ganharam a rota do dia (7.13), a
+contraproposta (5.4, 6.14) e o histórico das rodadas (6.12, 6.13); as de
+cadastro e de compra passaram a escolher quem faz o transporte.
 
 Os testes rodam com o mapa **desenhado** (`test/flutter_test_config.dart` põe
 `ProvedorDoMapa.desenhado`), porque o build de verdade usa o OpenStreetMap, que

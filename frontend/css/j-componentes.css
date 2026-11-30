@@ -1,0 +1,467 @@
+/* ===================================================================
+   COMPONENTES DO DESIGN J (web)
+
+   O par em React está em js/components/common.jsx (JButton, JPill,
+   JGroup...). Tudo aqui tem o prefixo j- para não colidir com o Tailwind
+   nem com o painel de administração (adm-, css/admin.css), que continua
+   no seu mundo próprio até a fase 7 da especificação.
+
+   Regras que valem para o arquivo inteiro:
+   - nenhuma cor literal: só as variáveis de css/j-tokens.css, que trocam
+     sozinhas com o tema (a exceção é a borda branca do pino do mapa e o
+     texto branco do selo vermelho, que são brancos nos dois temas, como
+     no app);
+   - tamanhos em rem, para o zoom do navegador funcionar, e min-height em
+     vez de height em tudo que tem texto (o app teve três estouros por
+     altura fixa com letra grande).
+   =================================================================== */
+
+html body {
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Caixas e rádios nativos no verde da marca, nos dois temas. */
+html input[type="checkbox"], html input[type="radio"], html input[type="range"], html progress {
+  accent-color: var(--j-tint);
+}
+html ::placeholder { color: var(--j-fg-3); opacity: 1; }
+html ::selection { background: var(--j-tint-bg); }
+
+/* Foco visível em tudo que se opera pelo teclado. */
+html :focus-visible { outline: 2px solid var(--j-tint); outline-offset: 2px; }
+
+/* Títulos apertados como no app; quebra equilibrada. */
+h1, h2, h3 { text-wrap: balance; }
+h1.text-2xl, h1.text-3xl, h2.text-2xl, h2.text-3xl, h1.text-4xl, h2.text-4xl { letter-spacing: -0.024em; }
+h2.text-xl, h3.text-xl, h3.text-lg, h2.text-lg { letter-spacing: -0.02em; }
+
+/* ---------- Ícones (Material Symbols Rounded, como o app) ---------- */
+.j-ico {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal; font-style: normal;
+  font-size: 1.5rem; line-height: 1;
+  letter-spacing: normal; text-transform: none;
+  display: inline-block; white-space: nowrap; word-wrap: normal; direction: ltr;
+  font-feature-settings: 'liga'; -webkit-font-feature-settings: 'liga';
+  font-variation-settings: 'FILL' 0;
+  -webkit-font-smoothing: antialiased;
+  flex-shrink: 0;
+  user-select: none;
+  /* Enquanto a fonte não chega, o nome do ícone ("map") apareceria como
+     texto e empurraria o layout: a largura fica presa ao tamanho do ícone. */
+  width: 1em; overflow: hidden;
+}
+.j-ico--cheio { font-variation-settings: 'FILL' 1; }
+
+/* ---------- Tipografia ---------- */
+.j-display-lg { font-size: 2.125rem; line-height: 2.5625rem; font-weight: 700; letter-spacing: -0.024em; text-wrap: balance; }
+.j-display-md { font-size: 1.5rem; line-height: 1.8125rem; font-weight: 700; letter-spacing: -0.024em; text-wrap: balance; }
+.j-title-lg  { font-size: 1.25rem; line-height: 1.5625rem; font-weight: 700; letter-spacing: -0.02em; }
+.j-title-md  { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600; letter-spacing: -0.011em; }
+.j-body-lg   { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 400; letter-spacing: -0.011em; }
+.j-body-md   { font-size: 0.9375rem; line-height: 1.25rem; font-weight: 400; letter-spacing: -0.011em; }
+.j-body-sm   { font-size: 0.8125rem; line-height: 1.125rem; font-weight: 400; }
+.j-label     { font-size: 0.6875rem; line-height: 0.875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.j-money     { font-size: 2.75rem; line-height: 3.125rem; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.j-money-md  { font-size: 2.25rem; line-height: 2.625rem; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.j-total     { font-size: 1.375rem; line-height: 1.6875rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.j-kpi       { font-size: 1.25rem; line-height: 1.625rem; font-weight: 600; letter-spacing: -0.016em; font-variant-numeric: tabular-nums; }
+.j-callout   { font-size: 1rem; line-height: 1.3125rem; }
+.j-footnote  { font-size: 0.875rem; line-height: 1.1875rem; }
+.j-mono      { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; line-height: 1.5; }
+
+/* ---------- Título grande de página ---------- */
+.j-large-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin: 0 0 20px; }
+.j-large-title__txt { min-width: 0; }
+.j-large-title h1 { color: var(--j-fg); margin: 0; }
+.j-large-title p  { color: var(--j-fg-2); margin: 2px 0 0; }
+.j-large-title__acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Botão ---------- */
+.j-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 3.125rem; padding: 0 20px; max-width: 100%;
+  border: 0; border-radius: 14px; cursor: pointer;
+  font: inherit; font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600;
+  white-space: nowrap; text-decoration: none;
+  transition: opacity 90ms ease;
+}
+.j-btn__txt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.j-btn .j-ico { font-size: 1.3125rem; }
+.j-btn:hover { opacity: 0.88; }
+.j-btn:active { opacity: 0.6; }
+.j-btn:disabled, .j-btn[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+.j-btn--carregando { pointer-events: none; }
+.j-btn--primary { background: var(--j-tint); color: var(--j-tint-ink); }
+.j-btn--tonal   { background: var(--j-tint-bg); color: var(--j-tint); }
+.j-btn--alt     { background: var(--j-fill); color: var(--j-fg); }
+.j-btn--danger  { background: var(--j-bad-bg); color: var(--j-bad); }
+.j-btn--plain   { background: transparent; color: var(--j-tint); padding: 0 8px; }
+.j-btn--capsula { border-radius: 25px; }
+.j-btn--md { min-height: 2.625rem; border-radius: 21px; padding: 0 14px; font-size: 0.9375rem; line-height: 1.25rem; }
+.j-btn--md .j-ico { font-size: 1.1875rem; }
+.j-btn--sm { min-height: 2.25rem; border-radius: 18px; padding: 0 14px; font-size: 0.9375rem; line-height: 1.25rem; }
+.j-btn--sm .j-ico { font-size: 1.125rem; }
+.j-btn--block { display: flex; width: 100%; }
+.j-spin {
+  display: inline-block; width: 1.1em; height: 1.1em; flex-shrink: 0;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: j-gira 0.8s linear infinite;
+}
+@keyframes j-gira { to { transform: rotate(360deg); } }
+
+/* ---------- Selo de estado ---------- */
+.j-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 1.375rem; padding: 0 9px; border-radius: 11px;
+  font-size: 0.75rem; line-height: 1rem; font-weight: 600; white-space: nowrap;
+}
+.j-pill .j-ico { font-size: 0.8125rem; }
+.j-pill--ok      { background: var(--j-tint-bg); color: var(--j-tint); }
+.j-pill--warn    { background: var(--j-warn-bg); color: var(--j-warn); }
+.j-pill--bad     { background: var(--j-bad-bg);  color: var(--j-bad); }
+.j-pill--info    { background: var(--j-blue-bg); color: var(--j-blue); }
+.j-pill--neutral { background: var(--j-fill);    color: var(--j-fg-2); }
+
+/* A tarja SIMULADO: nunca some, nos dois temas. */
+.j-simulado {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 1.375rem; padding: 0 9px; border-radius: 11px;
+  background: var(--j-warn-bg); color: var(--j-warn);
+  font-size: 0.6875rem; line-height: 1rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ---------- Chip ---------- */
+.j-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 2rem; padding: 0 12px; border-radius: 16px; border: 0; cursor: pointer;
+  background: var(--j-fill); color: var(--j-fg);
+  font: inherit; font-size: 0.875rem; line-height: 1.125rem; font-weight: 500; letter-spacing: -0.006em;
+  white-space: nowrap; transition: opacity 90ms ease;
+}
+.j-chip .j-ico { font-size: 1.0625rem; }
+.j-chip:hover { opacity: 0.88; }
+.j-chip:active { opacity: 0.6; }
+.j-chip--on { background: var(--j-tint); color: var(--j-tint-ink); }
+.j-chip__ponto { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.j-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.j-chips--rolagem { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.j-chips--rolagem::-webkit-scrollbar { display: none; }
+
+/* ---------- Controle segmentado ---------- */
+.j-seg { display: inline-flex; background: var(--j-fill); border-radius: 9px; padding: 2px; gap: 2px; max-width: 100%; }
+.j-seg button {
+  flex: 1; min-height: 1.75rem; padding: 0 12px; border: 0; border-radius: 7px; cursor: pointer;
+  background: transparent; color: var(--j-fg); font: inherit; font-size: 0.8125rem; font-weight: 500; white-space: nowrap;
+}
+.j-seg button[aria-pressed="true"] { background: var(--j-seg-on); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+
+/* ---------- Lista agrupada ---------- */
+.j-section-header { color: var(--j-fg-2); font-size: 0.8125rem; line-height: 1.125rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 16px 6px; margin-top: 24px; }
+.j-section-header:first-child { margin-top: 0; }
+.j-section-footer { color: var(--j-fg-2); font-size: 0.8125rem; line-height: 1.125rem; padding: 6px 16px 0; }
+.j-group { background: var(--j-card); border-radius: 12px; overflow: hidden; --j-recuo: 16px; }
+.j-group--icones { --j-recuo: 62px; }
+.j-row {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  width: 100%; min-height: 2.75rem; padding: 11px 16px;
+  background: transparent; color: var(--j-fg); text-align: left; text-decoration: none;
+  border: 0; font: inherit;
+}
+.j-row + .j-row::before { content: ''; position: absolute; top: 0; right: 0; left: var(--j-recuo); height: 1px; background: var(--j-sep); }
+a.j-row, button.j-row { cursor: pointer; }
+a.j-row:hover, button.j-row:hover { background: var(--j-fill); }
+a.j-row:active, button.j-row:active { opacity: 0.6; }
+.j-row__txt { flex: 1; min-width: 0; }
+.j-row__titulo { font-size: 1.0625rem; line-height: 1.375rem; letter-spacing: -0.011em; overflow-wrap: anywhere; }
+.j-row__sub { color: var(--j-fg-2); font-size: 0.9375rem; line-height: 1.25rem; letter-spacing: -0.011em; overflow-wrap: anywhere; }
+.j-row__valor { max-width: 50%; color: var(--j-fg-2); text-align: right; font-size: 1.0625rem; line-height: 1.375rem; overflow-wrap: anywhere; }
+.j-row__seta { color: var(--j-fg-3); font-size: 1.375rem; margin-right: -6px; }
+.j-row--destrutiva .j-row__titulo { color: var(--j-bad); }
+
+/* ---------- Campos ---------- */
+.j-field-group { background: var(--j-card); border-radius: 16px; overflow: hidden; }
+.j-field {
+  display: block; position: relative; padding: 9px 14px; border-radius: 12px;
+  border: 2px solid transparent; background: var(--j-card); cursor: text;
+}
+.j-field-group > .j-field { border-radius: 16px; }
+.j-field-group > .j-field + .j-field::before { content: ''; position: absolute; top: -2px; left: 14px; right: 0; height: 1px; background: var(--j-sep); }
+.j-field:focus-within { border-color: var(--j-tint); }
+.j-field--erro, .j-field--erro:focus-within { border-color: var(--j-bad); }
+.j-field--desabilitado { opacity: 0.5; }
+.j-field__rotulo { display: block; color: var(--j-fg-2); font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+.j-field--erro .j-field__rotulo { color: var(--j-bad); }
+.j-field__input {
+  display: block; width: 100%; padding: 0; border: 0; outline: 0; background: transparent;
+  color: var(--j-fg); font: inherit; font-size: 1.0625rem; line-height: 1.375rem; letter-spacing: -0.011em;
+}
+.j-field__input:focus-visible { outline: 0; }
+textarea.j-field__input { resize: vertical; min-height: 4.5rem; }
+select.j-field__input { appearance: none; -webkit-appearance: none; cursor: pointer; }
+
+/* ---------- Aviso (banner) ---------- */
+.j-banner {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 14px; border-radius: 14px;
+  font-size: 0.875rem; line-height: 1.1875rem; color: var(--j-fg);
+}
+.j-banner > .j-ico { font-size: 1.375rem; }
+.j-banner__txt { flex: 1; min-width: 0; }
+.j-banner__titulo { font-weight: 600; }
+.j-banner__acao { background: none; border: 0; padding: 0; margin-top: 4px; color: var(--j-tint); font: inherit; font-weight: 600; cursor: pointer; }
+.j-banner--ok      { background: var(--j-tint-bg); }
+.j-banner--warn    { background: var(--j-warn-bg); }
+.j-banner--bad     { background: var(--j-bad-bg); }
+.j-banner--info    { background: var(--j-blue-bg); }
+.j-banner--neutral { background: var(--j-cell); }
+.j-banner--ok > .j-ico      { color: var(--j-tint); }
+.j-banner--warn > .j-ico    { color: var(--j-warn); }
+.j-banner--bad > .j-ico     { color: var(--j-bad); }
+.j-banner--info > .j-ico    { color: var(--j-blue); }
+.j-banner--neutral > .j-ico { color: var(--j-fg-2); }
+
+/* ---------- Vazio e carregando ---------- */
+.j-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 48px 24px; }
+.j-empty > .j-ico { font-size: 3rem; color: var(--j-fg-2); margin-bottom: 6px; }
+.j-empty__titulo { color: var(--j-fg); font-size: 1.25rem; line-height: 1.5625rem; font-weight: 700; letter-spacing: -0.02em; }
+.j-empty__texto { color: var(--j-fg-2); font-size: 0.9375rem; line-height: 1.25rem; max-width: 26rem; }
+.j-empty .j-btn { margin-top: 12px; }
+.j-loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 32px 16px; color: var(--j-fg-2); font-size: 0.9375rem; }
+
+/* ---------- Quadrinho, miniatura, avatar, botão redondo ---------- */
+.j-tile { width: 2.75rem; height: 2.75rem; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.j-tile .j-ico { font-size: 1.5rem; }
+.j-tile--sm { width: 2.125rem; height: 2.125rem; border-radius: 9px; }
+.j-tile--sm .j-ico { font-size: 1.1875rem; }
+.j-thumb { width: 4.5rem; height: 4.5rem; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.j-thumb .j-ico { font-size: 2.25rem; }
+.j-thumb--sm { width: 3.5rem; height: 3.5rem; border-radius: 10px; }
+.j-thumb--sm .j-ico { font-size: 1.75rem; }
+.j-tom-ok      { background: var(--j-tint-bg); color: var(--j-tint); }
+.j-tom-warn    { background: var(--j-warn-bg); color: var(--j-warn); }
+.j-tom-bad     { background: var(--j-bad-bg);  color: var(--j-bad); }
+.j-tom-info    { background: var(--j-blue-bg); color: var(--j-blue); }
+.j-tom-neutral { background: var(--j-fill);    color: var(--j-fg-2); }
+.j-tom-vidro   { background: var(--j-vidro-bg); color: var(--j-vidro); }
+.j-tom-tint    { background: var(--j-tint);    color: var(--j-tint-ink); }
+.j-avatar { width: 2.125rem; height: 2.125rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.8125rem; font-weight: 600; }
+.j-avatar--lg { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+.j-circ {
+  position: relative; width: 2.125rem; height: 2.125rem; border-radius: 50%; border: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  background: var(--j-fill); color: var(--j-fg);
+}
+.j-circ .j-ico { font-size: 1.25rem; }
+.j-circ:hover { opacity: 0.88; }
+.j-circ:active { opacity: 0.6; }
+.j-circ--vidro { background: var(--j-glass); border: 1px solid var(--j-glass-line); box-shadow: var(--j-sombra-vidro); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); }
+.j-badge {
+  position: absolute; top: -4px; right: -6px;
+  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+  background: var(--j-bad); color: #FFFFFF; font-size: 0.6875rem; line-height: 17px; font-weight: 600; text-align: center;
+}
+.j-badge--inline { position: static; display: inline-block; margin-left: auto; }
+
+/* ---------- Pares rótulo -> valor e indicadores ---------- */
+.j-kv { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.j-kv dt { color: var(--j-fg-2); font-size: 0.9375rem; }
+.j-kv dd { margin: 0; text-align: right; font-size: 0.9375rem; font-weight: 500; color: var(--j-fg); overflow-wrap: anywhere; }
+.j-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--j-card); border-radius: 12px; }
+.j-kpis > div { padding: 10px 12px; text-align: center; }
+.j-kpis > div + div { border-left: 1px solid var(--j-sep); }
+.j-kpis small { display: block; color: var(--j-fg-2); font-size: 0.75rem; }
+
+/* ---------- Cartão e vidro ---------- */
+.j-card { background: var(--j-card); border-radius: 16px; color: var(--j-fg); }
+.j-vidro {
+  background: var(--j-glass); border: 1px solid var(--j-glass-line); box-shadow: var(--j-sombra-vidro);
+  backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+/* ---------- Folha (celular) e diálogo (tablet/desktop) ---------- */
+.j-cortina {
+  position: fixed; inset: 0; z-index: 1000; background: var(--j-dim);
+  display: flex; align-items: flex-end; justify-content: center;
+  animation: j-aparece 220ms ease-out;
+}
+.j-sheet {
+  display: flex; flex-direction: column; width: 100%; max-height: 92vh; max-height: 92dvh;
+  background: var(--j-glass-2); color: var(--j-fg);
+  backdrop-filter: blur(34px) saturate(180%); -webkit-backdrop-filter: blur(34px) saturate(180%);
+  border: 1px solid var(--j-glass-line); border-bottom: 0; border-radius: 34px 34px 0 0;
+  box-shadow: 0 -10px 40px -12px rgba(0, 0, 0, 0.35);
+  animation: j-sobe 260ms cubic-bezier(.2, .8, .2, 1);
+  outline: 0;
+}
+.j-sheet__alca { width: 36px; height: 5px; border-radius: 3px; background: var(--j-fg-3); margin: 6px auto 12px; flex-shrink: 0; }
+.j-sheet__header { display: flex; align-items: flex-start; gap: 12px; padding: 4px 20px 12px; flex-shrink: 0; }
+.j-sheet__titulos { flex: 1; min-width: 0; }
+.j-sheet__titulo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.5rem; line-height: 1.8125rem; font-weight: 700; letter-spacing: -0.024em; margin: 0; }
+.j-sheet__sub { color: var(--j-fg-2); font-size: 0.9375rem; line-height: 1.25rem; margin: 2px 0 0; }
+.j-sheet__corpo { flex: 1; overflow-y: auto; padding: 0 20px 20px; overscroll-behavior: contain; }
+.j-sheet__rodape { flex-shrink: 0; display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--j-sep); }
+.j-sheet__rodape > .j-btn { flex: 1 1 10rem; }
+.j-sheet .j-group, .j-sheet .j-field-group { background: var(--j-cell); }
+@media (min-width: 768px) {
+  .j-cortina { align-items: center; padding: 24px; }
+  .j-sheet { max-width: 560px; max-height: min(88vh, 960px); border-radius: 24px; border-bottom: 1px solid var(--j-glass-line); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45); animation-name: j-aparece-dialogo; }
+  .j-sheet--larga { max-width: 760px; }
+  .j-sheet--estreita { max-width: 440px; }
+  .j-sheet__alca { display: none; }
+  .j-sheet__header { padding-top: 20px; }
+}
+@keyframes j-aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes j-sobe { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes j-aparece-dialogo { from { transform: scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Moldura: menu lateral (>= 768) ---------- */
+.j-side {
+  width: 16rem; flex-shrink: 0; display: flex; flex-direction: column;
+  background: var(--j-card); border-right: 1px solid var(--j-sep); color: var(--j-fg);
+}
+.j-side__marca { display: flex; align-items: center; gap: 10px; padding: 20px 20px 12px; color: var(--j-tint); font: inherit; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; cursor: pointer; background: none; border: 0; text-align: left; }
+.j-side__marca .j-ico { font-size: 1.75rem; }
+.j-side__nav { flex: 1; overflow-y: auto; padding: 4px 12px 12px; }
+.j-side__grupo { color: var(--j-fg-2); font-size: 0.6875rem; line-height: 0.875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 16px 12px 6px; }
+.j-nav-item {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 2.75rem; padding: 8px 12px; margin: 1px 0; border-radius: 12px; border: 0;
+  background: transparent; color: var(--j-fg); text-decoration: none; text-align: left; cursor: pointer;
+  font: inherit; font-size: 0.9375rem; font-weight: 500;
+}
+.j-nav-item:hover { background: var(--j-fill); }
+.j-nav-item:active { opacity: 0.6; }
+.j-nav-item--on, .j-nav-item--on:hover { background: var(--j-tint-bg); color: var(--j-tint); font-weight: 600; }
+.j-nav-item--on .j-ico { font-variation-settings: 'FILL' 1; }
+.j-nav-item--sair { color: var(--j-bad); }
+.j-side__rodape { border-top: 1px solid var(--j-sep); padding: 12px; position: relative; }
+.j-menu-flutuante {
+  position: absolute; z-index: 900; min-width: 14rem; padding: 6px; border-radius: 14px; color: var(--j-fg);
+  background: var(--j-glass-2); border: 1px solid var(--j-glass-line); box-shadow: 0 20px 40px -16px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(34px) saturate(180%); -webkit-backdrop-filter: blur(34px) saturate(180%);
+}
+.j-menu-flutuante .j-nav-item { min-height: 2.5rem; }
+
+/* ---------- Moldura: faixa superior ---------- */
+.j-topo {
+  position: sticky; top: 0; z-index: 700;
+  display: flex; align-items: center; gap: 12px; min-height: 3.5rem; padding: 10px 16px;
+  background: var(--j-bar); border-bottom: 1px solid var(--j-sep); color: var(--j-fg);
+  backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%);
+}
+.j-topo__titulo { flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.011em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.j-topo__marca { display: flex; align-items: center; gap: 6px; color: var(--j-tint); font-weight: 700; font-size: 1.0625rem; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
+@media (min-width: 768px) { .j-topo { padding: 10px 24px; } .j-topo__marca { display: none; } }
+
+/* ---------- Moldura: barra de abas (< 768) ---------- */
+.j-tabbar {
+  position: fixed; z-index: 800; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex; gap: 2px; min-height: 3.875rem; padding: 4px; border-radius: 31px;
+  background: var(--j-bar); border: 1px solid var(--j-glass-line); box-shadow: var(--j-sombra-vidro);
+  backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%);
+}
+.j-tab {
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 0; border-radius: 27px; background: transparent; color: var(--j-fg-2); cursor: pointer;
+  font: inherit; font-size: 0.625rem; line-height: 0.75rem; font-weight: 500; letter-spacing: 0.005em;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.j-tab .j-ico { font-size: 1.5rem; }
+.j-tab--on { color: var(--j-tint); background: var(--j-tint-bg); }
+.j-tab--on .j-ico { font-variation-settings: 'FILL' 1; }
+.j-tab .j-badge { top: 4px; right: calc(50% - 22px); }
+/* Espaço para o conteúdo não ficar atrás da barra de abas. */
+.j-espaco-abas { height: calc(84px + env(safe-area-inset-bottom, 0px)); flex-shrink: 0; }
+@media (min-width: 768px) { .j-tabbar, .j-espaco-abas { display: none; } }
+
+/* ---------- Conteúdo da página ---------- */
+.j-pagina { width: 100%; max-width: 1100px; margin: 0 auto; }
+.j-pagina--estreita { max-width: 720px; }
+
+/* ---------- Aviso flutuante (toast) ---------- */
+.j-toasts {
+  position: fixed; z-index: 9999; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  width: min(26rem, calc(100% - 24px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+@media (min-width: 768px) { .j-toasts { left: auto; right: 24px; transform: none; } }
+.j-toast {
+  pointer-events: auto; display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 14px; border-radius: 18px; color: var(--j-fg);
+  background: var(--j-glass-2); border: 1px solid var(--j-glass-line); box-shadow: 0 16px 36px -16px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(34px) saturate(180%); -webkit-backdrop-filter: blur(34px) saturate(180%);
+  animation: j-cai 220ms ease-out;
+}
+.j-toast > .j-ico { font-size: 1.375rem; }
+.j-toast__txt { flex: 1; min-width: 0; font-size: 0.875rem; line-height: 1.1875rem; }
+.j-toast__titulo { font-weight: 600; }
+.j-toast__fechar { background: none; border: 0; padding: 0; color: var(--j-fg-2); cursor: pointer; }
+.j-toast__fechar .j-ico { font-size: 1.125rem; }
+@keyframes j-cai { from { transform: translateY(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Pino do mapa ---------- */
+.j-pin-icone { background: none; border: 0; }
+.j-pin {
+  width: 38px; height: 38px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--j-tint); color: var(--j-tint-ink);
+  border: 3px solid #FFFFFF; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  font-family: Inter, system-ui, sans-serif; font-size: 16px; font-weight: 700; line-height: 1;
+  transition: transform 120ms ease;
+}
+.j-pin .j-ico { font-size: 20px; }
+.j-pin:hover { transform: scale(1.08); }
+.j-pin--sel { width: 48px; height: 48px; font-size: 20px; box-shadow: 0 0 0 7px var(--j-tint-halo), 0 2px 8px rgba(0, 0, 0, 0.35); }
+
+/* ---------- Leaflet com os tokens ----------
+   Os controles ficam fora do painel de tiles, então o filtro de inversão
+   do tema escuro (styles.css) não os alcança: pintados aqui, nos dois
+   temas. A atribuição do OpenStreetMap é obrigatória pela licença. */
+html .leaflet-container { font-family: Inter, system-ui, sans-serif; background: var(--j-bg); }
+html .leaflet-bar { border: 1px solid var(--j-glass-line); border-radius: 12px; overflow: hidden; box-shadow: var(--j-sombra-vidro); }
+html .leaflet-bar a, html .leaflet-bar a:hover {
+  background-color: var(--j-glass-2); color: var(--j-fg); border-bottom-color: var(--j-sep);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+}
+html .leaflet-control-attribution { background: var(--j-glass) !important; color: var(--j-fg-2); border-radius: 8px 0 0 0; }
+html .leaflet-control-attribution a { color: var(--j-blue); }
+
+@media (prefers-reduced-motion: reduce) {
+  .j-cortina, .j-sheet, .j-toast, .j-tab, .j-pin { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Ponte para as telas antigas ----------
+   As telas que ainda montam botões e campos com classes do Tailwind (já
+   trocadas para as cores j-) ganham aqui a forma do app: botão de raio 14,
+   peso 600 e altura mínima de toque; campo com o fundo do cartão. Com
+   :where() a especificidade é zero, então qualquer classe da própria tela
+   continua mandando. */
+:where(html) :where(button[class*="bg-j-tint"][class*="py-"]:not(.j-btn), button[class*="bg-j-bad"][class*="py-"]:not(.j-btn), button[class*="bg-j-fill"][class*="py-"]:not(.j-btn), button[class*="bg-j-blue"][class*="py-"]:not(.j-btn)) {
+  border-radius: 14px; font-weight: 600; min-height: 2.75rem;
+}
+:where(html) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.j-field__input), select:not(.j-field__input), textarea:not(.j-field__input)) {
+  background-color: var(--j-card); color: var(--j-fg);
+}
+:where(html) :where(input, select, textarea):focus { outline: 2px solid var(--j-tint); outline-offset: 0; }
+
+/* Modal antigo aberto (cortina fixa .bg-j-dim): ele mora dentro do conteúdo,
+   num contexto de empilhamento abaixo da faixa superior e da barra de abas.
+   Enquanto ele estiver aberto, a faixa desce para baixo dele e a barra de
+   abas sai, para não cobrir o topo e o rodapé do modal. */
+html:has(.fixed.inset-0.bg-j-dim) .j-topo { z-index: 0; }
+html:has(.fixed.inset-0.bg-j-dim) .j-tabbar { display: none; }
+
+/* Modais antigos (pagamento, agendamento, compra concluída, perfil,
+   documento) com a pele do diálogo do app: vidro, raio 24, sem a sombra
+   pesada. O conteúdo e a ordem dos passos não mudaram. */
+.j-dialogo {
+  background: var(--j-glass-2); color: var(--j-fg);
+  backdrop-filter: blur(34px) saturate(180%); -webkit-backdrop-filter: blur(34px) saturate(180%);
+  border: 1px solid var(--j-glass-line); border-radius: 24px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45);
+  animation: j-aparece-dialogo 220ms ease-out;
+}
+.j-dialogo .bg-j-card { background: var(--j-cell); }

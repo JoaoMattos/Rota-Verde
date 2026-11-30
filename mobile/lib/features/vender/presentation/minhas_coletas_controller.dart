@@ -8,7 +8,9 @@ import '../../../core/api/endpoints/compras_api.dart';
 import '../../../core/api/endpoints/pagamentos_api.dart';
 import '../../../core/fila/acao_na_fila.dart';
 import '../../../core/fila/fila_de_acoes.dart';
+import '../../compra/data/negociacao.dart';
 import '../../compra/data/pagamento.dart';
+import '../../compra/data/proposta.dart';
 import '../../compra/presentation/minhas_compras_controller.dart'
     show EstadoDaLista;
 import '../../mapa/data/oferta.dart';
@@ -59,6 +61,7 @@ class MinhasColetasController extends ChangeNotifier {
   List<PropostaRecebida> _propostas = const [];
   String? _erroPropostas;
   bool _propostasCarregadas = false;
+  int _maxRodadas = Proposta.maximoDeRodadas;
   FiltroDeColetas _filtro = FiltroDeColetas.todas;
   final Set<int> _pagas = {};
   int? _agindoEm;
@@ -105,9 +108,19 @@ class MinhasColetasController extends ChangeNotifier {
   List<PropostaRecebida> get propostasEmAberto =>
       _propostas.where((p) => p.podeResponder(agora)).toList(growable: false);
 
+  /// As propostas a que o vendedor respondeu com outro valor, esperando o
+  /// comprador (RF29): não pedem nada do vendedor, mas ainda não acabaram.
+  List<PropostaRecebida> get propostasAguardandoComprador => _propostas
+      .where((p) => !p.podeResponder(agora) && p.aguardandoComprador(agora))
+      .toList(growable: false);
+
   /// As propostas já decididas, vencidas ou expiradas.
-  List<PropostaRecebida> get propostasDoHistorico =>
-      _propostas.where((p) => !p.podeResponder(agora)).toList(growable: false);
+  List<PropostaRecebida> get propostasDoHistorico => _propostas
+      .where((p) => !p.podeResponder(agora) && !p.aguardandoComprador(agora))
+      .toList(growable: false);
+
+  /// O limite de rodadas que a lista de propostas trouxe.
+  int get maxRodadas => _maxRodadas;
 
   /// Compras com a data escolhida, esperando o aceite do vendedor.
   List<Oferta> get comprasAAceitar => _todas
@@ -235,16 +248,23 @@ class MinhasColetasController extends ChangeNotifier {
         final List<dynamic> d => d,
         _ => const <dynamic>[],
       };
+      final max = maxRodadasDa(resposta);
       final lidas = <PropostaRecebida>[];
       for (final item in lista) {
         if (item is! Map) continue;
         try {
-          lidas.add(PropostaRecebida.fromJson(item.cast<String, dynamic>()));
+          lidas.add(
+            PropostaRecebida.fromJson(
+              item.cast<String, dynamic>(),
+              maxRodadas: max,
+            ),
+          );
         } on Object {
           // Linha ilegível: segue com as outras.
         }
       }
       if (_descartado) return;
+      _maxRodadas = max;
       _propostas = lidas;
       _erroPropostas = null;
       _propostasCarregadas = true;
@@ -305,6 +325,46 @@ class MinhasColetasController extends ChangeNotifier {
     () => _compras.recusarProposta(p.id),
     'Não foi possível recusar a proposta.',
   );
+
+  /// Responde a proposta com outro valor (RF29): a proposta do comprador vira
+  /// `contra_proposta` e nasce a contraproposta, com 48 h para ele responder.
+  /// [valorCentavos] em centavos; o servidor recusa depois da quinta rodada, e
+  /// a recusa fica em [erroDeAcao].
+  Future<bool> contrapropor(
+    PropostaRecebida p, {
+    required int valorCentavos,
+    String? justificativa,
+  }) => _agir(
+    p.id,
+    () => _compras.contrapropor(
+      p.coletaId,
+      negociacaoPaiId: p.id,
+      valorProposto: valorCentavos,
+      justificativa: justificativa,
+    ),
+    'Não foi possível enviar a contraproposta.',
+  );
+
+  /// O histórico da negociação de uma proposta, ou `null` se não foi possível
+  /// ler (a folha diz que ele não está disponível).
+  Future<HistoricoDaNegociacao?> carregarRodadas(int negociacaoId) async {
+    try {
+      final r = await _compras.rodadas(negociacaoId);
+      if (r is Map) {
+        return HistoricoDaNegociacao.fromJson(r.cast<String, dynamic>());
+      }
+    } on Object {
+      // Complemento: sem ele a folha mostra o que a lista deu.
+    }
+    return null;
+  }
+
+  /// Limpa o motivo da última falha (ao abrir outra folha).
+  void limparErroDeAcao() {
+    if (_erroDeAcao == null) return;
+    _erroDeAcao = null;
+    _avisar();
+  }
 
   /// Aceita ou recusa a compra de um anúncio (prazo de 48 h).
   Future<bool> responderCompra(Oferta o, {required bool aceitar}) => _agir(

@@ -301,10 +301,12 @@ class _VenderScreenState extends State<VenderScreen> {
     }
     final aguardando = c.comprasAAceitar;
     final emAberto = c.propostasEmAberto;
+    final comOComprador = c.propostasAguardandoComprador;
     final andamento = c.vendasEmAndamento;
     final historico = c.propostasDoHistorico;
     if (aguardando.isEmpty &&
         emAberto.isEmpty &&
+        comOComprador.isEmpty &&
         andamento.isEmpty &&
         historico.isEmpty) {
       return _atualizavel(
@@ -339,6 +341,20 @@ class _VenderScreenState extends State<VenderScreen> {
                 proposta: pr,
                 anunciadoCentavos: c.coletaPorId(pr.coletaId)?.precoCentavos,
                 estado: StatusProposta.pendente,
+                agora: c.agora,
+                aoAbrir: () => unawaited(_abrirProposta(pr)),
+              ),
+          ],
+          // Contrapropostas do vendedor que o comprador ainda não respondeu
+          // (RF29): não pedem nada do vendedor, mas a negociação segue.
+          if (comOComprador.isNotEmpty) ...[
+            const _Secao('Aguardando o comprador'),
+            for (final pr in comOComprador)
+              _CartaoDeProposta(
+                proposta: pr,
+                anunciadoCentavos: c.coletaPorId(pr.coletaId)?.precoCentavos,
+                estado: pr.estadoEm(c.agora),
+                agora: c.agora,
                 aoAbrir: () => unawaited(_abrirProposta(pr)),
               ),
           ],
@@ -359,6 +375,7 @@ class _VenderScreenState extends State<VenderScreen> {
                 proposta: pr,
                 anunciadoCentavos: c.coletaPorId(pr.coletaId)?.precoCentavos,
                 estado: pr.estadoEm(c.agora),
+                agora: c.agora,
                 aoAbrir: () => unawaited(_abrirProposta(pr)),
               ),
           ],
@@ -589,18 +606,22 @@ class _CartaoDeCompraAAceitar extends StatelessWidget {
   }
 }
 
-/// Uma proposta de preço recebida: quem propôs, o valor e o estado.
+/// Uma proposta de preço recebida: quem propôs, o valor e o estado. Com a
+/// contraproposta do vendedor (RF29), o valor que ele sugeriu e em que pé ela
+/// está ("Você sugeriu R$ 900,00 · Aguardando o comprador").
 class _CartaoDeProposta extends StatelessWidget {
   const _CartaoDeProposta({
     required this.proposta,
     required this.anunciadoCentavos,
     required this.estado,
+    required this.agora,
     required this.aoAbrir,
   });
 
   final PropostaRecebida proposta;
   final int? anunciadoCentavos;
   final StatusProposta estado;
+  final DateTime agora;
   final VoidCallback aoAbrir;
 
   @override
@@ -608,6 +629,7 @@ class _CartaoDeProposta extends StatelessWidget {
     final p = context.j;
     final pr = proposta;
     final aberta = estado == StatusProposta.pendente;
+    final contra = pr.contraproposta;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: JPressable(
@@ -663,6 +685,18 @@ class _CartaoDeProposta extends StatelessWidget {
               _Linha('Proposta', brl(pr.valorCentavos), forte: true),
               if (anunciadoCentavos != null)
                 _Linha('Anunciado', brl(anunciadoCentavos!)),
+              if (pr.rodada > 1)
+                _Linha('Rodada', '${pr.rodada} de ${pr.maxRodadas}'),
+              if (contra != null) ...[
+                _Linha('Você sugeriu', brl(contra.valorCentavos), forte: true),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    situacaoDaContraproposta(contra, agora),
+                    style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                  ),
+                ),
+              ],
               if (aberta) ...[
                 const SizedBox(height: 12),
                 JButton(

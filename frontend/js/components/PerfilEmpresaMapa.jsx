@@ -41,15 +41,15 @@ const PerfilEmpresaMapa = (() => {
 // e o nome do filtro. A ordem importa — "papelão" precisa cair em Papel e
 // não em outro grupo que também case com o texto.
 const GRUPOS_DE_MATERIAL = [
-    { nome: 'Plástico', chaves: ['plást', 'plast', 'pet', 'pead', 'polie', 'pp '], icone: 'fa-bottle-water', cor: 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300' },
-    { nome: 'Papel', chaves: ['papel', 'papelão', 'papelao', 'cartão', 'cartao'], icone: 'fa-box', cor: 'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300' },
-    { nome: 'Metal', chaves: ['metal', 'ferro', 'aço', 'aco', 'alum', 'cobre', 'sucata', 'lata'], icone: 'fa-gears', cor: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300' },
-    { nome: 'Vidro', chaves: ['vidro'], icone: 'fa-wine-bottle', cor: 'bg-teal-100 dark:bg-teal-900 text-teal-700 dark:text-teal-300' },
-    { nome: 'Madeira', chaves: ['madeira'], icone: 'fa-tree', cor: 'bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300' },
-    { nome: 'Eletrônico', chaves: ['eletr'], icone: 'fa-microchip', cor: 'bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300' },
-    { nome: 'Orgânico', chaves: ['orgân', 'organ'], icone: 'fa-seedling', cor: 'bg-lime-100 dark:bg-lime-900 text-lime-700 dark:text-lime-300' },
+    { nome: 'Plástico', chaves: ['plást', 'plast', 'pet', 'pead', 'polie', 'pp '], icone: 'fa-bottle-water', cor: 'bg-j-blue-bg text-j-blue ' },
+    { nome: 'Papel', chaves: ['papel', 'papelão', 'papelao', 'cartão', 'cartao'], icone: 'fa-box', cor: 'bg-j-warn-bg text-j-warn ' },
+    { nome: 'Metal', chaves: ['metal', 'ferro', 'aço', 'aco', 'alum', 'cobre', 'sucata', 'lata'], icone: 'fa-gears', cor: 'bg-j-fill text-j-fg2 ' },
+    { nome: 'Vidro', chaves: ['vidro'], icone: 'fa-wine-bottle', cor: 'bg-j-tint-bg text-j-tint ' },
+    { nome: 'Madeira', chaves: ['madeira'], icone: 'fa-tree', cor: 'bg-j-warn-bg text-j-warn ' },
+    { nome: 'Eletrônico', chaves: ['eletr'], icone: 'fa-microchip', cor: 'bg-j-vidro-bg text-j-vidro ' },
+    { nome: 'Orgânico', chaves: ['orgân', 'organ'], icone: 'fa-seedling', cor: 'bg-j-tint-bg text-j-tint ' },
 ];
-const GRUPO_OUTROS = { nome: 'Outros', icone: 'fa-recycle', cor: 'bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300' };
+const GRUPO_OUTROS = { nome: 'Outros', icone: 'fa-recycle', cor: 'bg-j-tint-bg text-j-tint ' };
 
 const grupoDe = (coleta) => {
     const texto = (coleta.materiais || []).join(' ').toLowerCase() + ' ';
@@ -59,9 +59,17 @@ const grupoDe = (coleta) => {
 // Mesmos nomes do card de compra, para a pessoa reconhecer a forma de
 // entrega quando o card abrir.
 const ENTREGA = {
-    retirada: { icone: 'fa-car', rotulo: 'Retirada' },
+    retirada: { icone: 'fa-car', rotulo: 'Comprador busca' },
     entrega_gerador: { icone: 'fa-box', rotulo: 'Vendedor entrega' },
     terceirizada: { icone: 'fa-truck', rotulo: 'Transportadora' },
+};
+
+// Quem faz o transporte (regra de 30/11/2026): quando o servidor manda os
+// modos das janelas, o chip diz o modo, e não a lista de modalidades solta.
+const MODO = {
+    terceiro: { icone: 'fa-truck', rotulo: 'Transportadora' },
+    comprador: { icone: 'fa-car', rotulo: 'Comprador busca ou transportadora' },
+    vendedor: { icone: 'fa-box', rotulo: 'Vendedor entrega' },
 };
 
 const listaDe = (valor) => {
@@ -109,24 +117,21 @@ const Miniatura = ({ coleta }) => {
                 alt={`Foto de ${nomeDaColeta(coleta)}`}
                 loading="lazy"
                 onError={() => setFalhou(true)}
-                className="w-[72px] h-[72px] rounded-lg object-cover shrink-0 border border-gray-200 dark:border-gray-700"
+                className="w-[72px] h-[72px] rounded-xl object-cover shrink-0 border border-j-sep "
             />
         );
     }
-    return (
-        <div className={`w-[72px] h-[72px] rounded-lg flex items-center justify-center shrink-0 ${grupo.cor}`} aria-hidden="true">
-            <i className={`fas ${grupo.icone} text-2xl`}></i>
-        </div>
-    );
+    return <JThumb material={(coleta.materiais || [])[0]} />;
 };
 
+// Um número da faixa de indicadores (JKpiStrip do app).
 const Numero = ({ valor, rotulo, icone }) => (
-    <div className="text-center">
-        <p className="text-base font-bold text-gray-900 dark:text-gray-100 leading-tight">{valor}</p>
-        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-            {icone && <i className={`fas ${icone} text-yellow-500 mr-1`} aria-hidden="true"></i>}
+    <div>
+        <p className="j-kpi text-j-fg">{valor}</p>
+        <small className="flex items-center justify-center gap-1">
+            {icone && <JIcon nome={icone} cheio style={{ fontSize: '0.875rem', color: 'var(--j-warn)' }} />}
             {rotulo}
-        </p>
+        </small>
     </div>
 );
 
@@ -182,7 +187,7 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
             className="absolute inset-0 z-[700] flex items-center justify-center p-3 md:p-6"
             onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}
         >
-            <div className="absolute inset-0 bg-black bg-opacity-30 pointer-events-none"></div>
+            <div className="absolute inset-0 bg-j-dim pointer-events-none" style={{ opacity: 0.5 }}></div>
 
             {/* A altura máxima é a da ÁREA DO MAPA (max-h-full), não a da
                 janela. Com um limite tirado da janela (100vh - 110px), o painel
@@ -191,7 +196,8 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
                 borda de baixo. Com 2 ou 3 ofertas o limite nunca era atingido,
                 por isso o defeito só aparecia em quem publica muito. */}
             <div
-                className="relative w-full max-w-4xl max-h-full bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row"
+                className="relative w-full max-w-4xl max-h-full rounded-[24px] overflow-y-auto md:overflow-hidden flex flex-col md:flex-row text-j-fg"
+                style={{ background: 'var(--j-glass-2)', backdropFilter: 'blur(34px) saturate(180%)', WebkitBackdropFilter: 'blur(34px) saturate(180%)', border: '1px solid var(--j-glass-line)', boxShadow: '0 24px 60px -20px rgba(0,0,0,.45)' }}
                 role="dialog"
                 aria-label={`Ofertas de ${nome}`}
             >
@@ -200,51 +206,46 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
                     fora da rolagem, sempre embaixo — com "sobre" curto, longo
                     ou ausente. No celular o painel inteiro rola, e o rodapé
                     simplesmente vem depois do conteúdo. */}
-                <aside className="md:w-72 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-gray-200 dark:border-gray-700 md:min-h-0">
+                <aside className="md:w-72 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-j-sep md:min-h-0">
                     <div className="flex-1 md:min-h-0 md:overflow-y-auto">
-                        <div className="h-16 bg-green-100 dark:bg-green-900"></div>
+                        <div className="h-16 bg-j-tint-bg"></div>
                         <div className="px-5 -mt-10">
                             {avatar ? (
-                                <img src={avatar} alt="" className="w-20 h-20 mx-auto rounded-full object-cover border-4 border-white dark:border-gray-800 bg-white dark:bg-gray-800" />
+                                <img src={avatar} alt="" className="w-20 h-20 mx-auto rounded-full object-cover border-4 border-white bg-j-card " />
                             ) : (
-                                <div className="w-20 h-20 mx-auto rounded-full border-4 border-white dark:border-gray-800 bg-gray-100 dark:bg-gray-700 text-green-700 dark:text-green-300 flex items-center justify-center text-2xl font-bold">
+                                <div className="w-20 h-20 mx-auto rounded-full border-4 border-white bg-j-tint text-j-tint-ink flex items-center justify-center text-2xl font-bold">
                                     {iniciaisDe(nome)}
                                 </div>
                             )}
 
-                            <h3 className="mt-2 text-center text-lg font-bold text-gray-900 dark:text-gray-100 leading-tight break-words">{nome}</h3>
+                            <h3 className="mt-2 text-center j-display-md text-j-fg break-words">{nome}</h3>
                             {empresa?.razaoSocial && empresa?.nomeFantasia && empresa.razaoSocial !== empresa.nomeFantasia && (
-                                <p className="text-center text-xs text-gray-500 dark:text-gray-400 break-words">{empresa.razaoSocial}</p>
+                                <p className="text-center text-xs text-j-fg2 break-words">{empresa.razaoSocial}</p>
                             )}
-                            <p className="text-center text-sm text-gray-600 dark:text-gray-300 mt-1">
-                                <i className="fas fa-location-dot mr-1.5 text-green-600 dark:text-green-400" aria-hidden="true"></i>{local}
+                            <p className="flex items-center justify-center gap-1 j-body-md text-j-fg2 mt-1">
+                                <JIcon nome="location_on" style={{ fontSize: '1.125rem', color: 'var(--j-tint)' }} />{local}
                             </p>
 
-                            <div className="grid grid-cols-3 gap-1 mt-4 py-3 border-y border-gray-200 dark:border-gray-700">
-                                <Numero valor={nota !== null ? nota.toFixed(1).replace('.', ',') : '—'} rotulo={nota !== null ? 'nota' : 'sem nota'} icone="fa-star" />
+                            <div className="j-kpis mt-4" style={{ background: 'var(--j-cell)' }}>
+                                <Numero valor={nota !== null ? nota.toFixed(1).replace('.', ',') : '—'} rotulo={nota !== null ? 'nota' : 'sem nota'} icone="star" />
                                 <Numero valor={coletas.length} rotulo={coletas.length === 1 ? 'oferta' : 'ofertas'} />
                                 <Numero valor={desde || '—'} rotulo="no app" />
                             </div>
 
                             <div className="py-4">
                                 {sobre ? (
-                                    <p className="text-sm text-gray-600 dark:text-gray-300 whitespace-pre-line break-words leading-relaxed">{sobre}</p>
+                                    <p className="text-sm text-j-fg2 whitespace-pre-line break-words leading-relaxed">{sobre}</p>
                                 ) : perfil || perfilFalhou ? (
-                                    <p className="text-sm text-gray-500 dark:text-gray-400 italic">A empresa ainda não escreveu uma apresentação.</p>
+                                    <p className="text-sm text-j-fg2 italic">A empresa ainda não escreveu uma apresentação.</p>
                                 ) : (
-                                    <p className="text-sm text-gray-500 dark:text-gray-400">Carregando perfil…</p>
+                                    <p className="text-sm text-j-fg2 ">Carregando perfil…</p>
                                 )}
                             </div>
                         </div>
                     </div>
 
                     <div className="px-5 pb-5 pt-1">
-                        <button
-                            onClick={abrirPerfilCompleto}
-                            className="w-full text-sm font-semibold px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700 transition"
-                        >
-                            Ver perfil completo
-                        </button>
+                        <JButton tipo="tonal" tamanho="md" icone="person" block onClick={abrirPerfilCompleto}>Ver perfil completo</JButton>
                     </div>
                 </aside>
 
@@ -258,8 +259,8 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
                     só (o truncate não reduz isso), a coluna passa da borda e o
                     painel corta o preço e o fim dos cartões. */}
                 <section className="flex-1 flex flex-col min-h-0 min-w-0">
-                    <header className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-gray-200 dark:border-gray-700">
-                        <h4 className="order-1 font-semibold text-gray-900 dark:text-gray-100 mr-auto">
+                    <header className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-j-sep ">
+                        <h4 className="order-1 j-title-lg text-j-fg mr-auto">
                             {/* Com filtro, diz quantas estão na tela e de quantas:
                                 "4 ofertas" sobre uma lista de 2 parece defeito. */}
                             {filtroValido === 'Todas'
@@ -267,69 +268,57 @@ const PainelPerfilEmpresa = ({ coletas, onSelecionarColeta, onFechar }) => {
                                 : `${visiveis.length} de ${coletas.length} ofertas`}
                         </h4>
                         {mostrarFiltro && (
-                            <div className="order-3 md:order-2 w-full md:w-auto flex flex-wrap gap-1" role="group" aria-label="Filtrar por material">
+                            <div className="order-3 md:order-2 w-full md:w-auto j-chips" role="group" aria-label="Filtrar por material">
                                 {['Todas', ...grupos].map(g => (
-                                    <button
-                                        key={g}
-                                        onClick={() => setFiltro(g)}
-                                        aria-pressed={filtroValido === g}
-                                        className={`text-xs px-2.5 py-1 rounded-md transition ${filtroValido === g
-                                            ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-300 font-semibold'
-                                            : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'}`}
-                                    >
-                                        {g}
-                                    </button>
+                                    <JChip key={g} ligado={filtroValido === g} onClick={() => setFiltro(g)}>{g}</JChip>
                                 ))}
                             </div>
                         )}
-                        <button
-                            onClick={onFechar}
-                            className="order-2 md:order-3 ml-1 w-8 h-8 shrink-0 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 flex items-center justify-center transition"
-                            aria-label="Fechar"
-                            title="Fechar"
-                        >
-                            <i className="fas fa-xmark" aria-hidden="true"></i>
-                        </button>
+                        <JCircleButton icone="close" rotulo="Fechar" onClick={onFechar} className="order-2 md:order-3 ml-1" />
                     </header>
 
                     <ul className="md:flex-1 md:overflow-y-auto p-4 space-y-2">
                         {visiveis.map(coleta => {
-                            const entregas = listaDe(coleta.modalidades_entrega);
+                            const modos = listaDe(coleta.modos_transporte).filter(m => MODO[m]);
+                            const entregas = modos.length > 0 ? [] : listaDe(coleta.modalidades_entrega);
                             const emNegociacao = (coleta.status || '').toLowerCase() === 'negociando';
                             const preco = precoDe(coleta);
                             return (
                                 <li key={coleta.collection_id}>
                                     <button
                                         onClick={() => onSelecionarColeta(coleta.collection_id)}
-                                        className="w-full text-left flex gap-3 p-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-green-400 dark:hover:border-green-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition focus:outline-none focus:ring-2 focus:ring-green-500"
+                                        className="w-full text-left flex gap-3 p-3 rounded-xl hover:bg-j-fill transition"
+                                        style={{ background: 'var(--j-cell)' }}
                                     >
                                         <Miniatura coleta={coleta} />
 
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-start justify-between gap-2">
-                                                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{nomeDaColeta(coleta)}</p>
-                                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap ${preco.valor
-                                                    ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-300'
-                                                    : 'bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-300'}`}>
+                                                <p className="j-title-md text-j-fg" style={{ overflowWrap: 'anywhere' }}>{nomeDaColeta(coleta)}</p>
+                                                <span className="j-callout font-semibold text-j-fg whitespace-nowrap">
                                                     {preco.texto}
                                                 </span>
                                             </div>
-                                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                            <p className="j-body-md text-j-fg2 truncate mt-0.5">
                                                 {coleta.quantidade ? `${coleta.quantidade} · ` : ''}{coleta.address || 'Endereço não informado'}
                                             </p>
                                             <div className="mt-2 flex flex-wrap gap-1">
-                                                {entregas.length > 0 ? entregas.map(tipo => {
+                                                {modos.length > 0 ? modos.map(modo => (
+                                                    <span key={modo} className="text-[11px] px-1.5 py-0.5 rounded bg-j-fill text-j-fg2 ">
+                                                        <i className={`fas ${MODO[modo].icone} mr-1`} aria-hidden="true"></i>{MODO[modo].rotulo}
+                                                    </span>
+                                                )) : entregas.length > 0 ? entregas.map(tipo => {
                                                     const e = ENTREGA[tipo] || { icone: 'fa-circle-info', rotulo: tipo };
                                                     return (
-                                                        <span key={tipo} className="text-[11px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+                                                        <span key={tipo} className="text-[11px] px-1.5 py-0.5 rounded bg-j-fill text-j-fg2 ">
                                                             <i className={`fas ${e.icone} mr-1`} aria-hidden="true"></i>{e.rotulo}
                                                         </span>
                                                     );
                                                 }) : (
-                                                    <span className="text-[11px] text-gray-500 dark:text-gray-400">Entrega a combinar</span>
+                                                    <span className="text-[11px] text-j-fg2 ">Entrega a combinar</span>
                                                 )}
                                                 {emNegociacao && (
-                                                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-300">Em negociação</span>
+                                                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-j-warn-bg text-j-warn ">Em negociação</span>
                                                 )}
                                             </div>
                                         </div>

@@ -9,6 +9,7 @@ import '../../../core/cep/cep_service.dart';
 import '../../../core/format/datas.dart';
 import '../../../core/format/quantidade.dart' as qtd;
 import '../../../core/ui/material_visual.dart';
+import '../../mapa/data/modo_de_transporte.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/cadastro.dart';
 
@@ -97,6 +98,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
 
   // Etapa 3
   final List<JanelaDoCadastro> _janelas = [];
+  ModoDeTransporte? _ultimoModo;
 
   // Etapa 4
   final Set<FormaDePagamento> _formas = {FormaDePagamento.pix};
@@ -347,8 +349,15 @@ class CadastroDeResiduoController extends ChangeNotifier {
 
   // ---- Etapa 3 e 4 -------------------------------------------------------
 
+  /// O modo de transporte escolhido por último (ao adicionar ou trocar um
+  /// horário): o horário novo começa com ele. A escolha continua por janela
+  /// (RF20), mas quase sempre se repete, e refazer a cada horário seria só
+  /// trabalho. `null` antes do primeiro horário: aí a pessoa escolhe.
+  ModoDeTransporte? get modoParaNovaJanela => _ultimoModo;
+
   void adicionarJanela(JanelaDoCadastro j) {
     _janelas.add(j);
+    _ultimoModo = j.modo;
     _limparErro();
     _avisar();
   }
@@ -359,11 +368,11 @@ class CadastroDeResiduoController extends ChangeNotifier {
     _avisar();
   }
 
-  void alternarModalidade(int i, Modalidade m) {
+  /// Troca quem faz o transporte num horário já adicionado.
+  void escolherModo(int i, ModoDeTransporte modo) {
     if (i < 0 || i >= _janelas.length) return;
-    final tipos = {..._janelas[i].tipos};
-    if (!tipos.remove(m)) tipos.add(m);
-    _janelas[i] = _janelas[i].comTipos(tipos);
+    _janelas[i] = _janelas[i].comModo(modo);
+    _ultimoModo = modo;
     _limparErro();
     _avisar();
   }
@@ -379,6 +388,23 @@ class CadastroDeResiduoController extends ChangeNotifier {
     for (final m in Modalidade.values)
       if (_janelas.any((j) => j.tipos.contains(m))) m,
   ];
+
+  /// Quem faz o transporte nos horários, sem repetir, na ordem terceiro,
+  /// comprador, vendedor (a mesma de `modosTransporte` no servidor).
+  List<ModoDeTransporte> get modosOferecidos => [
+    for (final m in ModoDeTransporte.values)
+      if (_janelas.any((j) => j.modo == m)) m,
+  ];
+
+  /// Algum horário passa por transportadora, que cobra o frete: nele o frete
+  /// precisa ser maior que zero. Frete zero só faz sentido quando é o próprio
+  /// vendedor quem entrega (ele pode entregar sem cobrar).
+  bool get freteObrigatorio =>
+      _janelas.any((j) => j.modo.envolveTransportadora);
+
+  /// O frete está em zero num anúncio que depende de transportadora.
+  bool get freteZeroComTransportadora =>
+      freteObrigatorio && _freteCentavos == 0;
 
   // ---- Navegação e validação ----------------------------------------------
 
@@ -412,13 +438,20 @@ class CadastroDeResiduoController extends ChangeNotifier {
           return 'Informe o preço do frete. Use a sugestão do sistema se '
               'preferir.';
         }
+        // Só pega quem voltou ao preço depois de escolher os horários: na
+        // primeira passagem ainda não há horário nenhum.
+        if (freteZeroComTransportadora) {
+          return 'Com transportadora o frete precisa ser maior que zero. '
+              'Frete zero só vale quando você mesmo entrega ("Eu, o '
+              'vendedor").';
+        }
         return null;
       case EtapaDoCadastro.disponibilidade:
         if (_janelas.isEmpty) return 'Adicione pelo menos um horário.';
-        for (final j in _janelas) {
-          if (j.tipos.isEmpty) {
-            return 'Selecione pelo menos um tipo de logística por horário.';
-          }
+        if (freteZeroComTransportadora) {
+          return 'O frete está em zero, e a transportadora cobra o frete. '
+              'Volte ao preço e informe o frete, ou escolha "Eu, o vendedor" '
+              'nos horários.';
         }
         return null;
       case EtapaDoCadastro.pagamento:
@@ -552,6 +585,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
     _sugestao = null;
     _erroSugestao = null;
     _janelas.clear();
+    _ultimoModo = null;
     _formas
       ..clear()
       ..add(FormaDePagamento.pix);

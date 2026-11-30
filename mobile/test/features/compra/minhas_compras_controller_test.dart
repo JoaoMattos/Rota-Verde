@@ -266,5 +266,113 @@ void main() {
       expect(c.propostasCarregadas, isFalse);
       expect(c.erroPropostas, 'Sem acesso.');
     });
+
+    group('a contraproposta do vendedor (RF29)', () {
+      Map<String, dynamic> comContra(
+        int id, {
+        String status = 'pendente',
+        int rodada = 2,
+      }) => {
+        ...proposta(id, 'contra_proposta'),
+        'contraproposta': {
+          'id': 20 + id,
+          'rodada': rodada,
+          'valorProposto': '1000.00',
+          'status': status,
+          'expiraEm': '2099-01-01T00:00:00.000Z',
+        },
+      };
+
+      test('conta só as que esperam a pessoa, e entram no selo', () async {
+        servidor.json('GET compras/minhas-propostas', {
+          'data': [
+            comContra(1),
+            comContra(2, status: 'contra_proposta'),
+            proposta(3, 'pendente'),
+          ],
+          'maxRodadas': 5,
+        });
+        final c = criar();
+        await c.carregarPropostas();
+
+        expect(c.maxRodadas, 5);
+        expect(c.contrapropostasAResponder, 1);
+        // A pendente da pessoa e a contraproposta aberta; a respondida, não.
+        expect(c.propostasEmAberto, 2);
+        expect(c.pedemAcao, 1);
+        expect(c.propostas.first.contraproposta!.valorCentavos, 100000);
+      });
+
+      test(
+        'aceitar responde a contraproposta e relê compras e propostas',
+        () async {
+          servidor
+            ..json('GET compras/minhas-propostas', {
+              'data': [comContra(1)],
+            })
+            ..json('GET coletas', {'data': []})
+            ..json('PATCH compras/negociacao/21/aceitar', {'message': 'ok'});
+          final c = criar();
+          await c.carregarPropostas();
+          final ok = await c.aceitarContraproposta(c.propostas.single);
+
+          expect(ok, isTrue);
+          expect(
+            servidor.de('PATCH compras/negociacao/21/aceitar'),
+            hasLength(1),
+          );
+          expect(servidor.de('GET coletas'), hasLength(1));
+          expect(servidor.de('GET compras/minhas-propostas'), hasLength(2));
+          expect(c.agindoEm, isNull);
+        },
+      );
+
+      test('a recusa do servidor vira mensagem e a lista é relida', () async {
+        servidor
+          ..json('GET compras/minhas-propostas', {
+            'data': [comContra(1)],
+          })
+          ..erro(
+            'PATCH compras/negociacao/21/recusar',
+            'Esta contraproposta expirou.',
+          );
+        final c = criar();
+        await c.carregarPropostas();
+        final ok = await c.recusarContraproposta(c.propostas.single);
+
+        expect(ok, isFalse);
+        expect(c.erroDeAcao, 'Esta contraproposta expirou.');
+        expect(servidor.de('GET compras/minhas-propostas'), hasLength(2));
+        c.limparErroDeAcao();
+        expect(c.erroDeAcao, isNull);
+      });
+
+      test('sem contraproposta, responder não chama o servidor', () async {
+        servidor.json('GET compras/minhas-propostas', {
+          'data': [proposta(3, 'pendente')],
+        });
+        final c = criar();
+        await c.carregarPropostas();
+        expect(await c.aceitarContraproposta(c.propostas.single), isFalse);
+        expect(servidor.chamadas.where((x) => x.metodo == 'PATCH'), isEmpty);
+      });
+
+      test('as rodadas: lidas da rota, ou nulas se ela falhar', () async {
+        servidor.json('GET compras/negociacao/21/rodadas', {
+          'negociacaoId': 21,
+          'coletaId': 3,
+          'rodadas': [
+            {'id': 21, 'rodada': 2, 'valorProposto': '1000.00'},
+            {'id': 1, 'rodada': 1, 'valorProposto': '960.00'},
+          ],
+        });
+        final c = criar();
+        final h = await c.carregarRodadas(21);
+        expect([for (final r in h!.rodadas) r.valorCentavos], [96000, 100000]);
+
+        servidor.erro('GET compras/negociacao/21/rodadas', 'x', status: 403);
+        expect(await c.carregarRodadas(21), isNull);
+      });
+    });
   });
 }

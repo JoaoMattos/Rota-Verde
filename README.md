@@ -35,6 +35,7 @@ O objetivo do trabalho é integrar tecnologia e sustentabilidade para promover p
 
 ## Instruções de utilização
 
+
 ### Teste local (sem servidor)
 Abra o arquivo `index.html` da raiz diretamente no navegador.
 
@@ -45,6 +46,7 @@ npx serve frontend
 
 ### Deploy (HostGator / hospedagem)
 Suba as pastas `frontend/` e `backend/` para a `public_html/` do servidor. O `frontend/index.html` é o ponto de entrada.
+
 
 ## Documentação
 
@@ -60,6 +62,8 @@ Suba as pastas `frontend/` e `backend/` para a `public_html/` do servidor. O `fr
 10. [Requisitos Funcionais](docs/10-Requisitos-Funcionais.md)
 11. [Requisitos Não Funcionais](docs/11-Requisitos-Nao-Funcionais.md)
 12. [Casos de Uso](docs/12-Casos-de-Uso.md)
+
+
 
 ## Banco de Dados
 

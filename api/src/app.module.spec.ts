@@ -27,6 +27,7 @@ import { AdminEventosService } from './admin/admin-eventos.service';
 import { RegistroRequisicoesService } from './metricas/registro-requisicoes.service';
 import { RegistroNavegadorService } from './metricas/registro-navegador.service';
 import { LogsNavegadorController } from './logs-navegador/logs-navegador.controller';
+import { RotaService } from './rota/rota.service';
 
 /**
  * Compilar o projeto não prova que ele sobe.
@@ -78,6 +79,8 @@ describe('AppModule — o grafo de injeção sobe', () => {
     // rotas de /preferencias da API — e a tela de Configurações não teria de
     // onde ler nem onde gravar — sem quebrar compilação nenhuma.
     expect(mod.get(PreferenciasService)).toBeDefined();
+    // "A Minha Rota" (RF40): RotaModule também só é importado aqui.
+    expect(mod.get(RotaService)).toBeDefined();
 
     await mod.close();
   });

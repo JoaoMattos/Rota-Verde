@@ -217,5 +217,62 @@ void main() {
       await tocar(tester, find.text('Filme stretch PEBD'));
       await foto(tester, '7.12-entregue-$s');
     }, skip: pular != null);
+
+    testWidgets('rota do dia $s', (tester) async {
+      escuro(tester, modoEscuro);
+      final servidor = ServidorDeMentira()
+        ..json('GET pagamentos/21', custodiaDa(21))
+        ..json('GET coletas/21', coletaDaViagem(21));
+      await abrirRota(
+        tester,
+        servidor,
+        propostas: [
+          propostaDeFrete(
+            1,
+            coletaId: 21,
+            minha: true,
+            status: 'aceita',
+            transportadoraId: 30,
+            agendadaPara: '2026-10-25T09:00:00.000Z',
+          ),
+        ],
+        rota: rotaDoDia([
+          paradaDoDia(1, coletaId: 21),
+          paradaDoDia(
+            2,
+            coletaId: 22,
+            papel: 'transportadora',
+            endereco: 'Av. das Indústrias, 900, Sumaré',
+            materiais: ['Papelão OCC'],
+            quantidade: 'Aprox. 2.400 kg',
+            contato: {
+              'papel': 'vendedor',
+              'nome': 'Rita Alves',
+              'empresa': 'Vale Verde Papéis',
+              'telefone': '(19) 98888-1111',
+            },
+            distancia: 12.4,
+          ),
+          paradaDoDia(
+            3,
+            coletaId: 21,
+            tipo: 'entrega',
+            inicio: '14:00',
+            fim: '16:00',
+            endereco: 'Rua das Palmeiras, 50, Hortolândia',
+            contato: {
+              'papel': 'comprador',
+              'nome': 'Coop. Recicla Norte',
+              'email': 'compras@recicla.example',
+            },
+            distancia: 9.8,
+          ),
+        ]),
+        todasAsViagens: false,
+      );
+      await foto(tester, '7.13-rota-do-dia-$s');
+      await tocar(tester, find.text('domingo, 25 de outubro'));
+      await foto(tester, '7.13-escolher-o-dia-$s');
+    }, skip: pular != null);
   }
 }

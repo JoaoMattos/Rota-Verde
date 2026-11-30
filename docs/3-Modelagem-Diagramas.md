@@ -4,11 +4,10 @@ O sistema **Rota Verde** é um marketplace de coleta de resíduos recicláveis q
 
 > **Sprint atual:** Implementação do módulo de coletas, relatórios ESG e integração com mapas.  
 > **Responsáveis:**  
-> - Pedro Gonzaga – Backend (API e integrações)  
-> - João Matos – Frontend Web  
-> - Igor Lio – Mobile (Flutter)  
-> - Arthur Eduardo – Banco de dados e ORM  
-> - Pedro Cortez – Documentação e testes
+> - Pedro Gonzaga – Backend,Documentação e testes (API e integrações)  
+> - João Matos – Frontend Web,Banco de dados,ORM e Mobile(Flutter)    
+
+
 
 ---
 

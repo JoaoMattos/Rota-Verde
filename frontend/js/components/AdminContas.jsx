@@ -108,7 +108,7 @@ const AdminAcoesConta = ({ conta, ehVoce, aoAlterar }) => {
                     </div>
                 )}
             </div>
-            <div className="adm-acao" style={{ borderTop: '1px solid #1a2822' }}>
+            <div className="adm-acao" style={{ borderTop: '1px solid var(--j-sep)' }}>
                 <b>Papéis de operação</b>
                 <div className="adm-papeis">
                     {ADM_PAPEIS_EDITAVEIS.map(p => (

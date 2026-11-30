@@ -128,10 +128,12 @@ void main() {
       await tocar(tester, botao('Adicionar horário'));
       await tester.tap(find.text('${DateTime.now().day}').first);
       await tester.pumpAndSettle();
+      // "Quem faz o transporte?": o modo do comprador (busca ou pede uma
+      // transportadora).
+      await tocar(tester, find.widgetWithText(JOptionCard, 'O comprador'));
       await foto(tester, '6.6-novo-horario-$s');
       await tester.tap(botao('Adicionar horário').last);
       await tester.pumpAndSettle();
-      await tocar(tester, find.widgetWithText(JChip, 'Transportadora'));
       await foto(tester, '6.6-cadastrar-disponibilidade-$s');
       await tester.tap(botao('Continuar'));
       await tester.pumpAndSettle();

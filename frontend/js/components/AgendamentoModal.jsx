@@ -76,26 +76,26 @@ const AgendamentoModal = ({ isOpen, onClose, coletaId, onAgendado }) => {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-xl max-w-lg w-full max-h-[80vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-j-dim bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="j-dialogo max-w-lg w-full max-h-[80vh] overflow-y-auto">
                 <div className="p-6">
                     <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Escolha a Data e Horário</h3>
-                        <button onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-600 text-2xl">&times;</button>
+                        <h3 className="text-xl font-bold text-j-fg ">Escolha a Data e Horário</h3>
+                        <button onClick={onClose} aria-label="Fechar" className="j-circ"><JIcon nome="close" /></button>
                     </div>
 
-                    <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+                    <p className="text-sm text-j-fg2 mb-4">
                         Selecione um horário disponível. Os ícones indicam o tipo de entrega aceito em cada slot.
                     </p>
 
                     {error && (
-                        <div className="bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 p-3 rounded-lg mb-4 text-sm">{error}</div>
+                        <div className="bg-j-bad-bg text-j-bad p-3 rounded-xl mb-4 text-sm">{error}</div>
                     )}
 
                     {isLoading ? (
-                        <div className="text-center py-8 text-gray-500 dark:text-gray-400">Carregando horários...</div>
+                        <div className="text-center py-8 text-j-fg2 ">Carregando horários...</div>
                     ) : disponibilidades.length === 0 ? (
-                        <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                        <div className="text-center py-8 text-j-fg2 ">
                             <p>Nenhum horário disponível.</p>
                             <p className="text-sm mt-2">O vendedor ainda não cadastrou disponibilidades.</p>
                         </div>
@@ -103,7 +103,7 @@ const AgendamentoModal = ({ isOpen, onClose, coletaId, onAgendado }) => {
                         <div className="space-y-4">
                             {Object.entries(groupedByDay).map(([dayKey, slots]) => (
                                 <div key={dayKey}>
-                                    <h4 className="font-semibold text-gray-700 dark:text-gray-300 mb-2 capitalize">
+                                    <h4 className="font-semibold text-j-fg mb-2 capitalize">
                                         {formatDate(dayKey)}
                                     </h4>
                                     <div className="space-y-2">
@@ -117,21 +117,21 @@ const AgendamentoModal = ({ isOpen, onClose, coletaId, onAgendado }) => {
                                                 <button
                                                     key={slot.id}
                                                     onClick={() => setSelectedSlot(slot)}
-                                                    className={`w-full p-3 border rounded-lg text-left transition-all ${
+                                                    className={`w-full p-3 border rounded-xl text-left transition-all ${
                                                         isSelected
-                                                            ? 'border-green-500 bg-green-50 dark:bg-green-950 ring-2 ring-green-200'
-                                                            : 'border-gray-200 dark:border-gray-700 hover:border-green-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                                                            ? 'border-j-tint bg-j-tint-bg ring-2 ring-j-tint-bg'
+                                                            : 'border-j-sep hover:border-j-tint hover:bg-j-fill '
                                                     }`}
                                                 >
                                                     <div className="flex justify-between items-center">
-                                                        <span className="font-medium text-gray-800 dark:text-gray-100">
+                                                        <span className="font-medium text-j-fg ">
                                                             {formatTime(slot.horaInicio)} - {formatTime(slot.horaFim)}
                                                         </span>
                                                         <div className="flex gap-1">
                                                             {tiposLogistica.map(tipo => (
                                                                 <span
                                                                     key={tipo}
-                                                                    className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-gray-100 dark:bg-gray-800"
+                                                                    className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-j-fill "
                                                                     title={getLogisticaLabel(tipo)}
                                                                 >
                                                                     {getLogisticaIcon(tipo)} {getLogisticaLabel(tipo)}
@@ -153,7 +153,7 @@ const AgendamentoModal = ({ isOpen, onClose, coletaId, onAgendado }) => {
                             <button
                                 onClick={handleAgendar}
                                 disabled={isSubmitting}
-                                className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors"
+                                className="w-full py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl hover:opacity-90 disabled:opacity-40 transition-colors"
                             >
                                 {isSubmitting ? 'Agendando...' : 'Confirmar Agendamento'}
                             </button>

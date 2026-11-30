@@ -2,7 +2,7 @@
 
 O projeto *Rota Verde* possibilitou a criação de um **Produto Mínimo Viável (MVP)** que conecta empresas geradoras de resíduos recicláveis às cooperativas de reciclagem, oferecendo funcionalidades de agendamento de coletas, gestão de rotas e rastreabilidade dos materiais.  
 
-Mesmo em estágio inicial, a solução já demonstrou resultados relevantes na visão do cliente/parceiro:  
+Mesmo em estágio inicial,a solução já demonstrou resultados relevantes na visão do cliente/parceiro:  
 
 - **Melhoria na comunicação** entre empresas e cooperativas, reduzindo falhas e atrasos;  
 - **Maior previsibilidade das coletas**, permitindo melhor organização das equipes;  

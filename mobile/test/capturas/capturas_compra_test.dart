@@ -112,9 +112,10 @@ void main() {
       await foto(tester, '4.4-data-e-horario-$s');
       await tester.tap(find.text('09:00 às 11:00'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Transportadora').last);
+      // Retirada e transportadora: a pergunta do transporte próprio.
+      await tester.ensureVisible(find.text('Não, quero uma transportadora'));
       await foto(tester, '4.5-como-chega-$s');
-      await tester.tap(find.text('Transportadora').last);
+      await tester.tap(find.text('Não, quero uma transportadora'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Confirmar data'));
       await tester.pumpAndSettle();

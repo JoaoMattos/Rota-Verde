@@ -79,11 +79,19 @@ void main() {
     await digitar(tester, 'Número', '215');
   }
 
-  /// O dia de hoje no calendário (qualquer dia de hoje em diante vale).
-  Future<void> adicionarHorarioDeHoje(WidgetTester tester) async {
+  /// O dia de hoje no calendário (qualquer dia de hoje em diante vale) e,
+  /// com [quem], a escolha de "Quem faz o transporte?" (o primeiro horário
+  /// não vem com nenhuma; os seguintes herdam a do anterior).
+  Future<void> adicionarHorarioDeHoje(
+    WidgetTester tester, {
+    String? quem = 'O comprador',
+  }) async {
     await tocar(tester, botao('Adicionar horário'));
     await tester.tap(find.text('${DateTime.now().day}').first);
     await tester.pumpAndSettle();
+    if (quem != null) {
+      await tocar(tester, find.widgetWithText(JOptionCard, quem));
+    }
     await tester.tap(botao('Adicionar horário').last);
     await tester.pumpAndSettle();
   }
@@ -315,21 +323,127 @@ void main() {
       await continuar(tester);
       expect(find.text('Adicione pelo menos um horário.'), findsOneWidget);
 
-      await adicionarHorarioDeHoje(tester);
-      expect(find.text('09:00 às 11:00'), findsOneWidget);
-
-      // Tirar a única modalidade deixa o horário sem como sair.
-      await tocar(tester, find.widgetWithText(JChip, 'Retirada'));
+      // O primeiro horário não vem com escolha: sem dizer quem faz o
+      // transporte, ele não entra.
+      await tocar(tester, botao('Adicionar horário'));
+      await tester.tap(find.text('${DateTime.now().day}').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Quem faz o transporte?'), findsOneWidget);
+      for (final opcao in [
+        'Transportadora (terceiro)',
+        'O comprador',
+        'Eu, o vendedor',
+      ]) {
+        expect(find.widgetWithText(JOptionCard, opcao), findsOneWidget);
+      }
+      expect(find.text('Escolha quem faz o transporte.'), findsOneWidget);
       expect(
-        find.text('Selecione pelo menos um tipo de logística por horário.'),
-        findsOneWidget,
+        tester.widget<JButton>(botao('Adicionar horário').last).onPressed,
+        isNull,
       );
+      await tocar(
+        tester,
+        find.widgetWithText(JOptionCard, 'Transportadora (terceiro)'),
+      );
+      await tester.tap(botao('Adicionar horário').last);
+      await tester.pumpAndSettle();
+      expect(find.text('09:00 às 11:00'), findsOneWidget);
+      expect(find.text('Transportadora (terceiro)'), findsOneWidget);
       await continuar(tester);
-      expect(find.text('3 de 5'), findsOneWidget);
+      expect(find.text('4 de 5'), findsOneWidget);
 
+      await tester.tap(find.text('Voltar'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Remover horário'));
       await tester.pumpAndSettle();
       expect(find.text('09:00 às 11:00'), findsNothing);
+    });
+
+    testWidgets(
+      'o horário novo herda a escolha do anterior, e cada um pode trocar',
+      (tester) async {
+        await abrirCadastro(tester);
+        await preencherInformacoes(tester);
+        await continuar(tester);
+        await digitar(tester, 'Preço do lote (R\$) *', '222000');
+        await digitar(tester, 'Preço do frete (R\$) *', '18000');
+        await continuar(tester);
+
+        await adicionarHorarioDeHoje(tester, quem: 'Transportadora (terceiro)');
+        // O segundo já abre com "Transportadora (terceiro)" marcada.
+        await tocar(tester, botao('Adicionar horário'));
+        await tester.tap(find.text('${DateTime.now().day}').first);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<JOptionCard>(
+                find.widgetWithText(JOptionCard, 'Transportadora (terceiro)'),
+              )
+              .selected,
+          isTrue,
+        );
+        expect(
+          find.textContaining('A mesma escolha do horário anterior'),
+          findsOneWidget,
+        );
+        await tester.tap(botao('Adicionar horário').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Transportadora (terceiro)'), findsNWidgets(2));
+
+        // Por horário (RF20): o segundo passa a ser entregue pelo vendedor.
+        await tocar(tester, find.text('Quem faz o transporte').last);
+        expect(find.text('Quem faz o transporte?'), findsOneWidget);
+        await tocar(tester, find.widgetWithText(JOptionCard, 'Eu, o vendedor'));
+        expect(find.text('Transportadora (terceiro)'), findsOneWidget);
+        expect(find.text('Eu, o vendedor'), findsOneWidget);
+
+        await continuar(tester);
+        await continuar(tester);
+        // A revisão mostra o modo de cada horário.
+        expect(find.text('5 de 5'), findsOneWidget);
+        expect(find.text('Transportadora (terceiro)'), findsOneWidget);
+        expect(find.text('Eu, o vendedor'), findsOneWidget);
+
+        await tester.tap(botao('Publicar resíduo'));
+        await tester.pumpAndSettle();
+        final corpo =
+            servidor.de('POST coletas').single.corpo! as Map<String, dynamic>;
+        expect(
+          [
+            for (final j in corpo['disponibilidades'] as List)
+              (j as Map)['tiposLogistica'],
+          ],
+          [
+            ['terceirizada'],
+            ['entrega_gerador'],
+          ],
+        );
+      },
+    );
+
+    testWidgets('com transportadora o frete precisa ser maior que zero; '
+        '"Eu, o vendedor" aceita zero', (tester) async {
+      await abrirCadastro(tester);
+      await preencherInformacoes(tester);
+      await continuar(tester);
+      await digitar(tester, 'Preço do lote (R\$) *', '222000');
+      await digitar(tester, 'Preço do frete (R\$) *', '0');
+      await continuar(tester);
+      expect(find.text('3 de 5'), findsOneWidget);
+
+      await adicionarHorarioDeHoje(tester, quem: 'O comprador');
+      // A tela já avisa, e não deixa seguir.
+      expect(find.textContaining('O frete está em zero'), findsOneWidget);
+      await continuar(tester);
+      expect(find.text('3 de 5'), findsOneWidget);
+      expect(find.textContaining('O frete está em zero'), findsWidgets);
+
+      // Entregando ele mesmo, o vendedor pode não cobrar frete.
+      await tocar(tester, find.text('Quem faz o transporte'));
+      await tocar(tester, find.widgetWithText(JOptionCard, 'Eu, o vendedor'));
+      expect(find.textContaining('O frete está em zero'), findsNothing);
+      await continuar(tester);
+      expect(find.text('4 de 5'), findsOneWidget);
     });
   });
 
@@ -341,8 +455,7 @@ void main() {
       await digitar(tester, 'Preço do lote (R\$) *', '222000');
       await tocar(tester, botao('Usar sugestão'));
       await continuar(tester);
-      await adicionarHorarioDeHoje(tester);
-      await tocar(tester, find.widgetWithText(JChip, 'Transportadora'));
+      await adicionarHorarioDeHoje(tester, quem: 'O comprador');
       await continuar(tester);
       // Pagamento: PIX já vem marcado; marca também o boleto.
       await tocar(tester, find.text('Boleto'));
@@ -364,7 +477,9 @@ void main() {
         expect(find.text('R\$ 2.220,00'), findsOneWidget);
         expect(find.text('≈ R\$ 1,85/kg'), findsOneWidget);
         expect(find.text('R\$ 180,00'), findsOneWidget);
-        expect(find.text('Retirada, Transportadora'), findsOneWidget);
+        // Cada horário com quem faz o transporte nele.
+        expect(find.text('O comprador'), findsOneWidget);
+        expect(find.textContaining(', 09:00–11:00'), findsOneWidget);
         expect(find.text('PIX, Boleto'), findsOneWidget);
       },
     );
@@ -408,6 +523,7 @@ void main() {
       final janela = (corpo['disponibilidades'] as List).single as Map;
       expect(janela['horaInicio'], '09:00');
       expect(janela['horaFim'], '11:00');
+      // "O comprador": ele busca, ou pede uma transportadora.
       expect(janela['tiposLogistica'], ['retirada', 'terceirizada']);
 
       expect(find.text('Resíduo cadastrado!'), findsOneWidget);

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/api/models/user.dart';
+import 'package:rota_verde/core/api/money_codec.dart';
 import 'package:rota_verde/core/app_scope.dart';
+import 'package:rota_verde/core/ui/buttons.dart';
+import 'package:rota_verde/core/ui/lists.dart';
 import 'package:rota_verde/features/mapa/data/oferta.dart';
 import 'package:rota_verde/features/mapa/presentation/mapa_screen.dart';
 
@@ -117,17 +120,18 @@ void main() {
 
       await tester.tap(find.text('09:00 às 11:00'));
       await tester.pumpAndSettle();
-      // Duas modalidades: a pessoa escolhe como o material chega.
-      expect(find.text('Como o material chega'), findsOneWidget);
-      expect(find.text('Você retira no local'), findsOneWidget);
+      // Retirada e transportadora: é o modo do comprador, que responde se tem
+      // transporte próprio.
+      expect(find.text('Você tem transporte próprio?'), findsOneWidget);
+      expect(find.text('Sim, eu busco'), findsOneWidget);
       expect(
-        find.text('O frete de R\$ 180,00 entra no total.'),
+        find.textContaining('O frete de R\$ 180,00 entra no total.'),
         findsOneWidget,
       );
       // As opções ficam abaixo do calendário: a pessoa rola até elas.
-      await tester.ensureVisible(find.text('Transportadora').last);
+      await tester.ensureVisible(find.text('Não, quero uma transportadora'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Transportadora').last);
+      await tester.tap(find.text('Não, quero uma transportadora'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Confirmar data'));
@@ -219,6 +223,184 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Nenhum horário disponível'), findsOneWidget);
       expect(find.text('Recarregar'), findsOneWidget);
+    });
+  });
+
+  group('quem faz o transporte, no checkout', () {
+    /// A oferta com a conta prévia do servidor, como `GET /coletas` a manda
+    /// (em reais; o codec a passa a centavos antes de o app ler).
+    Oferta comPrevia() => Oferta.fromJson(
+      MoneyCodec.decode({
+            ...ofertaJson(id: 1, preco: null, frete: null),
+            'precoSugerido': 2220,
+            'precoFrete': 180,
+            'modosTransporte': ['comprador'],
+            'previaFechamento': {
+              'retirada': {
+                'valorMaterial': 2220,
+                'freteCobrado': 0,
+                'comissaoComprador': 22.2,
+                'totalComprador': 2242.2,
+              },
+              'entrega_gerador': {
+                'valorMaterial': 2220,
+                'freteCobrado': 180,
+                'comissaoComprador': 22.2,
+                'totalComprador': 2422.2,
+              },
+              'terceirizada': {
+                'valorMaterial': 2220,
+                'freteCobrado': 180,
+                'comissaoComprador': 22.2,
+                'totalComprador': 2422.2,
+              },
+            },
+          })!
+          as Map<String, dynamic>,
+    );
+
+    Future<void> ateAJanela(WidgetTester tester, List<String> tipos) async {
+      servidor.json('GET coletas/1/disponibilidades', {
+        'data': [janela(21, tipos: tipos)],
+      });
+      await abrir(tester, [comPrevia()]);
+      await abrirCard(tester, 'Aparas de PEAD');
+      await tester.tap(find.text('Comprar por R\$ 2.220,00'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('09:00 às 11:00'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirmar(WidgetTester tester) async {
+      await tester.tap(find.text('Confirmar data'));
+      await tester.pumpAndSettle();
+    }
+
+    /// O valor da linha "Total" da conta prévia.
+    String? total(WidgetTester tester) {
+      final linha = find.ancestor(
+        of: find.text('Total'),
+        matching: find.byType(JRow),
+      );
+      if (linha.evaluate().isEmpty) return null;
+      final textos = tester
+          .widgetList<Text>(
+            find.descendant(of: linha.first, matching: find.byType(Text)),
+          )
+          .map((t) => t.data)
+          .toList();
+      return textos.last;
+    }
+
+    testWidgets(
+      'modo do comprador: o total muda ao trocar a resposta e o fio leva a '
+      'modalidade certa',
+      (tester) async {
+        await ateAJanela(tester, ['retirada', 'terceirizada']);
+        expect(find.text('Você tem transporte próprio?'), findsOneWidget);
+        // Sem resposta, nada de total e nada de confirmar.
+        expect(total(tester), isNull);
+        expect(
+          tester
+              .widget<JButton>(find.widgetWithText(JButton, 'Confirmar data'))
+              .onPressed,
+          isNull,
+        );
+
+        await tester.ensureVisible(find.text('Sim, eu busco'));
+        await tester.tap(find.text('Sim, eu busco'));
+        await tester.pumpAndSettle();
+        expect(total(tester), 'R\$ 2.242,20');
+        expect(find.text('Sem frete'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Não, quero uma transportadora'));
+        await tester.tap(find.text('Não, quero uma transportadora'));
+        await tester.pumpAndSettle();
+        expect(total(tester), 'R\$ 2.422,20');
+        expect(find.text('R\$ 180,00'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Sim, eu busco'));
+        await tester.tap(find.text('Sim, eu busco'));
+        await tester.pumpAndSettle();
+        await confirmar(tester);
+        expect(servidor.de('POST compras/1/agendar').single.corpo, {
+          'disponibilidadeId': 21,
+          'tipoLogistica': 'retirada',
+        });
+        // O resumo da espera repete a escolha e o total do servidor.
+        expect(find.text('Você busca com transporte próprio'), findsOneWidget);
+        expect(find.text('R\$ 2.242,20'), findsOneWidget);
+      },
+    );
+
+    testWidgets('"Não" manda terceirizada', (tester) async {
+      await ateAJanela(tester, ['retirada', 'terceirizada']);
+      await tester.ensureVisible(find.text('Não, quero uma transportadora'));
+      await tester.tap(find.text('Não, quero uma transportadora'));
+      await tester.pumpAndSettle();
+      await confirmar(tester);
+      expect(servidor.de('POST compras/1/agendar').single.corpo, {
+        'disponibilidadeId': 21,
+        'tipoLogistica': 'terceirizada',
+      });
+    });
+
+    testWidgets('modo transportadora: sem pergunta, com o frete no total', (
+      tester,
+    ) async {
+      await ateAJanela(tester, ['terceirizada']);
+      expect(find.text('Você tem transporte próprio?'), findsNothing);
+      expect(find.text('Como o material chega'), findsNothing);
+      expect(
+        find.text('Uma transportadora parceira faz o transporte.'),
+        findsOneWidget,
+      );
+      expect(total(tester), 'R\$ 2.422,20');
+      await confirmar(tester);
+      expect(servidor.de('POST compras/1/agendar').single.corpo, {
+        'disponibilidadeId': 21,
+        'tipoLogistica': 'terceirizada',
+      });
+    });
+
+    testWidgets('modo vendedor: sem pergunta, com o frete no total', (
+      tester,
+    ) async {
+      await ateAJanela(tester, ['entrega_gerador']);
+      expect(find.text('Você tem transporte próprio?'), findsNothing);
+      expect(
+        find.text('O vendedor entrega com transporte próprio.'),
+        findsOneWidget,
+      );
+      expect(total(tester), 'R\$ 2.422,20');
+      await confirmar(tester);
+      expect(servidor.de('POST compras/1/agendar').single.corpo, {
+        'disponibilidadeId': 21,
+        'tipoLogistica': 'entrega_gerador',
+      });
+    });
+
+    testWidgets('janela antiga (fora dos três modos) segue como era', (
+      tester,
+    ) async {
+      await ateAJanela(tester, ['retirada', 'entrega_gerador']);
+      expect(find.text('Você tem transporte próprio?'), findsNothing);
+      expect(find.text('Como o material chega'), findsOneWidget);
+      expect(find.text('Você busca com transporte próprio'), findsOneWidget);
+      expect(
+        find.text('O frete de R\$ 180,00 entra no total.'),
+        findsOneWidget,
+      );
+      // Como antes, sem a conta prévia na escolha.
+      expect(total(tester), isNull);
+      await tester.ensureVisible(find.text('O vendedor entrega'));
+      await tester.tap(find.text('O vendedor entrega'));
+      await tester.pumpAndSettle();
+      await confirmar(tester);
+      expect(servidor.de('POST compras/1/agendar').single.corpo, {
+        'disponibilidadeId': 21,
+        'tipoLogistica': 'entrega_gerador',
+      });
     });
   });
 

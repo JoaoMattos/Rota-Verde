@@ -16,6 +16,7 @@ import '../../../core/ui/nav.dart';
 import '../../fila/presentation/fila_screen.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/transacao.dart';
+import 'modalidade_textos.dart';
 import 'recebimento_controller.dart';
 
 /// Confirmar o recebimento, com a foto do material (tela 4.18), e a tela de
@@ -510,7 +511,10 @@ class _Fechamento extends StatelessWidget {
           children: [
             JRow(title: 'Valor do material', value: brl(t.valorCompraCentavos)),
             if (t.tipoLogistica != null)
-              JRow(title: 'Tipo de entrega', value: t.tipoLogistica!.label),
+              JRow(
+                title: 'Tipo de entrega',
+                value: tituloDaModalidade(t.tipoLogistica!),
+              ),
             if (t.freteCobradoCentavos > 0)
               JRow(title: 'Frete', value: brl(t.freteCobradoCentavos)),
             JRow(

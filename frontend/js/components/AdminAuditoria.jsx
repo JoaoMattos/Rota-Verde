@@ -87,20 +87,20 @@ const AdminHistogramaAuditoria = ({ resumo }) => {
     return (
         <svg viewBox="0 0 980 106" width="100%" style={{ padding: '8px 12px 4px' }} role="img"
             aria-label="Eventos de auditoria por hora nas últimas 24 horas; em vermelho, as falhas de segurança">
-            <line x1="10" y1="80" x2="970" y2="80" stroke="#223229" />
+            <line x1="10" y1="80" x2="970" y2="80" style={{ stroke: 'var(--j-sep)' }} />
             {total.map((n, i) => {
                 const h = (n / maximo) * ALTURA;
                 const hFalha = Math.min(h, (falhas[i] / maximo) * ALTURA);
                 const x = 20 + i * 40;
                 return (
                     <g key={i}>
-                        <rect x={x} y={80 - h} width="28" height={h} fill="#34d399" opacity={i === total.length - 1 ? 0.55 : 1} />
-                        {hFalha > 0 ? <rect x={x} y={80 - h} width="28" height={Math.max(hFalha, 3)} fill="#f87171" /> : null}
+                        <rect x={x} y={80 - h} width="28" height={h} style={{ fill: 'var(--j-tint)' }} opacity={i === total.length - 1 ? 0.55 : 1} />
+                        {hFalha > 0 ? <rect x={x} y={80 - h} width="28" height={Math.max(hFalha, 3)} style={{ fill: 'var(--j-bad)' }} /> : null}
                     </g>
                 );
             })}
             {resumo.horas.map((iso, i) => (i % 4 === 0 || i === total.length - 1) ? (
-                <text key={i} x={34 + i * 40} y="98" fill="#8fa59a" fontSize="11" textAnchor="middle" fontFamily="IBM Plex Mono, monospace">
+                <text key={i} x={34 + i * 40} y="98" style={{ fill: 'var(--j-fg-2)' }} fontSize="11" textAnchor="middle" fontFamily="ui-monospace, monospace">
                     {String(new Date(iso).getHours()).padStart(2, '0')}h
                 </text>
             ) : null)}
@@ -184,7 +184,7 @@ const AdminAuditoria = ({ user }) => {
                 </div>
                 <div className="adm-p adm-hs">
                     <div><b>{r ? admNumero(r.totais.eventos) : '—'}</b><span>eventos nas últimas 24 h</span></div>
-                    <div><b style={{ color: r && r.totais.falhasDeSeguranca > 0 ? '#f87171' : undefined }}>{r ? admNumero(r.totais.falhasDeSeguranca) : '—'}</b><span>falhas de segurança (login)</span></div>
+                    <div><b style={{ color: r && r.totais.falhasDeSeguranca > 0 ? 'var(--j-bad)' : undefined }}>{r ? admNumero(r.totais.falhasDeSeguranca) : '—'}</b><span>falhas de segurança (login)</span></div>
                     <div><b>{r ? admNumero(r.totais.acoesDeAdministrador) : '—'}</b><span>ações de administrador</span></div>
                 </div>
             </section>

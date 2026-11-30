@@ -23,18 +23,18 @@
 // declarada dentro, ela seria um tipo novo a cada render e o React remontaria o
 // botão de repetir a cada tecla, roubando o foco de quem está usando a tela.
 const AvisoErroTransporte = ({ mensagem, onTentarDeNovo }) => (
-    <Card className="border border-red-200 dark:border-red-800">
+    <Card className="border border-j-sep ">
         <div className="flex items-start gap-3">
-            <i className="fas fa-triangle-exclamation text-red-500 text-xl mt-0.5"></i>
+            <i className="fas fa-triangle-exclamation text-j-bad text-xl mt-0.5"></i>
             <div className="flex-1">
-                <p className="font-semibold text-red-700 dark:text-red-300">Não foi possível carregar</p>
-                <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">{mensagem}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                <p className="font-semibold text-j-bad ">Não foi possível carregar</p>
+                <p className="text-sm text-j-fg2 mt-1">{mensagem}</p>
+                <p className="text-xs text-j-fg2 mt-1">
                     Isto não quer dizer que não há frete: quer dizer que a consulta falhou.
                 </p>
                 <button
                     onClick={onTentarDeNovo}
-                    className="mt-3 px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200"
+                    className="mt-3 px-3 py-1.5 rounded-xl text-sm font-medium bg-j-fill text-j-fg hover:bg-j-fill"
                 >
                     <i className="fas fa-rotate-right mr-1.5"></i>Tentar de novo
                 </button>
@@ -50,12 +50,12 @@ const AvisoErroTransporte = ({ mensagem, onTentarDeNovo }) => (
 const AvisoSemPerfilTransportadora = () => (
     <div>
         <h2 className="text-3xl font-bold mb-2">Transportes</h2>
-        <Card className="border border-amber-200 dark:border-amber-800 mt-4">
+        <Card className="border border-j-sep mt-4">
             <div className="flex items-start gap-3">
-                <i className="fas fa-truck text-amber-500 text-xl mt-0.5"></i>
+                <i className="fas fa-truck text-j-warn text-xl mt-0.5"></i>
                 <div className="flex-1">
-                    <p className="font-semibold text-gray-800 dark:text-gray-100">Esta área é das transportadoras</p>
-                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                    <p className="font-semibold text-j-fg ">Esta área é das transportadoras</p>
+                    <p className="text-sm text-j-fg2 mt-1">
                         Aqui aparecem os fretes que esperam quem leve a carga. Para aceitar fretes, sua conta precisa
                         do perfil Transportadora: peça a um administrador do Rota Verde para habilitá-lo e depois
                         saia e entre de novo.
@@ -312,10 +312,10 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
     };
 
     const ROTULO_PROPOSTA = {
-        pendente: { texto: 'Aguardando o comprador', cor: 'bg-yellow-100 text-yellow-800' },
-        aceita: { texto: 'Aceita', cor: 'bg-green-100 text-green-800' },
-        recusada: { texto: 'Recusada', cor: 'bg-red-100 text-red-800' },
-        expirada: { texto: 'Expirada', cor: 'bg-gray-100 text-gray-600' },
+        pendente: { texto: 'Aguardando o comprador', cor: 'bg-j-warn-bg text-j-warn' },
+        aceita: { texto: 'Aceita', cor: 'bg-j-tint-bg text-j-tint' },
+        recusada: { texto: 'Recusada', cor: 'bg-j-bad-bg text-j-bad' },
+        expirada: { texto: 'Expirada', cor: 'bg-j-fill text-j-fg2' },
     };
 
     const ROTULO_COLETA = {
@@ -333,27 +333,27 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                 <h2 className="text-3xl font-bold">Transportes Disponíveis</h2>
                 <button
                     onClick={carregarTudo}
-                    className="px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200"
+                    className="px-3 py-1.5 rounded-xl text-sm font-medium bg-j-fill text-j-fg hover:bg-j-fill"
                 >
                     <i className="fas fa-rotate-right mr-1.5"></i>Atualizar
                 </button>
             </div>
-            <p className="text-gray-600 dark:text-gray-300 mb-6">
+            <p className="text-j-fg2 mb-6">
                 Cargas com o pagamento já em custódia, esperando quem leve. Os valores são o
                 frete cheio da operação; a taxa de transporte da plataforma é descontada no
                 repasse.
             </p>
 
             {carregandoDisponiveis && disponiveis.length === 0 && !erroDisponiveis ? (
-                <Card className="text-center text-gray-500 dark:text-gray-400 py-8">
-                    <i className="fas fa-spinner fa-spin text-3xl mb-3 text-gray-300"></i>
+                <Card className="text-center text-j-fg2 py-8">
+                    <i className="fas fa-spinner fa-spin text-3xl mb-3 text-j-fg2"></i>
                     <p>Carregando fretes...</p>
                 </Card>
             ) : erroDisponiveis ? (
                 <AvisoErroTransporte mensagem={erroDisponiveis} onTentarDeNovo={carregarDisponiveis} />
             ) : disponiveis.length === 0 ? (
-                <Card className="text-center text-gray-500 dark:text-gray-400 py-8">
-                    <i className="fas fa-truck text-4xl mb-3 text-gray-300"></i>
+                <Card className="text-center text-j-fg2 py-8">
+                    <i className="fas fa-truck text-4xl mb-3 text-j-fg2"></i>
                     <p>Nenhum frete disponível no momento.</p>
                     <p className="text-sm mt-1">Assim que um comprador pagar um transporte da sua região, ele aparece aqui.</p>
                 </Card>
@@ -378,42 +378,42 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                                 <div className="flex flex-wrap justify-between items-start gap-3">
                                     <div className="flex-1 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                                            <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
+                                            <h3 className="text-lg font-bold text-j-fg ">
                                                 {materiaisDoCard(coleta)}
                                             </h3>
-                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${leilao ? 'bg-amber-100 text-amber-800' : 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-300'}`}>
+                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${leilao ? 'bg-j-warn-bg text-j-warn' : 'bg-j-tint-bg text-j-tint '}`}>
                                                 {leilao ? 'Leilão de frete' : 'Preço fixo'}
                                             </span>
                                             {jaPropus && (
-                                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-300">
+                                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-j-blue-bg text-j-blue ">
                                                     Você já propôs
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-sm text-gray-600 dark:text-gray-300">
-                                            <i className="fas fa-weight-hanging w-5 text-gray-400 dark:text-gray-500"></i>
+                                        <p className="text-sm text-j-fg2 ">
+                                            <i className="fas fa-weight-hanging w-5 text-j-fg2 "></i>
                                             {quantidadeDoCard(coleta)}
                                         </p>
-                                        <p className="text-sm text-gray-600 dark:text-gray-300">
-                                            <i className="fas fa-location-dot w-5 text-gray-400 dark:text-gray-500"></i>
+                                        <p className="text-sm text-j-fg2 ">
+                                            <i className="fas fa-location-dot w-5 text-j-fg2 "></i>
                                             Origem: {coleta.enderecoOrigem || 'Endereço não informado'}
                                         </p>
                                         {coleta.enderecoDestino && (
-                                            <p className="text-sm text-gray-600 dark:text-gray-300">
-                                                <i className="fas fa-flag-checkered w-5 text-gray-400 dark:text-gray-500"></i>
+                                            <p className="text-sm text-j-fg2 ">
+                                                <i className="fas fa-flag-checkered w-5 text-j-fg2 "></i>
                                                 Destino: {coleta.enderecoDestino}
                                             </p>
                                         )}
-                                        <p className="text-sm text-gray-600 dark:text-gray-300">
-                                            <i className="fas fa-calendar-day w-5 text-gray-400 dark:text-gray-500"></i>
+                                        <p className="text-sm text-j-fg2 ">
+                                            <i className="fas fa-calendar-day w-5 text-j-fg2 "></i>
                                             {dataAgendada ? 'Agendada para ' + dataAgendada : 'Sem data agendada'}
                                         </p>
                                     </div>
 
                                     {!leilao && (
                                         <div className="text-right">
-                                            <p className="text-xs text-gray-500 dark:text-gray-400">Frete</p>
-                                            <p className="text-2xl font-bold text-green-700 dark:text-green-300">
+                                            <p className="text-xs text-j-fg2 ">Frete</p>
+                                            <p className="text-2xl font-bold text-j-tint ">
                                                 {frete ? emReais(frete) : '—'}
                                             </p>
                                         </div>
@@ -424,7 +424,7 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                                     {leilao ? (
                                         <div className="flex flex-wrap items-end gap-3">
                                             <div className="flex-1 min-w-[10rem]">
-                                                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
+                                                <label className="block text-xs font-medium text-j-fg2 mb-1">
                                                     Seu valor de frete (R$)
                                                 </label>
                                                 <input
@@ -433,11 +433,11 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                                                     value={lance.valor || ''}
                                                     onChange={(e) => alterarLance(proposta.id, 'valor', e.target.value)}
                                                     placeholder="Ex.: 120,00"
-                                                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                                                    className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-j-tint"
                                                 />
                                             </div>
                                             <div className="flex-1 min-w-[10rem]">
-                                                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
+                                                <label className="block text-xs font-medium text-j-fg2 mb-1">
                                                     Prazo estimado (opcional)
                                                 </label>
                                                 <input
@@ -445,13 +445,13 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                                                     value={lance.prazo || ''}
                                                     onChange={(e) => alterarLance(proposta.id, 'prazo', e.target.value)}
                                                     placeholder="Ex.: 2 dias úteis"
-                                                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                                                    className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-j-tint"
                                                 />
                                             </div>
                                             <button
                                                 onClick={() => enviarProposta(proposta)}
                                                 disabled={ocupado}
-                                                className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                className="px-4 py-2 rounded-xl text-sm font-semibold text-j-tint-ink bg-j-tint hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
                                             >
                                                 {ocupado
                                                     ? 'Enviando...'
@@ -462,7 +462,7 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                                         <button
                                             onClick={() => aceitarFixo(proposta)}
                                             disabled={ocupado}
-                                            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            className="px-4 py-2 rounded-xl text-sm font-semibold text-j-tint-ink bg-j-tint hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
                                             {ocupado ? 'Aceitando...' : `Aceitar frete por ${emReais(frete)}`}
                                         </button>
@@ -470,14 +470,14 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                                         // Card antigo, de antes do frete do vendedor. Oferecer
                                         // "aceitar por R$ 0,00" seria convidar a trabalhar de
                                         // graça, então o botão não existe.
-                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                        <p className="text-sm text-j-fg2 ">
                                             <i className="fas fa-circle-info mr-1.5"></i>
                                             Este card não tem valor de frete informado. Fale com o comprador antes de assumir a viagem.
                                         </p>
                                     )}
 
                                     {erro && (
-                                        <p className="text-sm text-red-600 dark:text-red-400 mt-3">{erro}</p>
+                                        <p className="text-sm text-j-bad mt-3">{erro}</p>
                                     )}
                                 </div>
                             </Card>
@@ -490,14 +490,14 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
             <h3 className="text-xl font-bold mt-10 mb-4">Minhas propostas</h3>
 
             {carregandoPropostas && propostas.length === 0 && !erroPropostas ? (
-                <Card className="text-center text-gray-500 dark:text-gray-400 py-6">
-                    <i className="fas fa-spinner fa-spin text-2xl mb-2 text-gray-300"></i>
+                <Card className="text-center text-j-fg2 py-6">
+                    <i className="fas fa-spinner fa-spin text-2xl mb-2 text-j-fg2"></i>
                     <p className="text-sm">Carregando propostas...</p>
                 </Card>
             ) : erroPropostas ? (
                 <AvisoErroTransporte mensagem={erroPropostas} onTentarDeNovo={carregarPropostas} />
             ) : propostas.length === 0 ? (
-                <Card className="text-center text-gray-500 dark:text-gray-400 py-6">
+                <Card className="text-center text-j-fg2 py-6">
                     <p className="text-sm">Você ainda não aceitou nem propôs nenhum frete.</p>
                 </Card>
             ) : (
@@ -505,7 +505,7 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                     {propostas.map(proposta => {
                         const coleta = proposta.coleta || {};
                         const situacao = ROTULO_PROPOSTA[proposta.status] ||
-                            { texto: proposta.status || 'Situação desconhecida', cor: 'bg-gray-100 text-gray-600' };
+                            { texto: proposta.status || 'Situação desconhecida', cor: 'bg-j-fill text-j-fg2' };
                         // Enquanto o comprador não responde, o que vale é o valor
                         // que eu propus; depois do aceite, o combinado passa a
                         // ser o valorFrete gravado pelo servidor.
@@ -519,38 +519,38 @@ const TransportesDisponiveis = ({ user, atualizadoEm, onAtualizar }) => {
                                 <div className="flex flex-wrap justify-between items-start gap-3">
                                     <div className="flex-1 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                                            <h4 className="font-semibold text-gray-800 dark:text-gray-100">
+                                            <h4 className="font-semibold text-j-fg ">
                                                 {materiaisDoCard(coleta)}
                                             </h4>
                                             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${situacao.cor}`}>
                                                 {situacao.texto}
                                             </span>
                                             {coleta.status && (
-                                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-j-fill text-j-fg2 ">
                                                     Coleta: {ROTULO_COLETA[coleta.status] || coleta.status}
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-sm text-gray-600 dark:text-gray-300 truncate">
-                                            <i className="fas fa-location-dot w-5 text-gray-400 dark:text-gray-500"></i>
+                                        <p className="text-sm text-j-fg2 truncate">
+                                            <i className="fas fa-location-dot w-5 text-j-fg2 "></i>
                                             {coleta.enderecoOrigem || 'Endereço não informado'}
                                         </p>
                                         {dataAgendada && (
-                                            <p className="text-sm text-gray-600 dark:text-gray-300">
-                                                <i className="fas fa-calendar-day w-5 text-gray-400 dark:text-gray-500"></i>
+                                            <p className="text-sm text-j-fg2 ">
+                                                <i className="fas fa-calendar-day w-5 text-j-fg2 "></i>
                                                 Agendada para {dataAgendada}
                                             </p>
                                         )}
                                         {proposta.prazoEstimado && (
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                <i className="fas fa-clock w-5 text-gray-400 dark:text-gray-500"></i>
+                                            <p className="text-sm text-j-fg2 ">
+                                                <i className="fas fa-clock w-5 text-j-fg2 "></i>
                                                 Prazo informado: {proposta.prazoEstimado}
                                             </p>
                                         )}
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">Frete</p>
-                                        <p className="text-lg font-bold text-gray-800 dark:text-gray-100">
+                                        <p className="text-xs text-j-fg2 ">Frete</p>
+                                        <p className="text-lg font-bold text-j-fg ">
                                             {emReais(valor) || '—'}
                                         </p>
                                     </div>

@@ -68,6 +68,21 @@ export class ComprasController {
     return this.comprasService.responderProposta(negociacaoId, user.id, 'recusar');
   }
 
+  // As duas rotas acima respondem também a CONTRAPROPOSTA do vendedor: quem
+  // responde é sempre a parte que não propôs (o comprador, nesse caso). A
+  // contraproposta em si é enviada por `POST :coletaId/proposta` com
+  // `negociacaoPaiId`, o mesmo corpo que o app já usava.
+
+  /** O histórico da negociação, rodada a rodada (RF29), para as duas partes. */
+  @Get('negociacao/:negociacaoId/rodadas')
+  async rodadas(
+    @Param('negociacaoId', ParseIntPipe) negociacaoId: number,
+    @Req() req: Request,
+  ) {
+    const user = req.user as any;
+    return this.comprasService.listarRodadas(negociacaoId, user.id);
+  }
+
   // ============================================================
   // LISTAR NEGOCIAÇÕES DO USUÁRIO
   // ============================================================

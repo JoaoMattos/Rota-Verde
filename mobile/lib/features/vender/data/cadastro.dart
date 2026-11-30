@@ -1,4 +1,5 @@
 import '../../../core/format/datas.dart';
+import '../../mapa/data/modo_de_transporte.dart';
 import '../../mapa/data/oferta.dart';
 
 /// As formas de pagamento que o vendedor aceita receber (`FORMAS_PAGAMENTO` do
@@ -17,14 +18,16 @@ enum FormaDePagamento {
   final String rotulo;
 }
 
-/// Uma janela de data e hora que o vendedor oferece, com as modalidades aceitas
-/// nela. É dela que sai a modalidade do anúncio: não existe campo separado.
+/// Uma janela de data e hora que o vendedor oferece, com quem faz o transporte
+/// nela (RF20: a escolha é por janela). É dela que sai a modalidade do
+/// anúncio: não existe campo separado, e o modo vira a combinação exata de
+/// `tiposLogistica` que a API e a web entendem.
 class JanelaDoCadastro {
   const JanelaDoCadastro({
     required this.dia,
     required this.inicio,
     required this.fim,
-    required this.tipos,
+    required this.modo,
   });
 
   /// Só a data (sem hora nem fuso).
@@ -33,18 +36,24 @@ class JanelaDoCadastro {
   /// Início e fim em minutos desde a meia-noite.
   final int inicio;
   final int fim;
-  final Set<Modalidade> tipos;
+
+  /// Quem faz o transporte nesta janela.
+  final ModoDeTransporte modo;
+
+  /// As modalidades que o comprador poderá ter nesta janela.
+  Set<Modalidade> get tipos => modo.modalidades;
 
   String get faixa => '${_hhmm(inicio)} às ${_hhmm(fim)}';
 
   /// O fim vem depois do início.
   bool get horarioValido => fim > inicio;
 
-  JanelaDoCadastro comTipos(Set<Modalidade> novos) =>
-      JanelaDoCadastro(dia: dia, inicio: inicio, fim: fim, tipos: novos);
+  JanelaDoCadastro comModo(ModoDeTransporte novo) =>
+      JanelaDoCadastro(dia: dia, inicio: inicio, fim: fim, modo: novo);
 
   /// No formato do servidor: dia `AAAA-MM-DD`, horas `HH:MM`, e as modalidades
-  /// sempre na mesma ordem.
+  /// do modo, sempre na mesma ordem (`['retirada', 'terceirizada']` no modo do
+  /// comprador).
   Map<String, Object> paraEnvio() => {
     'dia':
         '${dia.year.toString().padLeft(4, '0')}-'
@@ -52,10 +61,7 @@ class JanelaDoCadastro {
         '${dia.day.toString().padLeft(2, '0')}',
     'horaInicio': _hhmm(inicio),
     'horaFim': _hhmm(fim),
-    'tiposLogistica': [
-      for (final m in Modalidade.values)
-        if (tipos.contains(m)) m.codigo,
-    ],
+    'tiposLogistica': modo.tiposLogistica,
   };
 
   static String _hhmm(int minutos) => hora(minutos ~/ 60, minutos % 60);

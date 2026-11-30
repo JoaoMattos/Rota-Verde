@@ -1,10 +1,11 @@
 # 12 Casos de Uso
 
-Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda será construído. Complementa `10-Requisitos-Funcionais.md`.
+Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda será construído. Complementa `10-Requisitos-Funcionais.md`. A situação de cada caso e de cada passo foi conferida no código em 30/11/2026; o desenvolvimento e os testes foram feitos na branch `Dev` (ambiente de desenvolvimento), e a `main` recebeu o mesmo código. A versão anterior, de 04/09/2026, está no histórico do repositório.
 
 | Símbolo | Significado |
 |---|---|
 | ✅ | Fluxo operante |
+| 🧪 | Fluxo operante em simulação, sem valor legal |
 | 🟡 | Fluxo parcial |
 | ⛔ | Fluxo especificado, sem implementação |
 
@@ -21,13 +22,13 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 | UC05 | Descobrir ofertas disponíveis | A02, A03 | 🟡 |
 | UC06 | Comprar oferta a preço fixo | A02 | ✅ |
 | UC07 | Negociar preço da oferta | A02, A01 | ✅ |
-| UC08 | Agendar a coleta | A02 | 🟡 |
-| UC09 | Definir a logística da operação | A02 | 🟡 |
-| UC10 | Contratar o transporte | A03, A02 | 🟡 |
+| UC08 | Agendar a coleta | A02 | ✅ |
+| UC09 | Definir a logística da operação | A02 | ✅ |
+| UC10 | Contratar o transporte | A03, A02 | ✅ |
 | UC11 | Finalizar a entrega e apurar comissão | A01, A02 | ✅ |
-| UC12 | Emitir a documentação da operação | Sistema | ⛔ |
-| UC13 | Executar a rota de coleta em campo | A05, A06 | ⛔ |
-| UC14 | Consultar indicadores consolidados | A01, A02 | ⛔ |
+| UC12 | Emitir a documentação da operação | Sistema | 🧪 |
+| UC13 | Executar a rota de coleta em campo | A05, A06 | 🟡 |
+| UC14 | Consultar indicadores consolidados | A01, A02 | 🟡 |
 | UC15 | Avaliar o participante da operação | Todos | ⛔ |
 
 ---
@@ -46,18 +47,18 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 | # | Passo | Situação |
 |---|---|---|
 | 1 | O usuário acessa a tela de cadastro | ✅ |
-| 2 | O usuário escolhe o tipo de participante que deseja ser | ⛔ hoje só existem pessoa física e empresa |
+| 2 | O usuário escolhe o tipo de participante que deseja ser | 🟡 só no aplicativo; a web cadastra pessoa física ou empresa geradora |
 | 3 | O usuário informa nome, e-mail, senha e documento | ✅ |
 | 4 | O sistema consulta o CEP e preenche o endereço | ✅ |
 | 5 | O sistema converte o endereço em coordenadas geográficas | ⛔ nunca são gravadas |
 | 6 | O sistema valida a força da senha e a unicidade de e-mail e documento | 🟡 força validada só no navegador |
 | 7 | O sistema registra o consentimento quanto ao tratamento de dados | ⛔ |
-| 8 | O sistema cria a conta com os papéis do tipo escolhido | 🟡 só cria gerador |
+| 8 | O sistema cria a conta com os papéis do tipo escolhido | 🟡 pela web, só cria geradora |
 | 9 | O sistema autentica o usuário e o encaminha ao ambiente | ✅ |
 
 ### Fluxos alternativos e observações
 
-- **2a** Tipo escolhido é transportadora ou compradora: o sistema cria os papéis correspondentes — **não implementado**
+- **2a** Tipo escolhido é transportadora ou compradora: o sistema cria os papéis correspondentes — **só no aplicativo**
 - **6a** E-mail ou documento já cadastrado: o sistema informa o conflito e mantém o usuário na tela
 
 
@@ -78,7 +79,7 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 | 3 | O sistema compara a senha com o hash armazenado | ✅ |
 | 4 | O sistema emite o token de acesso | ✅ |
 | 5 | O sistema registra a sessão para permitir revogação | ⛔ |
-| 6 | O sistema registra o acesso na trilha de auditoria | ⛔ |
+| 6 | O sistema registra o acesso na trilha de auditoria | ✅ |
 
 ### Fluxos alternativos e observações
 
@@ -127,11 +128,12 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 | 1 | O gerador acessa a tela de publicação | ✅ |
 | 2 | O gerador anexa ao menos uma foto do resíduo | ⛔ não há upload no sistema |
 | 3 | O gerador informa tipo de material, quantidade aproximada e endereço | 🟡 sem obrigatoriedade verificada no servidor |
-| 4 | O gerador escolhe o modelo de preço entre fixo, fixo com propostas e somente propostas | ⛔ |
-| 5 | O sistema bloqueia o campo de preço quando a escolha for somente propostas | ⛔ |
-| 6 | O gerador publica as janelas de data e hora disponíveis | 🟡 aceito pela API, não enviado pela interface |
-| 7 | O gerador define, por janela, a modalidade de entrega admitida | ⛔ |
-| 8 | O gerador declara as formas de pagamento que aceita | ⛔ |
+| 4 | O gerador escolhe o modelo de preço entre fixo, fixo com propostas e somente propostas | ✅ |
+| 5 | O sistema bloqueia o campo de preço quando a escolha for somente propostas | ✅ |
+| 6 | O gerador publica as janelas de data e hora disponíveis | ✅ |
+| 7 | O gerador define, em cada janela, quem faz o transporte: transportadora (terceiro), o comprador ou ele mesmo | ✅ ver a seção 3.1 de `10-Requisitos-Funcionais.md` |
+| 7.1 | O sistema calcula o frete sugerido e o gerador confirma o valor | ✅ |
+| 8 | O gerador declara as formas de pagamento que aceita | 🟡 gravadas, mas o pagamento simulado oferece sempre Pix e cartões |
 | 9 | O sistema publica a oferta e a exibe em Minhas solicitações de coletas | ✅ |
 
 ### Fluxos alternativos e observações
@@ -153,15 +155,15 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 | # | Passo | Situação |
 |---|---|---|
 | 1 | O participante acessa o mapa de ofertas | ✅ |
-| 2 | O sistema exibe um marcador por empresa, posicionado pelo endereço | ⛔ hoje o marcador é por oferta e as coordenadas são fixas |
-| 3 | O participante clica no marcador, que se expande no próprio ponto | 🟡 em construção |
-| 4 | O sistema exibe o catálogo de materiais e as condições da empresa | ⛔ o catálogo é por oferta, não consolidado |
-| 5 | O participante aplica filtros por categoria, região e volume | 🟡 |
-| 6 | O participante consulta o perfil público da empresa | 🟡 rota consumida está incorreta |
+| 2 | O sistema exibe um marcador por empresa, posicionado pelo CEP do endereço | ✅ na web; o aplicativo agrupa as ofertas próximas |
+| 3 | O participante clica no marcador, que abre o painel da empresa | ✅ |
+| 4 | O sistema exibe o catálogo de materiais e as condições da empresa | ✅ |
+| 5 | O participante aplica filtros por categoria, região e volume | 🟡 filtros no navegador; o de região pode listar números de imóvel |
+| 6 | O participante consulta o perfil público da empresa | ✅ as avaliações aparecem vazias (UC15) |
 
 ### Fluxos alternativos e observações
 
-- **2a** Empresa sem coordenadas: o marcador não é exibido — **situação atual de todos os cadastros**
+- **2a** Empresa sem coordenadas: o marcador não é exibido
 
 
 ## UC06 — Comprar oferta a preço fixo
@@ -186,7 +188,7 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 ### Fluxos alternativos e observações
 
 - **2a** Comprador é o gerador: a operação é recusada
-- **5a** Prazo esgotado sem conclusão: a oferta retorna à condição de disponível e o comprador é notificado
+- **5a** Prazo esgotado sem conclusão: a oferta retorna à condição de disponível e o comprador é notificado — **sem agendador, a expiração só é aplicada quando alguém abre a oferta (RF31 parcial)**
 - Observação — Dois compradores conseguem aceitar a mesma oferta, e o segundo substitui o primeiro sem aviso — **defeito conhecido**
 
 
@@ -205,16 +207,17 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 | 1 | O comprador envia proposta de valor, com justificativa opcional | ✅ |
 | 2 | O sistema registra a proposta com prazo de resposta de 48 horas | ✅ |
 | 3 | O sistema notifica o gerador | ✅ |
-| 4 | O gerador aceita ou recusa a proposta | ✅ |
+| 4 | O gerador aceita, recusa ou contrapropõe outro valor | ✅ |
 | 5 | Aceita: o sistema grava o preço final e recusa automaticamente as demais propostas pendentes | ✅ |
 | 6 | O sistema notifica o comprador do resultado | ✅ |
 
 ### Fluxos alternativos e observações
 
 - **4a** Recusada: o comprador decide se envia nova proposta
-- **4b** Nova proposta: o sistema registra a rodada seguinte, vinculada à anterior
+- **4b** Contraproposta: o sistema registra a rodada seguinte, vinculada à anterior, e notifica o comprador, que aceita, recusa ou envia nova proposta
+- **4c** Nova proposta: o sistema registra a rodada seguinte, vinculada à anterior
 - **2a** Prazo esgotado sem resposta: a proposta é marcada como expirada
-- Observação — O código limita a negociação a cinco rodadas; o diagrama não prevê limite — **divergência a resolver**
+- Observação — A negociação vai até cinco rodadas; na última, só cabe aceitar ou recusar. As rodadas aparecem em ordem para as duas partes
 
 
 ## UC08 — Agendar a coleta
@@ -229,8 +232,8 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 
 | # | Passo | Situação |
 |---|---|---|
-| 1 | O sistema apresenta as janelas publicadas pelo gerador | 🟡 depende de UC04, passo 6 |
-| 2 | O sistema exibe, por janela, a modalidade de entrega admitida | ⛔ |
+| 1 | O sistema apresenta as janelas publicadas pelo gerador | ✅ |
+| 2 | O sistema exibe, em cada janela, quem faz o transporte | ✅ |
 | 3 | O comprador escolhe uma janela | ✅ |
 | 4 | O sistema reserva a janela e a vincula ao comprador | ✅ |
 | 5 | O sistema atualiza a operação para agendada | ✅ |
@@ -238,14 +241,14 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 
 ### Fluxos alternativos e observações
 
-- **1a** Nenhuma janela publicada: o agendamento fica indisponível — **situação atual, pois a interface não publica janelas**
+- **1a** Nenhuma janela publicada: o agendamento fica indisponível
 - **3a** Janela já reservada por outro participante: o sistema recusa e solicita nova escolha
 
 
 ## UC09 — Definir a logística da operação
 
 **Ator principal:** A02 Empresa Compradora  
-**Situação:** 🟡  
+**Situação:** ✅  
 **Requisitos atendidos:** RF32, RF33, RF34  
 **Pré-condição:** Operação agendada  
 **Pós-condição:** Modalidade de entrega definida
@@ -254,24 +257,26 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 
 | # | Passo | Situação |
 |---|---|---|
-| 1 | O sistema verifica se a janela escolhida admite apenas uma modalidade | ⛔ |
-| 2 | Modalidade única: o sistema a define e dispensa a escolha | ⛔ |
-| 3 | Mais de uma modalidade: o comprador escolhe entre retirada e entrega | ✅ |
-| 4 | Escolhida a entrega, o comprador indica se transporta ou contrata terceiro | ✅ |
-| 5 | Contratando terceiro, o sistema cria a solicitação de frete | ✅ |
+| 1 | O sistema lê quem faz o transporte na janela escolhida | ✅ |
+| 2 | Transportadora (terceiro) ou vendedor: o sistema define a modalidade e dispensa a escolha | ✅ |
+| 3 | Comprador: o sistema pergunta "Você tem transporte próprio?" | ✅ |
+| 4 | Sim: retirada, e o frete calculado não entra no total. Não: transporte por terceiro, e o frete entra no total | ✅ |
+| 5 | Transporte por terceiro: depois do pagamento, o sistema cria a solicitação de frete com o preço calculado na oferta | ✅ |
 | 6 | O sistema registra a modalidade na operação | ✅ |
 
 ### Fluxos alternativos e observações
 
-- **4a** Transporte próprio: o fluxo segue direto para a finalização
+- **2a** Vendedor transporta: o frete entra no total e vai para o vendedor, sem comissão de transporte e sem solicitação para terceiro
+- **4a** Transporte próprio do comprador: o fluxo segue direto para a finalização
 - **5a** Terceiro contratado: o fluxo prossegue em UC10
+- Observação — Ofertas publicadas antes de 30/11/2026, com outras combinações de modalidade por janela, seguem com a escolha entre as modalidades da janela
 
 
 ## UC10 — Contratar o transporte
 
 **Ator principal:** A03 Transportadora, A02 Empresa Compradora  
-**Situação:** 🟡  
-**Requisitos atendidos:** RF35, RF36, RF37, RF38, RF39  
+**Situação:** ✅  
+**Requisitos atendidos:** RF35, RF36, RF39 (RF37 e RF38 ficam fora da regra adotada)  
 **Pré-condição:** Solicitação de frete criada, com modalidade terceirizada  
 **Pós-condição:** Transportadora designada para a operação
 
@@ -279,19 +284,18 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 
 | # | Passo | Situação |
 |---|---|---|
-| 1 | A transportadora consulta as solicitações de frete abertas | 🟡 serviço pronto, sem tela |
+| 1 | A transportadora consulta as solicitações de frete abertas | ✅ tela Transportes, na web e no aplicativo |
 | 2 | O sistema oculta as solicitações criadas pela própria transportadora | ✅ |
-| 3 | Frete de preço fixo: a transportadora aceita o valor anunciado | 🟡 |
-| 4 | Frete negociável: a transportadora envia proposta de valor e prazo | 🟡 |
-| 5 | O solicitante aceita ou recusa a proposta recebida | 🟡 |
-| 6 | Aceita, o sistema vincula a transportadora à operação e notifica as partes | ✅ |
-| 7 | Durante a espera, o comprador prossegue com um indicador minimizado | ⛔ |
+| 3 | A transportadora aceita o frete pelo preço calculado na oferta | ✅ |
+| 4 | Frete negociável: a transportadora envia proposta de valor e prazo | ⛔ fora da regra adotada: todo frete nasce com o preço calculado (RF37) |
+| 5 | O solicitante aceita ou recusa a proposta recebida | ⛔ só existe na API, para o frete negociável (RF38) |
+| 6 | Aceito, o sistema vincula a transportadora à operação e notifica as partes | ✅ |
+| 7 | Durante a espera, o comprador prossegue com um indicador minimizado | ✅ |
 
 ### Fluxos alternativos e observações
 
-- **5a** Recusada: a transportadora pode enviar nova proposta
-- **1a** Nenhuma transportadora responde: comportamento não especificado — **decisão pendente**
-- Observação — Não há como se cadastrar como transportadora — **impede o caso de uso por completo**
+- **1a** Nenhuma transportadora aceita: comportamento não especificado — **decisão pendente**
+- Observação — O cadastro como transportadora é feito pelo aplicativo. A transportadora não é avisada quando surge um frete novo; ela o vê na tela Transportes
 
 
 ## UC11 — Finalizar a entrega e apurar comissão
@@ -310,22 +314,22 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 | 2 | O sistema verifica que quem confirma participa da operação | ✅ |
 | 3 | O sistema registra a quantidade real coletada | 🟡 grava apenas no primeiro material |
 | 4 | O sistema marca a operação como finalizada | ✅ |
-| 5 | O sistema apura 1% sobre a compra, 1% sobre a venda e 1% sobre o frete | ⛔ o código ainda aplica 2% + 2% + 1% |
+| 5 | O sistema apura 1% sobre a compra, 1% sobre a venda e 1% sobre o frete, este só quando o transporte é de terceiro | ✅ |
 | 6 | O sistema registra a transação com os valores apurados | ✅ |
 | 7 | O sistema notifica as partes | ✅ |
-| 8 | O sistema aciona a emissão documental | ⛔ ver UC12 |
+| 8 | O sistema aciona a emissão documental | 🧪 a emissão acontece ao fim do pagamento (UC12) |
 
 ### Fluxos alternativos e observações
 
 - **2a** Usuário sem vínculo com a operação: a confirmação é recusada
 - **1a** Status incompatível: a finalização é recusada
-- Observação — A comissão é registrada de forma escritural; não há cobrança, pois nenhum meio de pagamento está integrado
+- Observação — A comissão é registrada na transação; o pagamento é simulado, sem meio de pagamento real integrado
 
 
 ## UC12 — Emitir a documentação da operação
 
 **Ator principal:** Sistema, A08 Sistemas Externos  
-**Situação:** ⛔  
+**Situação:** 🧪  
 **Requisitos atendidos:** RF44, RF45, RF46  
 **Pré-condição:** Operação finalizada, com valores apurados  
 **Pós-condição:** Documentos emitidos, armazenados e disponíveis às partes
@@ -334,25 +338,25 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 
 | # | Passo | Situação |
 |---|---|---|
-| 1 | O sistema reúne os dados da operação, das partes e dos materiais | ⛔ |
-| 2 | O sistema valida a completude dos dados fiscais dos participantes | ⛔ campos fiscais não existem no cadastro |
-| 3 | O sistema solicita a emissão da nota fiscal ao provedor | ⛔ |
-| 4 | O sistema solicita a emissão do documento de acompanhamento do transporte | ⛔ |
-| 5 | O sistema armazena os documentos retornados | ⛔ não há armazenamento de arquivos |
-| 6 | O sistema disponibiliza os documentos para download | ⛔ |
-| 7 | O sistema registra a emissão na trilha de auditoria | ⛔ |
+| 1 | O sistema reúne os dados da operação, das partes e dos materiais | ✅ |
+| 2 | O sistema valida a completude dos dados fiscais dos participantes | ✅ os dados que faltam são apontados como pendência da emissão |
+| 3 | O sistema solicita a emissão da nota fiscal ao provedor | 🧪 provedor simulado: NF-e no leiaute oficial, com chave de 44 dígitos, sem assinatura nem transmissão à SEFAZ |
+| 4 | O sistema solicita a emissão do documento de acompanhamento do transporte | 🧪 MTR no formato do sistema de Minas Gerais, sem transmissão ao órgão ambiental |
+| 5 | O sistema armazena os documentos retornados | ✅ o XML fica guardado; o DANFE em PDF é gerado do XML a cada pedido |
+| 6 | O sistema disponibiliza os documentos para download | ✅ XML e PDF, na web e no aplicativo |
+| 7 | O sistema registra a emissão na trilha de auditoria | ✅ eventos de cada documento |
 
 ### Fluxos alternativos e observações
 
 - **2a** Dados fiscais incompletos: a emissão é suspensa e as partes são notificadas
 - **3a** Provedor indisponível: o sistema reprograma a tentativa
-- Observação — Caso de uso integralmente pendente. Depende de levantamento regulatório, pois as regras dos documentos ambientais variam por unidade federativa
+- Observação — Emissão simulada, com a marca de documento sem valor fiscal. O ambiente de homologação da NF-e exige o certificado digital ICP-Brasil e o credenciamento da empresa, e o sistema estadual de manifestos só aceita credenciais do órgão ambiental. O provedor é escolhido pela configuração, e trocar o simulado pelo oficial não muda as regras de negócio
 
 
 ## UC13 — Executar a rota de coleta em campo
 
 **Ator principal:** A05 Coordenador, A06 Cooperado  
-**Situação:** ⛔  
+**Situação:** 🟡  
 **Requisitos atendidos:** RF07, RF40, RF41, RF12  
 **Pré-condição:** Operações agendadas para a data  
 **Pós-condição:** Rota concluída, com evidências e quantidades registradas
@@ -361,25 +365,25 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 
 | # | Passo | Situação |
 |---|---|---|
-| 1 | O coordenador cria a rota do dia e a atribui a um cooperado | ⛔ |
-| 2 | O coordenador ordena as paradas e o sistema estima distância e duração | ⛔ |
+| 1 | O coordenador cria a rota do dia e a atribui a um cooperado | ⛔ (RF07) |
+| 2 | O coordenador ordena as paradas e o sistema estima distância e duração | 🟡 o sistema ordena sozinho as paradas do dia, por horário e proximidade, em A Minha Rota (RF40); não há estimativa de distância e duração |
 | 3 | O sistema notifica o cooperado | ⛔ |
 | 4 | O cooperado inicia a rota | ⛔ |
 | 5 | Em cada parada, registra chegada com foto e coordenadas | ⛔ |
-| 6 | Registra a quantidade real de cada material coletado | ⛔ |
+| 6 | Registra a quantidade real de cada material coletado | 🟡 opcional, no aplicativo, na confirmação do recebimento (RF12) |
 | 7 | Registra saída com foto e coordenadas | ⛔ |
 | 8 | O sistema conclui a rota ao final das paradas | ⛔ |
 
 ### Fluxos alternativos e observações
 
-- Observação — Caso de uso integralmente pendente. As entidades de rota e parada estão modeladas no esquema e não possuem nenhuma implementação
+- Observação — Implementada a parte de RF40: quem transporta (transportadora, comprador que retira ou vendedor que entrega) vê em A Minha Rota as paradas do dia em sequência, com endereço, horário e o contato de cada empresa. A rota montada pelo coordenador (RF07) e o registro em campo com foto (RF41) não foram implementados; as entidades de rota e parada do esquema seguem sem uso
 - **5a** Sem sinal no local: o registro deveria admitir sincronização posterior — comportamento não especificado
 
 
 ## UC14 — Consultar indicadores consolidados
 
 **Ator principal:** A01 Empresa Geradora, A02 Empresa Compradora  
-**Situação:** ⛔  
+**Situação:** 🟡  
 **Requisitos atendidos:** RF11, RF51, RF52  
 **Pré-condição:** Operações finalizadas no período  
 **Pós-condição:** Indicadores apresentados e passíveis de exportação
@@ -388,11 +392,11 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 
 | # | Passo | Situação |
 |---|---|---|
-| 1 | O participante seleciona a competência desejada | ⛔ a tela atual não filtra por período |
-| 2 | O sistema consolida quantidade coletada, número de operações e receita | ⛔ hoje calculado no navegador |
-| 3 | O sistema estima o impacto ambiental evitado | ⛔ |
-| 4 | O sistema apresenta os indicadores | 🟡 versão simplificada existente |
-| 5 | O participante exporta o relatório | ⛔ |
+| 1 | O participante seleciona a competência desejada | 🟡 no aplicativo, por mês; a web não separa por período |
+| 2 | O sistema consolida quantidade coletada, número de operações e receita | 🟡 o aplicativo soma os quilos e as coletas do mês; não há valores |
+| 3 | O sistema estima o impacto ambiental evitado | ⛔ não há cálculo de CO₂ evitado |
+| 4 | O sistema apresenta os indicadores | ✅ |
+| 5 | O participante exporta o relatório | ✅ PDF e CSV, no aplicativo |
 
 ### Fluxos alternativos e observações
 
@@ -443,12 +447,13 @@ Detalhamento dos fluxos do Rota Verde, cobrindo o que já opera e o que ainda se
 
 | Situação | Casos de uso |
 |---|---|
-| ✅ Operante | 4 |
-| 🟡 Parcial | 7 |
-| ⛔ Pendente | 4 |
+| ✅ Operante | 7 |
+| 🧪 Operante em simulação | 1 |
+| 🟡 Parcial | 6 |
+| ⛔ Pendente | 1 |
 | **Total** | **15** |
 
-Os quatro casos operantes concentram-se na negociação e na apuração financeira, construídos na branch `Dev` e ainda não promovidos para produção. Os quatro pendentes — documentação, rota em campo, indicadores e avaliação — respondem por boa parte da proposta de valor do produto.
+Contagem de 30/11/2026. Em 04/09/2026 eram 4 operantes, 7 parciais e 4 pendentes. O único caso pendente é a avaliação mútua (UC15). A emissão documental (UC12) funciona de ponta a ponta em simulação, e os parciais dependem sobretudo do envio do código de recuperação por e-mail (UC03), da foto da oferta (UC04), dos filtros (UC05), da rota montada pelo coordenador com registro em campo (UC13) e dos indicadores financeiros e ambientais (UC14).
 
 ## Documentos relacionados
 

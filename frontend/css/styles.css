@@ -4,7 +4,8 @@
 
 body,
 #root {
-    background-color: #f0f2f5;
+    /* Token do design J (css/j-tokens.css): #F2F2F7 no claro, preto no escuro. */
+    background-color: var(--j-bg);
     min-height: 100vh;
 }
 
@@ -26,22 +27,26 @@ body,
  * Depender dessa ordem e depender de um detalhe fora do nosso controle.
  * Prefixar com html acrescenta um seletor de tipo, leva a especificidade a
  * 0-2-1 e encerra a disputa nos dois temas. */
-html:not(.dark) .nav-link.active {
-    background-color: #e0f2fe;
-    color: #0c4a6e;
-    font-weight: bold;
-}
-
-html.dark .nav-link.active {
-    background-color: #0c4a6e;
-    color: #e0f2fe;
-    font-weight: bold;
+/* Desde o design J (28/10/2026) as cores sao os tokens, que trocam sozinhos
+ * com o tema; o prefixo html continua pelo motivo acima. A moldura nova usa
+ * .j-nav-item--on (css/j-componentes.css); esta regra fica para quem ainda
+ * usar .nav-link. */
+html .nav-link.active {
+    background-color: var(--j-tint-bg);
+    color: var(--j-tint);
+    font-weight: 600;
 }
 
 /* CSS para o pop-up com imagem */
 .leaflet-popup-content-wrapper {
-    border-radius: 8px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border-radius: 16px;
+    background: var(--j-card);
+    color: var(--j-fg);
+    box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.35);
+}
+
+.leaflet-popup-tip {
+    background: var(--j-card);
 }
 
 .leaflet-popup-content {
@@ -75,8 +80,8 @@ html.dark .nav-link.active {
 
 .popup-label {
     font-size: 0.7rem;
-    font-weight: bold;
-    color: #6b7280;
+    font-weight: 600;
+    color: var(--j-fg-2);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     margin-bottom: 0.1rem;
@@ -84,7 +89,7 @@ html.dark .nav-link.active {
 
 .popup-value {
     font-size: 0.875rem;
-    color: #374151;
+    color: var(--j-fg);
 }
 
 /* ===================================================================
@@ -120,8 +125,8 @@ html.dark .nav-link.active {
    grande demais para um numero. Fica fora do painel de tiles, entao nao e
    invertido pelo filtro do tema escuro e precisa das proprias cores. */
 .leaflet-tooltip.rv-contador-ofertas {
-    background: #16a34a;
-    color: #ffffff;
+    background: var(--j-tint);
+    color: var(--j-tint-ink);
     border: 2px solid #ffffff;
     border-radius: 9999px;
     padding: 0 6px;
@@ -137,30 +142,12 @@ html.dark .nav-link.active {
     display: none;
 }
 
-html.dark .leaflet-tooltip.rv-contador-ofertas {
-    border-color: #1f2937;
-}
-
 html.dark .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
 }
 
-/* A atribuição do OpenStreetMap fica fora do painel de tiles, então não
-   é invertida junto — precisa da própria cor, senão vira texto escuro
-   sobre fundo escuro. Ela é obrigatória pela licença: não pode sumir. */
-html.dark .leaflet-control-attribution {
-    background: rgba(17, 24, 39, 0.85);
-    color: #9ca3af;
-}
-
-html.dark .leaflet-control-attribution a {
-    color: #d1d5db;
-}
-
-/* Os botões de zoom também vivem fora do painel de tiles. */
-html.dark .leaflet-bar a,
-html.dark .leaflet-bar a:hover {
-    background-color: #1f2937;
-    color: #e5e7eb;
-    border-bottom-color: #374151;
-}
+/* A atribuição do OpenStreetMap e os botões de zoom ficam fora do painel
+   de tiles, então não são invertidos junto — precisam da própria cor,
+   senão viram texto escuro sobre fundo escuro. Desde o design J eles são
+   pintados pelos tokens, nos dois temas, em css/j-componentes.css. A
+   atribuição é obrigatória pela licença: não pode sumir. */

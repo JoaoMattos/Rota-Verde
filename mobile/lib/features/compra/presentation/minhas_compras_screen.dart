@@ -6,6 +6,7 @@ import '../../../core/api/models/user.dart';
 import '../../../core/app_scope.dart';
 import '../../../core/fila/acao_na_fila.dart';
 import '../../../core/format/brl.dart';
+import '../../../core/format/datas.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
@@ -22,6 +23,7 @@ import 'compra_acoes.dart';
 import 'compra_detalhe_sheet.dart';
 import 'compra_sheets.dart';
 import 'minhas_compras_controller.dart';
+import 'negociacao_sheet.dart';
 
 /// A aba Comprar (módulo 5): o que a pessoa comprou e propôs. Cada card diz em
 /// que etapa está a compra e oferece a ação daquele momento (escolher data,
@@ -138,6 +140,33 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
       anunciadoCentavos: p.anunciadoCentavos,
     );
     if (enviou && mounted) await _c!.carregarPropostas();
+  }
+
+  /// A negociação de uma proposta (RF29). Aceitar a contraproposta leva à
+  /// etapa seguinte, como quando o vendedor aceita uma proposta: a lista de
+  /// compras volta e a escolha da data abre sozinha.
+  Future<void> _abrirNegociacao(Proposta p) async {
+    final c = _c!;
+    final r = await mostrarNegociacao(context, controller: c, proposta: p);
+    if (!mounted) return;
+    switch (r) {
+      case RespostaDaNegociacao.aceitou:
+        showJToast(
+          context,
+          title: 'Contraproposta aceita',
+          text: 'Agora escolha a data da coleta.',
+        );
+        setState(() => _aba = 0);
+        final compra = c.compraDa(p.coletaId);
+        if (compra != null &&
+            etapaDaCompra(compra) == EtapaCompra.escolherData) {
+          await _agir(compra);
+        }
+      case RespostaDaNegociacao.respondeu:
+        await c.carregarPropostas();
+      case RespostaDaNegociacao.nada:
+        break;
+    }
   }
 
   Future<void> _agir(Oferta o) async {
@@ -320,6 +349,8 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
           for (final pr in c.propostas)
             _CartaoDeProposta(
               pr,
+              agora: c.agora,
+              aoAbrir: () => unawaited(_abrirNegociacao(pr)),
               aoNovaRodada: () => unawaited(_novaRodada(pr)),
             ),
         ],
@@ -485,96 +516,138 @@ class _CartaoDeCompra extends StatelessWidget {
   }
 }
 
-/// O card de uma proposta enviada (tela 5.3).
+/// O card de uma proposta enviada (tela 5.3). Com a contraproposta do vendedor
+/// (RF29), mostra o valor dele e, se ainda espera a pessoa, o botão de
+/// responder; tocar no card abre a negociação, com o histórico das rodadas.
 class _CartaoDeProposta extends StatelessWidget {
-  const _CartaoDeProposta(this.proposta, {required this.aoNovaRodada});
+  const _CartaoDeProposta(
+    this.proposta, {
+    required this.agora,
+    required this.aoAbrir,
+    required this.aoNovaRodada,
+  });
 
   final Proposta proposta;
+  final DateTime agora;
+  final VoidCallback aoAbrir;
   final VoidCallback aoNovaRodada;
 
   @override
   Widget build(BuildContext context) {
     final p = context.j;
     final pr = proposta;
+    final contra = pr.contraproposta;
+    final responder = pr.contrapropostaAberta(agora);
+    final prazo = contra?.expiraEm;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: p.card,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                JThumb(
-                  icon: pr.categoria.icone,
-                  kind: pr.categoria.tipo,
-                  small: true,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        pr.titulo,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.callout.copyWith(
-                          color: p.fg,
-                          fontVariations: const [FontVariation('wght', 600)],
-                        ),
-                      ),
-                      Text(
-                        pr.vendedor +
-                            (pr.quantidade == null
-                                ? ''
-                                : ' · ${pr.quantidade}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySmall.copyWith(color: p.fg2),
-                      ),
-                    ],
+      child: JPressable(
+        onTap: aoAbrir,
+        semanticLabel: 'Proposta para ${pr.titulo}, ${pr.status.rotulo}',
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  JThumb(
+                    icon: pr.categoria.icone,
+                    kind: pr.categoria.tipo,
+                    small: true,
                   ),
-                ),
-                const SizedBox(width: 8),
-                JPill(pr.status.rotulo, tone: pr.status.tom),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _Linha('Você propôs', brl(pr.valorCentavos), forte: true),
-            if (pr.anunciadoCentavos != null)
-              _Linha('Anunciado', brl(pr.anunciadoCentavos!)),
-            if (pr.rodada > 1)
-              _Linha('Rodada', '${pr.rodada} de ${Proposta.maximoDeRodadas}'),
-            if (pr.status == StatusProposta.contraProposta)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'O vendedor sugeriu outro valor.',
-                  style: AppTypography.bodySmall.copyWith(color: p.fg2),
-                ),
-              ),
-            if (pr.podeNovaRodada) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'O vendedor recusou este valor. Você pode propor outro.',
-                  style: AppTypography.bodySmall.copyWith(color: p.fg2),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pr.titulo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.callout.copyWith(
+                            color: p.fg,
+                            fontVariations: const [FontVariation('wght', 600)],
+                          ),
+                        ),
+                        Text(
+                          pr.vendedor +
+                              (pr.quantidade == null
+                                  ? ''
+                                  : ' · ${pr.quantidade}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  JPill(pr.status.rotulo, tone: pr.status.tom),
+                ],
               ),
               const SizedBox(height: 10),
-              JButton(
-                'Enviar nova proposta',
-                kind: JButtonKind.tonal,
-                size: JButtonSize.medium,
-                onPressed: aoNovaRodada,
-              ),
+              _Linha('Você propôs', brl(pr.valorCentavos), forte: true),
+              if (pr.anunciadoCentavos != null)
+                _Linha('Anunciado', brl(pr.anunciadoCentavos!)),
+              if (pr.rodada > 1)
+                _Linha('Rodada', '${pr.rodada} de ${pr.maxRodadas}'),
+              if (contra != null) ...[
+                _Linha(
+                  'O vendedor sugeriu',
+                  brl(contra.valorCentavos),
+                  forte: true,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    responder && prazo != null
+                        ? 'O vendedor sugeriu outro valor. Responda até '
+                              '${diaCurto(prazo)} às '
+                              '${hora(prazo.hour, prazo.minute)}.'
+                        : situacaoDaProposta(pr, agora),
+                    style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                  ),
+                ),
+                if (responder) ...[
+                  const SizedBox(height: 10),
+                  JButton(
+                    'Responder ao vendedor',
+                    size: JButtonSize.medium,
+                    onPressed: aoAbrir,
+                  ),
+                ],
+              ] else if (pr.status == StatusProposta.contraProposta)
+                // A lista de antes, sem a contraproposta dentro: só o aviso.
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'O vendedor sugeriu outro valor.',
+                    style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                  ),
+                ),
+              if (pr.podeNovaRodada) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'O vendedor recusou este valor. Você pode propor outro.',
+                    style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                JButton(
+                  'Enviar nova proposta',
+                  kind: JButtonKind.tonal,
+                  size: JButtonSize.medium,
+                  onPressed: aoNovaRodada,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

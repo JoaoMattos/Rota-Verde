@@ -1,5 +1,6 @@
 import '../../../core/ui/feedback.dart';
 import '../../../core/ui/material_visual.dart';
+import 'negociacao.dart';
 
 /// Estado de uma proposta (`NegociacaoStatus` do servidor).
 enum StatusProposta {
@@ -40,11 +41,14 @@ class Proposta {
     this.criadoEm,
     this.coletaStatus,
     this.aceitaProposta = true,
+    this.contraproposta,
+    this.maxRodadas = maximoDeRodadas,
   });
 
   /// Quantas rodadas uma negociação tem, como o servidor impõe
-  /// (`MAX_RODADAS_NEGOCIACAO`). A lista não traz o limite, então o app o
-  /// conhece; se o servidor mudar, a recusa dele aparece na tela.
+  /// (`MAX_RODADAS_NEGOCIACAO`). As listas passaram a trazer o limite
+  /// (`maxRodadas`), e ele vale quando vem; este é o de quando não vem. Se o
+  /// servidor mudar sem avisar, a recusa dele aparece na tela.
   static const maximoDeRodadas = 5;
 
   final int id;
@@ -69,15 +73,37 @@ class Proposta {
   /// O anúncio aceita proposta (não é de preço fixo puro).
   final bool aceitaProposta;
 
+  /// A contraproposta do vendedor a esta proposta (RF29), ou `null`.
+  final RodadaDaNegociacao? contraproposta;
+
+  /// O limite de rodadas que a lista trouxe.
+  final int maxRodadas;
+
   /// A proposta foi recusada e dá para tentar outra: o anúncio continua aberto,
   /// aceita proposta e a negociação ainda não esgotou as rodadas.
   bool get podeNovaRodada =>
       status == StatusProposta.recusada &&
       aceitaProposta &&
       (coletaStatus == 'disponivel' || coletaStatus == 'negociando') &&
-      rodada < maximoDeRodadas;
+      rodada < maxRodadas;
 
-  factory Proposta.fromJson(Map<String, dynamic> json) {
+  /// O vendedor sugeriu outro valor e ele ainda espera a resposta da pessoa.
+  bool contrapropostaAberta(DateTime agora) =>
+      contraproposta?.aberta(agora) ?? false;
+
+  /// Dá para responder à contraproposta com outra proposta: ela está aberta e
+  /// não é a última rodada (na última só cabe aceitar ou recusar).
+  bool podeResponderComNovaProposta(DateTime agora) =>
+      contrapropostaAberta(agora) && contraproposta!.rodada < maxRodadas;
+
+  /// A negociação tem mais de uma rodada: vale mostrar o histórico.
+  bool get temHistorico => rodada > 1 || contraproposta != null;
+
+  /// [maxRodadas] é o limite que a lista trouxe (`maxRodadas`).
+  factory Proposta.fromJson(
+    Map<String, dynamic> json, {
+    int maxRodadas = maximoDeRodadas,
+  }) {
     final coleta = (json['coleta'] as Map?)?.cast<String, dynamic>();
     final materiais = (coleta?['materiais'] as List?) ?? const [];
     final primeiro = materiais.isEmpty
@@ -106,6 +132,11 @@ class Proposta {
           : null,
       coletaStatus: coleta?['status'] as String?,
       aceitaProposta: coleta?['modeloPreco'] != 'fixo',
+      contraproposta: RodadaDaNegociacao.ler(
+        json['contraproposta'],
+        papel: PapelNaNegociacao.vendedor,
+      ),
+      maxRodadas: maxRodadas,
     );
   }
 }

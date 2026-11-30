@@ -20,6 +20,7 @@ import '../../notificacoes/presentation/avisos_controller.dart';
 import '../../notificacoes/presentation/notificacoes_screen.dart';
 import '../../perfil/presentation/perfil_screen.dart';
 import '../../relatorios/presentation/relatorios_screen.dart';
+import '../../transporte/presentation/minha_rota_screen.dart';
 import '../models/modos.dart';
 import '../widgets/navegacao_do_shell.dart';
 import 'configuracoes_screen.dart';
@@ -187,14 +188,28 @@ class MaisScreen extends StatelessWidget {
               JGroup(
                 dividerInset: 58,
                 children: [
-                  if (transportando)
-                    _linha(
-                      context,
-                      'A minha rota',
+                  // A minha rota (RF40): a transportadora a tem na aba Rota,
+                  // ligada aos fretes; quem compra e busca, ou vende e
+                  // entrega, a abre daqui, só para consulta.
+                  JRow(
+                    title: 'A minha rota',
+                    subtitle: 'As paradas do dia, em ordem',
+                    leading: const _IconeColorido(
                       Icons.route_rounded,
                       _IconeCor.azul,
-                      _emBreve('A minha rota', Icons.route_rounded, '#69'),
                     ),
+                    chevron: true,
+                    onTap: () {
+                      final shell = NavegacaoDoShell.maybeOf(context);
+                      if (transportando &&
+                          shell != null &&
+                          shell.temAba(AbaId.rota)) {
+                        shell.irPara(AbaId.rota);
+                        return;
+                      }
+                      _abrir(context, const MinhaRotaScreen());
+                    },
+                  ),
                   _linha(
                     context,
                     'Relatórios',

@@ -89,7 +89,7 @@ Igor Miranda Lio Santos:
 
 | **EU, COMO...** | **QUERO/PRECISO...** | **PARA...** | **Requisito(s) Atendido(s)** |
 |-----------------|-----------------------|-------------|------------------------------|
-| Carlos, Gestor Ambiental | Agendar coletas com dia, hora e tipo de material | Cumprir metas ESG e auditorias ambientais | RF02 (agendar coletas), RF05 (visualizar solicitações), RF11 (histórico) |
+| Carlos, Gestor Ambiental | Agendar coletas com o dia, hora e tipo de material | Cumprir metas ESG e auditorias ambientais | RF02 (agendar coletas), RF05 (visualizar solicitações), RF11 (histórico) |
 | Fernanda, Coordenadora | Gerar relatórios de desempenho da cooperativa | Acompanhar rotas, produtividade e gestão dos cooperados | RF04 (disponibilizar nova coleta), RF07 (atribuir coleta), RF12 (registrar quantidade) |
 | Seu João, Cooperado | Localizar em tempo real cargas disponíveis para coleta | Aumentar eficiência e não perder materiais de valor | RF08 (visualizar lista de coletas), RF09 (detalhes da coleta), RF12 (quantidade coletada) |
 | Administrador | Gerenciar usuários e permissões | Garantir segurança e bom funcionamento do sistema | RF01 (cadastrar usuário), RF03 (editar perfil), RF13 (recuperação de senha) |
