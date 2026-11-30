@@ -10,15 +10,55 @@
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!--
+        LOCALIZACAO (tarefa #75): so a transportadora, e so enquanto ela
+        escolhe compartilhar a posicao durante uma viagem. As duas juntas, em
+        um pedido so: no Android 12 em diante a pessoa pode conceder so a
+        aproximada, e pedir a precisa sozinha nao serviria.
+
+        NAO se declara ACCESS_BACKGROUND_LOCATION de proposito. O
+        compartilhamento comeca com o aplicativo aberto e continua em segundo
+        plano por um servico em primeiro plano, que o plugin geolocator
+        declara e mostra como notificacao fixa: isso dispensa a permissao "o
+        tempo todo", que a Google Play examina com rigor e que pediria mais da
+        pessoa do que a tarefa precisa.
+
+        As duas permissoes de servico em primeiro plano ficam AQUI porque o
+        manifesto do plugin (geolocator_android 5.2.1) so declara o servico,
+        nao as permissoes: no Android 14 em diante, iniciar um servico de
+        localizacao sem FOREGROUND_SERVICE_LOCATION lanca SecurityException.
+        POST_NOTIFICATIONS e o que deixa o Android 13 em diante mostrar o aviso
+        fixo (o sistema pergunta quando o servico cria o canal); sem ela o
+        servico funciona, mas o aviso nao aparece.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+    <!--
+        SEM BACKUP AUTOMATICO (`allowBackup="false"`). O Android copiaria para a
+        nuvem do Google, e restauraria num aparelho novo, os dados do aplicativo:
+        a sessao guardada com seguranca (que la nao abre: o app falha ao
+        restaurar) e a fila de acoes sem sinal, que pode levar a foto de um
+        recebimento. Quem troca de aparelho entra de novo; nada disso viaja.
+
+        Retrato: o desenho e de celular em pe (nenhuma tela foi pensada para o
+        celular deitado), e e o que as lojas testam.
+    -->
     <application
         android:label="Rota Verde"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
+            android:screenOrientation="portrait"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
@@ -41,6 +81,18 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!--
+            CHAVE DO GOOGLE MAPS (Maps SDK for Android). O valor vem do build
+            (`app/build.gradle.kts`, que o le do dart-define
+            GOOGLE_MAPS_KEY_ANDROID); a chave NUNCA e escrita aqui. Vazia, o
+            aplicativo usa o mapa desenhado e nao abre o Maps SDK. Restrinja a
+            chave no console da Google ao pacote br.com.rotaverde.rota_verde, a
+            impressao digital SHA-1 da chave de assinatura e ao Maps SDK for
+            Android: ver mobile/docs/mapa-do-google.md.
+        -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${chaveDoMapa}" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

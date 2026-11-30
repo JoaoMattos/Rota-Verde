@@ -27,34 +27,53 @@ class AuthRepository {
   Future<User> login({required String email, required String password}) =>
       _authenticate(() => api.login(email: email, password: password));
 
+  /// Cria a conta. [roles] são os perfis de atuação (a API aceita vários);
+  /// `admin` nunca é pedido no cadastro, e quem tentar mandá-lo recebe erro
+  /// aqui mesmo, antes de chegar ao servidor.
   Future<User> register({
     required String name,
     required String email,
     required String password,
-    required UserRole role,
+    required List<UserRole> roles,
     required String address,
     required String postalCode,
     required String number,
     required String userType,
-  }) => _authenticate(
-    () => api.register({
-      'nomeCompleto': name,
-      'email': email,
-      'password': password,
-      'endereco': address,
-      'cep': postalCode,
-      'numero': number,
-      'userType': userType,
-      'perfis': [
-        switch (role) {
-          UserRole.gerador => 'geradora',
-          UserRole.comprador => 'compradora',
-          UserRole.transportadora => 'transportadora',
-          UserRole.cooperativa => 'cooperativa',
-        },
-      ],
-    }),
-  );
+    String? cpf,
+    String? cnpj,
+    String? razaoSocial,
+  }) {
+    if (roles.isEmpty) {
+      throw const ApiException('Escolha pelo menos um papel.');
+    }
+    return _authenticate(
+      () => api.register({
+        'nomeCompleto': name,
+        'email': email,
+        'password': password,
+        'endereco': address,
+        'cep': postalCode,
+        'numero': number,
+        'userType': userType,
+        if (cpf != null && cpf.isNotEmpty) 'cpf': cpf,
+        if (cnpj != null && cnpj.isNotEmpty) 'cnpj': cnpj,
+        if (razaoSocial != null && razaoSocial.isNotEmpty)
+          'razaoSocial': razaoSocial,
+        'perfis': [
+          for (final role in roles.toSet())
+            switch (role) {
+              UserRole.gerador => 'geradora',
+              UserRole.comprador => 'compradora',
+              UserRole.transportadora => 'transportadora',
+              UserRole.cooperativa => 'cooperativa',
+              UserRole.admin => throw const ApiException(
+                'O papel de administrador não é pedido no cadastro.',
+              ),
+            },
+        ],
+      }),
+    );
+  }
 
   Future<User> _authenticate(Future<AuthResult> Function() request) async {
     final generation = ++_generation;
@@ -81,6 +100,17 @@ class AuthRepository {
       if (generation == _generation) await clearSession();
       rethrow;
     }
+  }
+
+  /// Guarda no aparelho a conta que acabou de ser editada (nome e endereço),
+  /// para a próxima abertura do aplicativo já mostrar os dados novos. Só vale
+  /// se a sessão não mudou desde [generation] (um logout no meio descarta).
+  Future<void> guardarUsuario(User user) {
+    final generation = _generation;
+    return _serialize(() async {
+      _checkGeneration(generation);
+      await storage.saveUser(user);
+    });
   }
 
   void _checkGeneration(int generation) {

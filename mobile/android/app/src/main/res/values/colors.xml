@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- O verde da marca (JPalette.tint, #0E7A44): o fundo do ícone adaptativo e
+         da tela de abertura. Mudar a marca é mudar aqui e rodar de novo
+         `tool/gerar_identidade.dart`. -->
+    <color name="ic_launcher_background">#0E7A44</color>
+    <color name="launch_background">#0E7A44</color>
+</resources>

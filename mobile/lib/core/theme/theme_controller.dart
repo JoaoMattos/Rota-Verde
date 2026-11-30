@@ -39,12 +39,27 @@ class ThemeController extends ChangeNotifier {
     await preferencias.setString(chavePreferencia, _toString(mode));
   }
 
+  /// A pessoa já escolheu um tema neste aparelho (e não é só o padrão).
+  Future<bool> temEscolhaSalva() async {
+    final preferencias = await SharedPreferences.getInstance();
+    return preferencias.getString(chavePreferencia) != null;
+  }
+
+  /// O tema como o servidor o guarda em `aparencia.tema`: `claro`, `escuro` ou
+  /// `sistema`.
+  static String paraServidor(ThemeMode mode) => switch (mode) {
+    ThemeMode.light => 'claro',
+    ThemeMode.dark => 'escuro',
+    ThemeMode.system => 'sistema',
+  };
+
+  /// O tema de um valor do servidor, ou `null` se não for um dos três.
+  static ThemeMode? doServidor(Object? valor) =>
+      valor is String ? _fromString(valor) : null;
+
   /// Aplica a preferência de tema vinda de `GET /preferencias`, para quem
-  /// está autenticado.
-  ///
-  /// Ainda não há uma tela de preferências que chame isto — fica pronto para
-  /// quando essa integração chegar, sem precisar mexer neste controlador de
-  /// novo: basta repassar o campo de tema devolvido pela API.
+  /// está autenticado. Aceita os valores do servidor (`claro`, `escuro`,
+  /// `sistema`) e os nomes em inglês que o aparelho guarda.
   Future<void> syncWithRemotePreferences(String? remoteTheme) async {
     final modo = _fromString(remoteTheme);
     if (modo == null) return;
@@ -54,10 +69,13 @@ class ThemeController extends ChangeNotifier {
   static ThemeMode? _fromString(String? valor) {
     switch (valor) {
       case 'light':
+      case 'claro':
         return ThemeMode.light;
       case 'dark':
+      case 'escuro':
         return ThemeMode.dark;
       case 'system':
+      case 'sistema':
         return ThemeMode.system;
       default:
         return null;

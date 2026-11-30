@@ -1,9 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'app_colors.dart';
-import 'app_radius.dart';
-import 'app_typography.dart';
 
-/// O tema, em Material 3, nos dois modos.
+import 'app_typography.dart';
+import 'j_palette.dart';
+
+/// O tema, em Material 3, nos dois modos, com o visual da direção J (Mapas).
 ///
 /// ## ESTE ARQUIVO É O ÚNICO QUE DECIDE COR DE TEXTO
 ///
@@ -13,9 +14,12 @@ import 'app_typography.dart';
 /// nenhuma condição.
 ///
 /// O caminho contrário — cor dentro do token, tela aplicando o token direto —
-/// foi o que produziu texto invisível no escuro na primeira versão deste
+/// foi o que produziu texto invisível no escuro na primeira versão do
 /// esqueleto, e o que custou uma rodada inteira de correção na web em
 /// 20/09/2026.
+///
+/// A paleta completa (cinzas, vidro, estados) mora em [JPalette], anexada ao
+/// tema como extensão: `context.j.card`, `context.j.tint`…
 class AppTheme {
   AppTheme._();
 
@@ -40,95 +44,81 @@ class AppTheme {
     );
   }
 
-  static ThemeData get lightTheme {
+  static ThemeData _build(JPalette p, Brightness brightness) {
+    final esquema =
+        ColorScheme.fromSeed(
+          seedColor: p.tint,
+          brightness: brightness,
+        ).copyWith(
+          primary: p.tint,
+          onPrimary: p.tintInk,
+          primaryContainer: Color.alphaBlend(p.tintBg, p.card),
+          onPrimaryContainer: p.tint,
+          secondary: p.blue,
+          onSecondary: p.card,
+          secondaryContainer: Color.alphaBlend(p.blueBg, p.card),
+          onSecondaryContainer: p.blue,
+          surface: p.card,
+          onSurface: p.fg,
+          onSurfaceVariant: p.fg2,
+          surfaceContainer: p.card,
+          surfaceContainerHighest: p.fill,
+          outline: p.fg3,
+          outlineVariant: p.sep,
+          error: p.bad,
+          onError: p.card,
+          errorContainer: Color.alphaBlend(p.badBg, p.card),
+          onErrorContainer: p.bad,
+        );
+
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
-      primaryColor: AppColors.primary,
-      scaffoldBackgroundColor: AppColors.background,
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.primary,
-        onPrimary: Colors.white,
-        primaryContainer: AppColors.primaryBackground,
-        onPrimaryContainer: AppColors.primaryDark,
-        secondary: AppColors.secondary,
-        onSecondary: Colors.white,
-        secondaryContainer: AppColors.secondaryLight,
-        onSecondaryContainer: AppColors.secondaryDark,
-        surface: AppColors.surface,
-        onSurface: AppColors.textPrimary,
-        error: AppColors.error,
-        onError: Colors.white,
+      brightness: brightness,
+      fontFamily: AppTypography.family,
+      primaryColor: p.tint,
+      scaffoldBackgroundColor: p.bg,
+      canvasColor: p.bg,
+      colorScheme: esquema,
+      extensions: [p],
+      textTheme: _textTheme(corPrincipal: p.fg, corSuave: p.fg2),
+      // Sem ondulação do Material: o desenho é de iOS, o toque só muda a cor.
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: p.fill,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+        },
       ),
-      textTheme: _textTheme(
-        corPrincipal: AppColors.textPrimary,
-        corSuave: AppColors.textMuted,
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.textPrimary,
+      appBarTheme: AppBarTheme(
+        backgroundColor: p.bg,
+        foregroundColor: p.fg,
         elevation: 0,
-        centerTitle: false,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
       ),
-      cardTheme: const CardThemeData(
-        color: AppColors.surface,
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
-        margin: EdgeInsets.zero,
+      dividerTheme: DividerThemeData(color: p.sep, thickness: 1, space: 1),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: p.tint,
+        linearTrackColor: p.fill,
       ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.border,
-        thickness: 1,
-        space: 1,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: p.tint,
+        selectionColor: p.tintBg,
+        selectionHandleColor: p.tint,
+      ),
+      cupertinoOverrideTheme: CupertinoThemeData(
+        brightness: brightness,
+        primaryColor: p.tint,
       ),
     );
   }
 
-  static ThemeData get darkTheme {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      primaryColor: AppColors.primary,
-      scaffoldBackgroundColor: AppColors.backgroundDark,
-      colorScheme: const ColorScheme.dark(
-        primary: AppColors.primary,
-        onPrimary: Colors.white,
-        // Os contêineres também faltavam no escuro: sem eles, um
-        // `primaryContainer` cai no padrão do Material e destoa do resto.
-        primaryContainer: AppColors.primaryDarkContainer,
-        onPrimaryContainer: AppColors.primaryLight,
-        secondary: AppColors.secondary,
-        onSecondary: Colors.white,
-        secondaryContainer: AppColors.secondaryDarkContainer,
-        onSecondaryContainer: AppColors.secondaryLight,
-        surface: AppColors.surfaceDark,
-        onSurface: AppColors.textLight,
-        error: AppColors.error,
-        onError: Colors.white,
-      ),
-      textTheme: _textTheme(
-        corPrincipal: AppColors.textLight,
-        corSuave: AppColors.textMutedDark,
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surfaceDark,
-        foregroundColor: AppColors.textLight,
-        elevation: 0,
-        centerTitle: false,
-        scrolledUnderElevation: 1,
-      ),
-      cardTheme: const CardThemeData(
-        color: AppColors.surfaceDark,
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
-        margin: EdgeInsets.zero,
-      ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.borderDarkMode,
-        thickness: 1,
-        space: 1,
-      ),
-    );
-  }
+  static ThemeData get lightTheme => _build(JPalette.light, Brightness.light);
+
+  static ThemeData get darkTheme => _build(JPalette.dark, Brightness.dark);
 }

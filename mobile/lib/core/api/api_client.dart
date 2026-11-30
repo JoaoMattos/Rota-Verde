@@ -53,24 +53,55 @@ class ApiClient {
   FutureOr<void> Function()? onUnauthorized;
   Future<void>? _unauthorizedInFlight;
 
-  Future<dynamic> get(String path, {Map<String, Object?>? query}) =>
-      request('GET', path, query: query);
-  Future<dynamic> post(String path, {Object? body}) =>
-      request('POST', path, body: body);
-  Future<dynamic> patch(String path, {Object? body}) =>
-      request('PATCH', path, body: body);
+  /// Quem quer saber se o servidor está ao alcance: chamado quando uma
+  /// requisição **não chegou** ao servidor (sem rede, sem resposta no prazo) e
+  /// quando **qualquer** resposta chegou (um 4xx prova que ele está de pé). É
+  /// assim, e não por um plugin de rede, que o app sabe que está "sem
+  /// conexão": o que importa é conseguir falar com a API, não ter Wi-Fi.
+  void Function()? aoFalharRede;
+  void Function()? aoResponder;
+
+  /// O endereço da API, sem a barra final (a fila guarda por servidor o que o
+  /// `GET /health` anunciou).
+  String get baseUrl => _baseUrl;
+
+  /// [decodeMoney] `false` devolve o JSON como veio, **sem** o `MoneyCodec`.
+  /// É o que o painel de administração usa: as respostas dele misturam campos
+  /// de dinheiro que o codec converteria (`valorMaterial`) com somas e médias
+  /// que ele não reconhece, e um valor com mais de duas casas (uma soma de
+  /// ponto flutuante) faria o codec recusar a resposta inteira.
+  Future<dynamic> get(
+    String path, {
+    Map<String, Object?>? query,
+    bool decodeMoney = true,
+  }) => request('GET', path, query: query, decodeMoney: decodeMoney);
+  Future<dynamic> post(String path, {Object? body, bool decodeMoney = true}) =>
+      request('POST', path, body: body, decodeMoney: decodeMoney);
+  Future<dynamic> patch(String path, {Object? body, bool decodeMoney = true}) =>
+      request('PATCH', path, body: body, decodeMoney: decodeMoney);
   Future<dynamic> delete(String path) => request('DELETE', path);
 
+  /// [headers] são cabeçalhos a mais (a fila de ações manda `Idempotency-Key`);
+  /// não substituem `Authorization`, `Accept` nem `Content-Type`.
   Future<dynamic> request(
     String method,
     String path, {
     Object? body,
     Map<String, Object?>? query,
+    bool decodeMoney = true,
+    Map<String, String>? headers,
   }) async {
-    final response = await _send(method, path, body: body, query: query);
+    final response = await _send(
+      method,
+      path,
+      body: body,
+      query: query,
+      headers: headers,
+    );
     if (response.bodyBytes.isEmpty) return null;
     try {
-      return MoneyCodec.decode(jsonDecode(utf8.decode(response.bodyBytes)));
+      final json = jsonDecode(utf8.decode(response.bodyBytes));
+      return decodeMoney ? MoneyCodec.decode(json) : json;
     } on FormatException {
       throw ApiException(
         'Resposta inválida recebida da API.',
@@ -79,14 +110,17 @@ class ApiClient {
     }
   }
 
-  Future<Uint8List> download(String path) async =>
-      (await _send('GET', path)).bodyBytes;
+  Future<Uint8List> download(
+    String path, {
+    Map<String, Object?>? query,
+  }) async => (await _send('GET', path, query: query)).bodyBytes;
 
   Future<http.Response> _send(
     String method,
     String path, {
     Object? body,
     Map<String, Object?>? query,
+    Map<String, String>? headers,
   }) async {
     // Apenas caminhos relativos: o token nunca é enviado a outro domínio.
     final relative = Uri.parse(path);
@@ -99,7 +133,12 @@ class ApiClient {
         'Use um caminho relativo da API.',
       );
     }
-    await _ensureAwake();
+    try {
+      await _ensureAwake();
+    } on NetworkException {
+      aoFalharRede?.call();
+      rethrow;
+    }
     var uri = Uri.parse('$_baseUrl/${path.replaceFirst(RegExp(r'^/+'), '')}');
     if (query != null) {
       uri = uri.replace(
@@ -116,6 +155,7 @@ class ApiClient {
       uri,
       abortTrigger: abort.future,
     )..followRedirects = false;
+    if (headers != null) request.headers.addAll(headers);
     request.headers['Accept'] = 'application/json';
     final currentToken = token;
     if (currentToken != null && currentToken.isNotEmpty) {
@@ -133,16 +173,19 @@ class ApiClient {
           .timeout(timeout);
     } on TimeoutException {
       abort.complete();
+      aoFalharRede?.call();
       throw NetworkException(
         'A API não respondeu em ${timeout.inSeconds} segundos. Verifique sua conexão e tente novamente.',
       );
     } on http.ClientException {
+      aoFalharRede?.call();
       throw const NetworkException(
         'Não foi possível conectar à API. Verifique sua conexão e tente novamente.',
       );
     }
     // Qualquer resposta, inclusive 4xx, prova que o servidor esta de pe.
     _lastContact = _now();
+    aoResponder?.call();
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response;
     }
@@ -230,6 +273,7 @@ class ApiClient {
             );
           }
           _lastContact = _now();
+          aoResponder?.call();
           return;
         } on TimeoutException {
           abort.complete();

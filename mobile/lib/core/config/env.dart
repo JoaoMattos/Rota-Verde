@@ -114,6 +114,26 @@ class AppConfig {
     _envBruto,
   );
 
+  /// A versão do aplicativo que as telas mostram (Mais, Sobre o app). Segue o
+  /// `version` do `pubspec.yaml`; um build de loja a define com
+  /// `--dart-define=APP_VERSION=1.0.0`, junto com `--build-name`.
+  static const String versao = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.0.0',
+  );
+
+  /// O e-mail da equipe: suporte, pedido de exclusão de conta e denúncias.
+  static const String emailDeContato = 'contato@rotaverde.com.br';
+
+  /// Os endereços públicos dos textos jurídicos e da página do aplicativo na
+  /// loja. **Só valem se forem definidos** no build
+  /// (`--dart-define=URL_TERMOS=https://…`, `URL_POLITICA` e `URL_LOJA`):
+  /// vazios, as telas dizem a verdade (os textos ainda não foram publicados)
+  /// em vez de abrir uma página que não existe.
+  static const String urlDosTermos = String.fromEnvironment('URL_TERMOS');
+  static const String urlDaPolitica = String.fromEnvironment('URL_POLITICA');
+  static const String urlDaLoja = String.fromEnvironment('URL_LOJA');
+
   /// Força a leitura do `--dart-define` no início do processo.
   ///
   /// `currentEnvironment` é `static final`, ou seja, preguiçoso: sem esta
