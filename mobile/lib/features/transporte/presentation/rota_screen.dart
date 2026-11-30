@@ -11,6 +11,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
 import '../../../core/ui/buttons.dart';
 import '../../../core/ui/feedback.dart';
+import '../../../core/ui/fields.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../../compra/presentation/minhas_compras_controller.dart'
@@ -20,11 +21,20 @@ import '../../shell/widgets/navegacao_do_shell.dart';
 import '../data/parada.dart';
 import 'parada_sheet.dart';
 import 'rota_controller.dart';
+import 'rota_do_dia_controller.dart';
+import 'rota_do_dia_view.dart';
 import 'transporte_widgets.dart';
 
-/// A aba Rota: as viagens que a transportadora aceitou, na ordem em que fazê-las
-/// (telas 7.7 e 7.12). Quem está em andamento vem primeiro; depois as por fazer,
-/// pela data marcada; por último as encerradas.
+/// A aba Rota, em duas partes:
+///
+/// - **Rota do dia** (RF40, a que abre): as paradas de um dia, numeradas na
+///   ordem em que o servidor as montou (`GET /rota/minha`), com horário,
+///   endereço e contato. Cada parada é ligada ao frete aceito pela coleta, e
+///   tocar nela abre a viagem: iniciar (com a fila sem sinal), a posição da
+///   carga, o contato e o repasse continuam onde estavam;
+/// - **Todas as viagens** (telas 7.7 e 7.12): os fretes aceitos de qualquer
+///   dia. Quem está em andamento vem primeiro; depois as por fazer, pela data
+///   marcada; por último as encerradas.
 ///
 /// Mostra no ícone da aba quantas viagens estão em aberto, e atualiza sozinha a
 /// cada [atualizarACada], puxando para baixo e ao voltar para a aba.
@@ -50,10 +60,14 @@ class RotaScreen extends StatefulWidget {
 
 class _RotaScreenState extends State<RotaScreen> {
   RotaController? _c;
+  RotaDoDiaController? _dia;
   Timer? _timer;
   NavegacaoDoShell? _shell;
   int _seloPublicado = 0;
   bool _ativa = true;
+
+  /// 0: a rota do dia; 1: todas as viagens.
+  int _aba = 0;
 
   /// Publica no ícone da aba quantas viagens estão em aberto.
   void _publicarSelo() {
@@ -81,39 +95,46 @@ class _RotaScreenState extends State<RotaScreen> {
         fila: s.fila,
         agora: widget.agora,
       )..addListener(_publicarSelo);
+      _dia = RotaDoDiaController(rota: s.rota, agora: widget.agora);
       unawaited(_c!.carregar());
+      unawaited(_dia!.carregar());
       final intervalo = widget.atualizarACada;
       if (intervalo != null) {
         _timer = Timer.periodic(intervalo, (_) {
           // A aba escondida (outra aba da barra) não precisa buscar nada.
           if (!mounted || !_ativa) return;
-          unawaited(_c!.carregar(silencioso: true));
+          unawaited(_atualizar());
         });
       }
       return;
     }
     // Voltou para esta aba: lê de novo (acabou de aceitar um frete, talvez).
-    if (voltou) unawaited(_c!.carregar(silencioso: true));
+    if (voltou) unawaited(_atualizar());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     _c?.dispose();
+    _dia?.dispose();
     super.dispose();
   }
 
-  Future<void> _atualizar() => _c!.carregar(silencioso: true);
+  Future<void> _atualizar() => Future.wait([
+    _c!.carregar(silencioso: true),
+    _dia!.carregar(silencioso: true),
+  ]);
 
   Future<void> _abrir(ParadaDaRota p) async {
     final mudou = await mostrarParada(context, controller: _c!, parada: p);
-    if (mudou && mounted) await _c!.carregar(silencioso: true);
+    if (mudou && mounted) await _atualizar();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.j;
     final c = _c!;
+    final dia = _dia!;
     return ColoredBox(
       color: p.bg,
       child: SafeArea(
@@ -123,14 +144,64 @@ class _RotaScreenState extends State<RotaScreen> {
           children: [
             const SizedBox(height: 8),
             const JLargeTitle('Rota'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: JSegmented(
+                labels: const ['Rota do dia', 'Todas as viagens'],
+                index: _aba,
+                onChanged: (i) => setState(() => _aba = i),
+              ),
+            ),
+            const SizedBox(height: 4),
             Expanded(
               child: ListenableBuilder(
-                listenable: c,
-                builder: (context, _) => _conteudo(c),
+                listenable: Listenable.merge([c, dia]),
+                builder: (context, _) =>
+                    _aba == 0 ? _rotaDoDia(c, dia) : _conteudo(c),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// A rota do dia, com cada parada ligada ao frete aceito da coleta.
+  ///
+  /// O servidor só monta as paradas do dia escolhido. As viagens em aberto de
+  /// outros dias (a que começou ontem e ainda está a caminho, o frete que
+  /// acabou de ser aceito para a semana que vem) vêm embaixo, nos cards de
+  /// sempre: nenhuma viagem por fazer some da aba por causa do dia.
+  Widget _rotaDoDia(RotaController c, RotaDoDiaController dia) {
+    final noDia = {for (final pd in dia.paradas) pd.coletaId};
+    final outrosDias = dia.estado == EstadoDaLista.carregando
+        ? const <ParadaDaRota>[]
+        : [
+            ...c.emAndamento,
+            ...c.aFazer,
+          ].where((v) => !noDia.contains(v.coletaId)).toList();
+    return _atualizavel(
+      ParadasDoDia(
+        controller: dia,
+        viagemDe: (coletaId) {
+          for (final v in c.paradas) {
+            if (v.coletaId == coletaId) return v;
+          }
+          return null;
+        },
+        aoAbrirViagem: (v) => unawaited(_abrir(v)),
+        aoVerFretes: _shell == null ? null : () => _shell?.irPara(AbaId.fretes),
+        rodape: [
+          if (outrosDias.isNotEmpty) ...[
+            const SecaoDaLista('Viagens em aberto de outros dias'),
+            for (final v in outrosDias)
+              _CartaoDaParada(
+                parada: v,
+                agora: c.agora,
+                aoAbrir: () => unawaited(_abrir(v)),
+              ),
+          ],
+        ],
       ),
     );
   }

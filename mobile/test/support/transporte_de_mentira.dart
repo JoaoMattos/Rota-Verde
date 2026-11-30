@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
+import 'package:rota_verde/core/device/abridor_de_links.dart';
 import 'package:rota_verde/core/device/localizacao.dart';
 import 'package:rota_verde/core/fila/armazenamento_da_fila.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
@@ -173,19 +174,78 @@ Future<void> abrirFretes(
   );
 }
 
+/// Uma parada como `GET /rota/minha` a devolve.
+Map<String, dynamic> paradaDoDia(
+  int ordem, {
+  int coletaId = 11,
+  String tipo = 'retirada',
+  String papel = 'transportadora',
+  String status = 'agendada',
+  String endereco = 'Rua Barão de Jaguara, 215, Cambuí',
+  String inicio = '09:00',
+  String? fim = '11:00',
+  List<String> materiais = const ['Aparas de PEAD'],
+  String? quantidade = 'Aprox. 1.200 kg',
+  Map<String, dynamic>? contato = const {
+    'papel': 'vendedor',
+    'nome': 'Paulo Lima',
+    'empresa': 'Plasmar Embalagens',
+    'telefone': '(19) 99999-0000',
+    'email': 'vendas@plasmar.example',
+  },
+  double? distancia,
+}) => {
+  'ordem': ordem,
+  'chave': 'coleta-$coletaId-$tipo',
+  'coletaId': coletaId,
+  'tipo': tipo,
+  'papel': papel,
+  'tipoLogistica': 'terceirizada',
+  'status': status,
+  'endereco': endereco,
+  'latitude': -22.9056,
+  'longitude': -47.0608,
+  'janela': {'horaInicio': inicio, 'horaFim': fim},
+  'materiais': materiais,
+  'quantidadeEstimada': quantidade,
+  'contato': contato,
+  'distanciaDaAnteriorKm': distancia,
+};
+
+/// A resposta de `GET /rota/minha` para [dia] (AAAA-MM-DD).
+Map<String, dynamic> rotaDoDia(
+  List<Map<String, dynamic>> paradas, {
+  String dia = '2026-10-25',
+}) => {
+  'dia': dia,
+  'fusoHorario': 'America/Sao_Paulo',
+  'total': paradas.length,
+  'paradas': paradas,
+};
+
 /// Abre a aba Rota com [propostas] (`minhas-propostas`) no servidor de mentira.
+///
+/// A aba abre na rota do dia (RF40); [rota] é a resposta de `GET /rota/minha`
+/// (sem ela, um dia sem paradas, a menos que o teste já tenha registrado a
+/// rota e passe [registrarRota] falso). Com [todasAsViagens], o teste segue na
+/// parte "Todas as viagens", a lista de fretes de qualquer dia.
 Future<void> abrirRota(
   WidgetTester tester,
   ServidorDeMentira servidor, {
   List<Map<String, dynamic>>? propostas,
+  Map<String, dynamic>? rota,
+  bool registrarRota = true,
+  bool todasAsViagens = true,
   void Function(AbaId aba)? irPara,
   void Function(AbaId aba, int quantidade)? definirSelo,
   Localizacao? localizacao,
   ArmazenamentoDaFila? armazenamento,
+  AbridorDeLinks? abridor,
 }) async {
   if (propostas != null) {
     servidor.json('GET transporte/minhas-propostas', {'data': propostas});
   }
+  if (registrarRota) servidor.json('GET rota/minha', rota ?? rotaDoDia([]));
   await _montar(
     tester,
     servidor,
@@ -193,6 +253,7 @@ Future<void> abrirRota(
     definirSelo: definirSelo,
     localizacao: localizacao,
     armazenamento: armazenamento,
+    abridor: abridor,
     tela: RotaScreen(
       usuario: usuarioTransportadora,
       atualizarACada: null,
@@ -200,6 +261,10 @@ Future<void> abrirRota(
       agora: () => DateTime(2026, 10, 25, 10),
     ),
   );
+  if (todasAsViagens) {
+    await tester.tap(find.text('Todas as viagens'));
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> _montar(
@@ -210,6 +275,7 @@ Future<void> _montar(
   void Function(AbaId aba, int quantidade)? definirSelo,
   Localizacao? localizacao,
   ArmazenamentoDaFila? armazenamento,
+  AbridorDeLinks? abridor,
 }) async {
   usarTelaDeCelular(tester);
   final h = await AppHarness.criar(entrar: false);
@@ -224,6 +290,7 @@ Future<void> _montar(
     // Nenhum teste de tela toca o GPS nem o disco de verdade.
     localizacao: localizacao ?? LocalizacaoDeMentira(),
     armazenamentoDaFila: armazenamento ?? ArmazenamentoEmMemoria(),
+    abridorDeLinks: abridor ?? AbridorDeMentira(),
   );
   addTearDown(servicos.gerenteDePosicao.dispose);
   await tester.pumpWidget(

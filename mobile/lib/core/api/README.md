@@ -60,6 +60,53 @@ está disponível.
 NF-e/MTR são filtrados pela propriedade `tipo` da listagem `/documentos/:coletaId`;
 `downloadDocumento` usa o PDF por documento. Contrapropostas usam `negociacaoPaiId`.
 
+## Rotas novas e alteradas em 30/11/2026
+
+Contrato combinado com a API que está sendo escrita no mesmo ramo
+(`feat/requisitos-do-tcc`). O app só lê e manda o que está aqui; nenhuma conta
+de dinheiro é feita nele.
+
+**Negociação em rodadas (RF29), `ComprasApi`:**
+
+- `POST /compras/:coletaId/proposta` (`contrapropor`, `criarProposta`): o mesmo
+  corpo `{ valorProposto, justificativa?, negociacaoPaiId? }`. Com
+  `negociacaoPaiId`, é a **contraproposta** do vendedor (pai = proposta
+  pendente de um comprador) ou a **nova proposta** do comprador (pai =
+  contraproposta pendente do vendedor, ou proposta dele recusada). A rodada
+  respondida vira `contra_proposta`. Máximo de 5 rodadas por cadeia; erros em
+  400/403/404 chegam como `ApiException` e a tela mostra a mensagem.
+- `PATCH /compras/negociacao/:id/aceitar` e `/recusar`: respondidos pela parte
+  que **não** propôs. O comprador aceitar a contraproposta tem o mesmo efeito
+  de o vendedor aceitar uma proposta (segue para escolher a data).
+- `GET /compras/minhas-propostas` e `GET /compras/propostas-recebidas`:
+  `{ data, maxRodadas }`; cada item traz `contraproposta` (`null` ou
+  `{ id, rodada, valorProposto, justificativa, status, expiraEm, criadoEm,
+  respondidaEm }`). As contrapropostas do vendedor não vêm como itens soltos.
+- **Nova** `GET /compras/negociacao/:id/rodadas` (`rodadas`): `{ negociacaoId,
+  coletaId, compradorId, vendedorId, maxRodadas, rodadaAtual, rodadas[],
+  pendente, podeResponder, podeContrapropor }`. `valorProposto` de `rodadas[]`
+  e de `pendente` passa pelo codec como os outros.
+
+**Quem faz o transporte, `ColetasApi` e `ComprasApi`:**
+
+- `GET /coletas` e `GET /coletas/:id`: cada coleta ganha `modosTransporte`
+  (`terceiro`, `comprador`, `vendedor`) e `previaFechamento` (`null` ou
+  `{ retirada, entrega_gerador, terceirizada }`, cada uma com `valorMaterial`,
+  `freteCobrado`, `comissaoComprador`, `totalComprador` em reais). O codec
+  converte os campos aninhados, que já estavam na lista.
+- `POST /coletas`: sem mudança de forma; as janelas vão com uma das três listas
+  exatas de `tiposLogistica` (`['terceirizada']`, `['retirada',
+  'terceirizada']`, `['entrega_gerador']`).
+- `POST /compras/:id/agendar` e `PATCH /compras/:id/logistica`: 400 quando a
+  modalidade não pertence à janela; o app só oferece as da janela.
+
+**A Minha Rota (RF40), `RotaApi`:**
+
+- **Nova** `GET /rota/minha?dia=AAAA-MM-DD` (`minha(dia:)`): `{ dia,
+  fusoHorario, total, paradas[] }`, paradas já em ordem. Sem `dia`, o servidor
+  usa hoje em America/Sao_Paulo; o app sempre manda o dia (o de hoje em São
+  Paulo, UTC−3). Não tem campo de dinheiro.
+
 O backend também pode incluir `empresa` em `roles`. O enum exigido pelo card
 reconhece `gerador`, `comprador`, `transportadora` e `cooperativa`: qualquer outro papel,
 assim como lista ausente/vazia, provoca `UnknownRoleException`. Nunca há fallback
@@ -68,6 +115,6 @@ para gerador. Listas JSON serializadas pelo Prisma são aceitas.
 ## Verificação
 
 Testes em `test/core/api/` cobrem transporte, autenticação, erros, despertar,
-timeout, dinheiro, contrato da API, papéis, contrapropostas, Pix e download
-sem rede real. Execute `flutter test test/core/api/` e `flutter analyze` em
+timeout, dinheiro, contrato da API, papéis, contrapropostas, rodadas, prévia do
+fechamento, rota do dia, Pix e download sem rede real. Execute `flutter test test/core/api/` e `flutter analyze` em
 `mobile/`. O teste de contrato requer o checkout completo do monorepo.

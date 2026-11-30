@@ -7,6 +7,7 @@ import 'package:rota_verde/core/api/endpoints/coletas_api.dart';
 import 'package:rota_verde/core/api/endpoints/frete_api.dart';
 import 'package:rota_verde/core/cep/cep_service.dart';
 import 'package:rota_verde/core/ui/material_visual.dart';
+import 'package:rota_verde/features/mapa/data/modo_de_transporte.dart';
 import 'package:rota_verde/features/mapa/data/oferta.dart';
 import 'package:rota_verde/features/vender/data/cadastro.dart';
 import 'package:rota_verde/features/vender/presentation/cadastro_controller.dart';
@@ -104,7 +105,7 @@ void main() {
         dia: DateTime(2026, 10, 29),
         inicio: 9 * 60,
         fim: 11 * 60,
-        tipos: {Modalidade.retirada, Modalidade.terceirizada},
+        modo: ModoDeTransporte.comprador,
       ),
     );
   }
@@ -165,32 +166,127 @@ void main() {
       expect(c.problemaDa(EtapaDoCadastro.preco), isNull);
     });
 
-    test(
-      'disponibilidade pede horário e ao menos uma modalidade em cada um',
-      () {
-        final c = criar();
-        expect(
-          c.problemaDa(EtapaDoCadastro.disponibilidade),
-          'Adicione pelo menos um horário.',
-        );
+    test('disponibilidade pede ao menos um horário, cada um com um modo', () {
+      final c = criar();
+      expect(
+        c.problemaDa(EtapaDoCadastro.disponibilidade),
+        'Adicione pelo menos um horário.',
+      );
 
-        c.adicionarJanela(
+      c.adicionarJanela(
+        JanelaDoCadastro(
+          dia: DateTime(2026, 10, 29),
+          inicio: 540,
+          fim: 660,
+          modo: ModoDeTransporte.vendedor,
+        ),
+      );
+      expect(c.problemaDa(EtapaDoCadastro.disponibilidade), isNull);
+    });
+
+    group('quem faz o transporte', () {
+      JanelaDoCadastro janela(ModoDeTransporte modo, {int dia = 29}) =>
           JanelaDoCadastro(
-            dia: DateTime(2026, 10, 29),
+            dia: DateTime(2026, 10, dia),
             inicio: 540,
             fim: 660,
-            tipos: {Modalidade.retirada},
-          ),
-        );
-        expect(c.problemaDa(EtapaDoCadastro.disponibilidade), isNull);
+            modo: modo,
+          );
 
-        c.alternarModalidade(0, Modalidade.retirada);
-        expect(
-          c.problemaDa(EtapaDoCadastro.disponibilidade),
-          contains('tipo de logística'),
-        );
-      },
-    );
+      test('o horário novo começa com a escolha do anterior', () {
+        final c = criar();
+        expect(c.modoParaNovaJanela, isNull);
+
+        c.adicionarJanela(janela(ModoDeTransporte.terceiro));
+        expect(c.modoParaNovaJanela, ModoDeTransporte.terceiro);
+
+        // Trocar o modo de um horário já adicionado também conta como a
+        // última escolha.
+        c.escolherModo(0, ModoDeTransporte.vendedor);
+        expect(c.janelas.single.modo, ModoDeTransporte.vendedor);
+        expect(c.modoParaNovaJanela, ModoDeTransporte.vendedor);
+
+        c.recomecar();
+        expect(c.modoParaNovaJanela, isNull);
+      });
+
+      test(
+        'cada modo vai ao servidor como a lista exata de tiposLogistica',
+        () {
+          expect(
+            janela(ModoDeTransporte.terceiro).paraEnvio()['tiposLogistica'],
+            ['terceirizada'],
+          );
+          expect(
+            janela(ModoDeTransporte.comprador).paraEnvio()['tiposLogistica'],
+            ['retirada', 'terceirizada'],
+          );
+          expect(
+            janela(ModoDeTransporte.vendedor).paraEnvio()['tiposLogistica'],
+            ['entrega_gerador'],
+          );
+        },
+      );
+
+      test('frete zero só vale quando é o vendedor quem entrega', () {
+        final c = criar();
+        c.escolherModelo(ModeloPreco.negociavel);
+        c.definirFrete(0);
+        c.adicionarJanela(janela(ModoDeTransporte.vendedor));
+        expect(c.freteObrigatorio, isFalse);
+        expect(c.problemaDa(EtapaDoCadastro.disponibilidade), isNull);
+        expect(c.problemaDa(EtapaDoCadastro.preco), isNull);
+
+        // Um horário com transportadora (terceiro ou comprador) passa a
+        // exigir frete: o problema aparece no horário e, para quem volta, no
+        // preço.
+        for (final modo in [
+          ModoDeTransporte.terceiro,
+          ModoDeTransporte.comprador,
+        ]) {
+          c.escolherModo(0, modo);
+          expect(c.freteZeroComTransportadora, isTrue);
+          expect(
+            c.problemaDa(EtapaDoCadastro.disponibilidade),
+            contains('frete está em zero'),
+          );
+          expect(
+            c.problemaDa(EtapaDoCadastro.preco),
+            contains('maior que zero'),
+          );
+        }
+
+        c.definirFrete(1);
+        expect(c.problemaDa(EtapaDoCadastro.disponibilidade), isNull);
+        expect(c.problemaDa(EtapaDoCadastro.preco), isNull);
+      });
+
+      test(
+        'publicar com frete zero e transportadora não chama o servidor',
+        () async {
+          final c = criar();
+          preencher(c);
+          c.definirFrete(0);
+          expect(await c.publicar(), isFalse);
+          expect(c.erro, contains('maior que zero'));
+          expect(servidor.de('POST coletas'), isEmpty);
+        },
+      );
+
+      test(
+        'os modos oferecidos saem na ordem terceiro, comprador, vendedor',
+        () {
+          final c = criar();
+          c.adicionarJanela(janela(ModoDeTransporte.vendedor));
+          c.adicionarJanela(janela(ModoDeTransporte.terceiro, dia: 30));
+          c.adicionarJanela(janela(ModoDeTransporte.vendedor, dia: 31));
+          expect(c.modosOferecidos, [
+            ModoDeTransporte.terceiro,
+            ModoDeTransporte.vendedor,
+          ]);
+        },
+      );
+    });
 
     test('pagamento começa com PIX e exige ao menos uma forma', () {
       final c = criar();
@@ -662,7 +758,7 @@ void main() {
           dia: DateTime(2026, 10, 29),
           inicio: 540,
           fim: 660,
-          tipos: {Modalidade.retirada},
+          modo: ModoDeTransporte.vendedor,
         ),
       );
       c.adicionarJanela(
@@ -670,12 +766,12 @@ void main() {
           dia: DateTime(2026, 10, 30),
           inicio: 840,
           fim: 960,
-          tipos: {Modalidade.terceirizada},
+          modo: ModoDeTransporte.terceiro,
         ),
       );
 
       expect(c.modalidadesOferecidas, [
-        Modalidade.retirada,
+        Modalidade.entregaGerador,
         Modalidade.terceirizada,
       ]);
     });

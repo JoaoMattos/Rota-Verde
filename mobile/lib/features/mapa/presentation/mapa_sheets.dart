@@ -13,6 +13,7 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/material_visual.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
+import '../../compra/presentation/modalidade_textos.dart';
 import '../data/oferta.dart';
 import 'mapa_controller.dart';
 import 'oferta_sheet.dart';
@@ -248,14 +249,16 @@ class _FiltrosSheetState extends State<_FiltrosSheet> {
                         ),
                       ],
                     ),
-                    const JSheetHeading('Como o material sai'),
+                    // O que quem compra procura: buscar com transporte
+                    // próprio, receber do vendedor ou ter transportadora.
+                    const JSheetHeading('Transporte'),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         for (final m in Modalidade.values)
                           JChip(
-                            m.label,
+                            rotuloDoFiltro(m),
                             selected: _f.modalidades.contains(m),
                             icon: _f.modalidades.contains(m)
                                 ? Icons.check_rounded

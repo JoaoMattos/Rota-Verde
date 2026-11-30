@@ -6,6 +6,7 @@ import '../../../core/api/endpoints/compras_api.dart';
 import '../../../core/api/endpoints/pagamentos_api.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/etapa_compra.dart';
+import '../data/negociacao.dart';
 import '../data/pagamento.dart';
 import '../data/proposta.dart';
 
@@ -21,18 +22,24 @@ enum EstadoDaLista { carregando, pronto, erro }
 /// Quem já pagou só se sabe pela cobrança (`GET /pagamentos/:coletaId`), então
 /// as compras na etapa de pagamento têm a cobrança consultada à parte. Sem
 /// resposta, a compra continua pedindo o pagamento: é o lado seguro.
+///
+/// As propostas trazem a contraproposta do vendedor (RF29): o comprador aceita,
+/// recusa ou responde com outro valor, e aceitar o leva à escolha da data,
+/// como quando o vendedor aceita uma proposta.
 class MinhasComprasController extends ChangeNotifier {
   MinhasComprasController({
     required this.usuarioId,
     required this._coletas,
     required this._compras,
     required this._pagamentos,
-  });
+    DateTime Function()? agora,
+  }) : _agora = agora ?? DateTime.now;
 
   final int usuarioId;
   final ColetasApi _coletas;
   final ComprasApi _compras;
   final PagamentosApi _pagamentos;
+  final DateTime Function() _agora;
 
   EstadoDaLista _estado = EstadoDaLista.carregando;
   String? _erro;
@@ -40,8 +47,11 @@ class MinhasComprasController extends ChangeNotifier {
   List<Proposta> _propostas = const [];
   String? _erroPropostas;
   bool _propostasCarregadas = false;
+  int _maxRodadas = Proposta.maximoDeRodadas;
   FiltroDeCompras _filtro = FiltroDeCompras.todas;
   final Map<int, Pagamento> _cobrancas = {};
+  int? _agindoEm;
+  String? _erroDeAcao;
   bool _descartado = false;
 
   EstadoDaLista get estado => _estado;
@@ -51,6 +61,29 @@ class MinhasComprasController extends ChangeNotifier {
   String? get erroPropostas => _erroPropostas;
   bool get propostasCarregadas => _propostasCarregadas;
   FiltroDeCompras get filtro => _filtro;
+  DateTime get agora => _agora();
+
+  /// O limite de rodadas que a lista de propostas trouxe.
+  int get maxRodadas => _maxRodadas;
+
+  /// A contraproposta (por id) em que há uma ação em curso.
+  int? get agindoEm => _agindoEm;
+
+  /// O motivo da última resposta a uma contraproposta que falhou.
+  String? get erroDeAcao => _erroDeAcao;
+
+  /// A compra (a oferta reservada para a pessoa) de uma coleta, se a lista já
+  /// a tem.
+  Oferta? compraDa(int coletaId) {
+    for (final o in _todas) {
+      if (o.id == coletaId) return o;
+    }
+    return null;
+  }
+
+  /// Contrapropostas do vendedor esperando a resposta da pessoa.
+  int get contrapropostasAResponder =>
+      _propostas.where((p) => p.contrapropostaAberta(agora)).length;
 
   /// As compras do filtro, das mais recentes para as mais antigas.
   List<Oferta> get visiveis =>
@@ -72,15 +105,21 @@ class MinhasComprasController extends ChangeNotifier {
     return etapa.pedeAcao && !(etapa == EtapaCompra.pagamento && pago(o));
   }
 
-  /// Quantas compras estão pedindo uma ação da pessoa (o selo da aba).
-  int get pedemAcao => _todas.where(pedeAcao).length;
+  /// Quantas coisas estão pedindo uma ação da pessoa (o selo da aba): as
+  /// compras e as contrapropostas do vendedor a responder.
+  int get pedemAcao =>
+      _todas.where(pedeAcao).length + contrapropostasAResponder;
 
-  /// Propostas que ainda esperam resposta (o contador da aba interna).
+  /// Propostas que ainda esperam resposta (o contador da aba interna): as da
+  /// pessoa que o vendedor não respondeu e as que ele respondeu com outro
+  /// valor, ainda sem resposta dela. Sem a contraproposta na lista (servidor
+  /// de antes), uma proposta em contraproposta conta, como antes.
   int get propostasEmAberto => _propostas
       .where(
         (p) =>
             p.status == StatusProposta.pendente ||
-            p.status == StatusProposta.contraProposta,
+            (p.status == StatusProposta.contraProposta &&
+                (p.contraproposta == null || p.contrapropostaAberta(agora))),
       )
       .length;
 
@@ -170,15 +209,19 @@ class MinhasComprasController extends ChangeNotifier {
         _ => const <dynamic>[],
       };
       if (_descartado) return;
+      final max = maxRodadasDa(resposta);
       final lidas = <Proposta>[];
       for (final item in lista) {
         if (item is! Map) continue;
         try {
-          lidas.add(Proposta.fromJson(item.cast<String, dynamic>()));
+          lidas.add(
+            Proposta.fromJson(item.cast<String, dynamic>(), maxRodadas: max),
+          );
         } on Object {
           // Linha ilegível: segue com as outras.
         }
       }
+      _maxRodadas = max;
       _propostas = lidas;
       _erroPropostas = null;
       _propostasCarregadas = true;
@@ -189,6 +232,73 @@ class MinhasComprasController extends ChangeNotifier {
       if (_descartado) return;
       _erroPropostas = 'Não foi possível carregar as propostas.';
     }
+    notifyListeners();
+  }
+
+  /// O histórico da negociação de uma proposta (as rodadas em ordem), ou
+  /// `null` se não foi possível ler: é um complemento, e a folha diz que ele
+  /// não está disponível.
+  Future<HistoricoDaNegociacao?> carregarRodadas(int negociacaoId) async {
+    try {
+      final r = await _compras.rodadas(negociacaoId);
+      if (r is Map) {
+        return HistoricoDaNegociacao.fromJson(r.cast<String, dynamic>());
+      }
+    } on Object {
+      // Sem o histórico, a folha mostra o que a lista deu.
+    }
+    return null;
+  }
+
+  /// Aceita a contraproposta do vendedor: a pessoa passa a ser a compradora,
+  /// pelo valor dele, e segue para escolher a data (como quando o vendedor
+  /// aceita uma proposta). Recarrega as compras e as propostas. Devolve `true`
+  /// se deu certo; se falhar, o motivo fica em [erroDeAcao].
+  Future<bool> aceitarContraproposta(Proposta p) => _responder(
+    p,
+    (id) => _compras.aceitarProposta(id),
+    'Não foi possível aceitar a contraproposta.',
+  );
+
+  /// Recusa a contraproposta do vendedor.
+  Future<bool> recusarContraproposta(Proposta p) => _responder(
+    p,
+    (id) => _compras.recusarProposta(id),
+    'Não foi possível recusar a contraproposta.',
+  );
+
+  Future<bool> _responder(
+    Proposta p,
+    Future<dynamic> Function(int id) acao,
+    String padrao,
+  ) async {
+    final contra = p.contraproposta;
+    if (contra == null || _agindoEm != null) return false;
+    _agindoEm = contra.id;
+    _erroDeAcao = null;
+    notifyListeners();
+    try {
+      await acao(contra.id);
+      if (_descartado) return true;
+      _agindoEm = null;
+      await Future.wait([carregar(silencioso: true), carregarPropostas()]);
+      return true;
+    } on Object catch (e) {
+      if (_descartado) return false;
+      _agindoEm = null;
+      _erroDeAcao = e is ApiException ? e.message : padrao;
+      notifyListeners();
+      // A contraproposta pode ter expirado ou sido respondida em outro
+      // aparelho: a lista é relida para a tela mostrar o estado de agora.
+      await carregarPropostas();
+      return false;
+    }
+  }
+
+  /// Limpa o motivo da última falha (ao abrir outra folha).
+  void limparErroDeAcao() {
+    if (_erroDeAcao == null) return;
+    _erroDeAcao = null;
     notifyListeners();
   }
 

@@ -158,10 +158,35 @@ void main() {
         find.textContaining('só com entrega', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('Retirada'), findsOneWidget);
+      // Servidor sem `modosTransporte`: as modalidades, com o texto de quem
+      // compra.
+      expect(find.text('Como sai'), findsOneWidget);
+      expect(find.text('Eu busco'), findsOneWidget);
       expect(find.text('Transportadora'), findsOneWidget);
       expect(find.text('Comprar por R\$ 2.220,00'), findsOneWidget);
       expect(find.text('Enviar proposta'), findsNothing);
+    });
+
+    testWidgets('com os modos do servidor, diz quem faz o transporte', (
+      tester,
+    ) async {
+      final comModos = Oferta.fromJson({
+        ...ofertaJson(id: 7, titulo: 'Sucata de cobre'),
+        'modosTransporte': ['vendedor', 'comprador'],
+      });
+      await abrir(tester, [comModos]);
+      await expandirFolha(tester);
+      await tester.tap(find.text('Sucata de cobre'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Transporte'), findsOneWidget);
+      expect(find.text('Como sai'), findsNothing);
+      // Um por linha, na ordem terceiro, comprador, vendedor (e não na que o
+      // servidor mandou).
+      expect(
+        find.text('Você busca ou transportadora\nO vendedor entrega'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('aceita proposta: dois botões', (tester) async {

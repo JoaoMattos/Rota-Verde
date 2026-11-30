@@ -34,12 +34,23 @@ class ComprasApi {
         body: {'tipoLogistica': tipoLogistica},
       );
 
-  /// As propostas que a pessoa enviou (`{ data: [...] }`).
+  /// As propostas que a pessoa enviou como comprador
+  /// (`{ data: [...], maxRodadas }`). Cada uma traz a `contraproposta` do
+  /// vendedor a ela, ou `null`.
   Future<dynamic> minhasPropostas() => _client.get('compras/minhas-propostas');
 
-  /// As propostas que chegaram nos anúncios da pessoa (`{ data: [...] }`).
+  /// As propostas de compradores nos anúncios da pessoa
+  /// (`{ data: [...], maxRodadas }`), cada uma com a `contraproposta` que o
+  /// vendedor fez a ela. As contrapropostas não vêm como itens soltos.
   Future<dynamic> propostasRecebidas() =>
       _client.get('compras/propostas-recebidas');
+
+  /// O histórico de uma negociação (RF29): as rodadas da cadeia em ordem, a
+  /// que espera resposta e se quem pediu pode responder ou contrapropor
+  /// (`podeResponder`, `podeContrapropor`). Vale o id de qualquer rodada da
+  /// cadeia; quem não é parte recebe 403.
+  Future<dynamic> rodadas(int negociacaoId) =>
+      _client.get('compras/negociacao/$negociacaoId/rodadas');
 
   /// O vendedor aceita ou recusa a compra depois de o comprador escolher data e
   /// hora (ele tem 48 h). Recusar devolve o anúncio ao mapa e estorna, se
@@ -71,10 +82,23 @@ class ComprasApi {
       if (negociacaoPaiId != null) 'negociacaoPaiId': negociacaoPaiId,
     },
   );
+
+  /// Aceita a rodada pendente. Responde quem **não** propôs: o vendedor, a
+  /// proposta do comprador; o comprador, a contraproposta do vendedor. O
+  /// efeito é o mesmo nos dois casos: o comprador fica gravado, o preço vira o
+  /// da rodada e ele segue para escolher a data.
   Future<dynamic> aceitarProposta(int negociacaoId) =>
       _client.patch('compras/negociacao/$negociacaoId/aceitar');
+
+  /// Recusa a rodada pendente (mesma regra de quem responde).
   Future<dynamic> recusarProposta(int negociacaoId) =>
       _client.patch('compras/negociacao/$negociacaoId/recusar');
+
+  /// Responde a rodada pendente com outro valor (RF29), até a quinta rodada:
+  /// é a contraproposta do vendedor a uma proposta do comprador e, do lado do
+  /// comprador, a nova proposta em resposta à contraproposta. A rodada
+  /// respondida vira `contra_proposta` no servidor. [valorProposto] em
+  /// centavos.
   Future<dynamic> contrapropor(
     int coletaId, {
     required int negociacaoPaiId,

@@ -16,6 +16,7 @@ import 'api/endpoints/notificacoes_api.dart';
 import 'api/endpoints/pagamentos_api.dart';
 import 'api/endpoints/posicao_api.dart';
 import 'api/endpoints/preferencias_api.dart';
+import 'api/endpoints/rota_api.dart';
 import 'api/endpoints/transporte_api.dart';
 import 'api/endpoints/usuarios_api.dart';
 import 'cep/cep_service.dart';
@@ -110,6 +111,7 @@ class AppServices {
   late final PagamentosApi pagamentos = PagamentosApi(client);
   late final PosicaoApi posicao = PosicaoApi(client);
   late final PreferenciasApi preferencias = PreferenciasApi(client);
+  late final RotaApi rota = RotaApi(client);
   late final TransporteApi transporte = TransporteApi(client);
   late final UsuariosApi usuarios = UsuariosApi(client);
 

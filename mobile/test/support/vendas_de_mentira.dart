@@ -66,6 +66,7 @@ Map<String, dynamic> propostaRecebida(
   String? justificativa = 'Retiramos no mesmo dia e pagamos à vista.',
   String? expiraEm,
   int rodada = 1,
+  Map<String, dynamic>? contraproposta,
 }) => {
   'id': id,
   'coletaId': coletaId,
@@ -75,6 +76,7 @@ Map<String, dynamic> propostaRecebida(
   'justificativa': justificativa,
   'expiraEm': expiraEm ?? '2099-01-01T00:00:00.000Z',
   'criadoEm': '2026-10-25T09:00:00.000Z',
+  'contraproposta': contraproposta,
   'coleta': {
     'id': coletaId,
     'status': 'negociando',
@@ -89,6 +91,52 @@ Map<String, dynamic> propostaRecebida(
     'cidade': 'Sumaré',
     'estado': 'SP',
   },
+};
+
+/// Uma rodada da negociação como as listas a aninham (`contraproposta`) e a
+/// rota de rodadas a devolve (valores em **reais**).
+Map<String, dynamic> rodadaJson(
+  int id, {
+  int rodada = 2,
+  String valor = '900.00',
+  String status = 'pendente',
+  String? papel,
+  String? nome,
+  String? justificativa,
+  String expiraEm = '2099-01-01T00:00:00.000Z',
+}) => {
+  'id': id,
+  'rodada': rodada,
+  'valorProposto': valor,
+  'justificativa': justificativa,
+  'status': status,
+  'expiraEm': expiraEm,
+  'criadoEm': '2026-10-25T10:00:00.000Z',
+  'respondidaEm': null,
+  if (papel != null) 'papel': papel,
+  if (nome != null)
+    'proponente': {'id': papel == 'vendedor' ? 2 : 9, 'nomeCompleto': nome},
+};
+
+/// `GET /compras/negociacao/:id/rodadas`, com [rodadas] na ordem que vier.
+Map<String, dynamic> historicoJson(
+  List<Map<String, dynamic>> rodadas, {
+  int negociacaoId = 10,
+  int coletaId = 1,
+  Map<String, dynamic>? pendente,
+  bool podeResponder = false,
+  bool podeContrapropor = false,
+}) => {
+  'negociacaoId': negociacaoId,
+  'coletaId': coletaId,
+  'compradorId': 9,
+  'vendedorId': 2,
+  'maxRodadas': 5,
+  'rodadaAtual': rodadas.length,
+  'rodadas': rodadas,
+  'pendente': pendente,
+  'podeResponder': podeResponder,
+  'podeContrapropor': podeContrapropor,
 };
 
 /// Uma cobrança em custódia (id `70 + coletaId`).

@@ -1,11 +1,14 @@
 import '../../../core/ui/material_visual.dart';
+import '../../compra/data/negociacao.dart';
 import '../../compra/data/proposta.dart';
 
 /// Uma proposta que chegou num anúncio do vendedor
 /// (`GET /compras/propostas-recebidas`). Valores em centavos.
 ///
 /// A resposta não traz o preço anunciado: quem mostra a diferença junta com a
-/// lista de coletas do próprio vendedor.
+/// lista de coletas do próprio vendedor. As contrapropostas que o próprio
+/// vendedor fez não vêm como itens soltos: vêm dentro da proposta que
+/// responderam ([contraproposta]).
 class PropostaRecebida {
   const PropostaRecebida({
     required this.id,
@@ -21,7 +24,27 @@ class PropostaRecebida {
     this.lugar,
     this.expiraEm,
     this.criadoEm,
+    this.contraproposta,
+    this.maxRodadas = Proposta.maximoDeRodadas,
   });
+
+  /// A contraproposta que o vendedor fez a esta proposta, ou `null`.
+  final RodadaDaNegociacao? contraproposta;
+
+  /// O limite de rodadas que a lista trouxe.
+  final int maxRodadas;
+
+  /// Dá para responder com outro valor: a proposta está aberta e não é a
+  /// última rodada (na quinta só cabe aceitar ou recusar).
+  bool podeContrapropor(DateTime agora) =>
+      podeResponder(agora) && rodada < maxRodadas;
+
+  /// O vendedor contrapropôs e o comprador ainda não respondeu.
+  bool aguardandoComprador(DateTime agora) =>
+      contraproposta?.aberta(agora) ?? false;
+
+  /// A negociação tem mais de uma rodada: vale mostrar o histórico.
+  bool get temHistorico => rodada > 1 || contraproposta != null;
 
   final int id;
   final int coletaId;
@@ -57,7 +80,11 @@ class PropostaRecebida {
   StatusProposta estadoEm(DateTime agora) =>
       vencida(agora) ? StatusProposta.expirada : status;
 
-  factory PropostaRecebida.fromJson(Map<String, dynamic> json) {
+  /// [maxRodadas] é o limite que a lista trouxe (`maxRodadas`).
+  factory PropostaRecebida.fromJson(
+    Map<String, dynamic> json, {
+    int maxRodadas = Proposta.maximoDeRodadas,
+  }) {
     final coleta = (json['coleta'] as Map?)?.cast<String, dynamic>();
     final materiais = (coleta?['materiais'] as List?) ?? const [];
     final primeiro = materiais.isEmpty
@@ -88,6 +115,11 @@ class PropostaRecebida {
       lugar: lugar.isEmpty ? null : lugar,
       expiraEm: data(json['expiraEm']),
       criadoEm: data(json['criadoEm']),
+      contraproposta: RodadaDaNegociacao.ler(
+        json['contraproposta'],
+        papel: PapelNaNegociacao.vendedor,
+      ),
+      maxRodadas: maxRodadas,
     );
   }
 }

@@ -20,6 +20,7 @@ import '../../mapa/data/oferta.dart';
 import '../data/janela.dart';
 import 'compra_controller.dart';
 import 'modalidade_textos.dart';
+import 'transporte_na_compra.dart';
 
 /// Abre a compra pelo preço anunciado (telas 4.3 a 4.6 e 4.17).
 ///
@@ -266,7 +267,18 @@ class _CompraFluxoState extends State<_CompraFluxo> {
                       const SizedBox(height: 8),
                     ],
                   ],
-                  if (c.precisaEscolherModalidade) ...[
+                  // Janela num dos três modos novos: a pergunta (ou a frase de
+                  // quem transporta) e o total do servidor. Janela antiga
+                  // segue como era: a lista de modalidades.
+                  if (c.modoDaJanela != null)
+                    TransporteDoCheckout(
+                      modo: c.modoDaJanela!,
+                      oferta: c.oferta,
+                      escolhida: c.modalidade,
+                      onEscolher: c.escolherModalidade,
+                      previa: c.previa,
+                    )
+                  else if (c.precisaEscolherModalidade) ...[
                     const JSheetHeading('Como o material chega'),
                     for (final m in c.janelaEscolhida!.modalidades) ...[
                       JOptionCard(
@@ -365,13 +377,21 @@ class _JanelaTile extends StatelessWidget {
                         'Sem forma de entrega cadastrada',
                         style: AppTypography.bodySmall.copyWith(color: p.fg2),
                       )
+                    // Nos modos novos, quem transporta, em texto (a frase é
+                    // longa para um selo de uma linha com a letra grande);
+                    // numa janela antiga, um selo curto por modalidade.
+                    else if (janela.modo case final modo?)
+                      Text(
+                        modoParaQuemCompra(modo),
+                        style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                      )
                     else
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
                         children: [
                           for (final m in janela.modalidades)
-                            JPill(m.label, tone: JTone.neutral),
+                            JPill(rotuloDoFiltro(m), tone: JTone.neutral),
                         ],
                       ),
                   ],
@@ -442,7 +462,15 @@ class _Aguardando extends StatelessWidget {
                         value: '${diaCurto(j.dia)} · ${j.faixa}',
                       ),
                     if (c.modalidade != null)
-                      JRow(title: 'Como chega', value: c.modalidade!.label),
+                      JRow(
+                        title: 'Como chega',
+                        value: tituloDaModalidade(c.modalidade!),
+                      ),
+                    if (c.previa != null)
+                      JRow(
+                        title: 'Total',
+                        value: brl(c.previa!.totalCompradorCentavos),
+                      ),
                     if (prazo != null)
                       JRow(
                         title: 'Resposta até',
@@ -544,6 +572,11 @@ class _SairSemAgendar extends StatelessWidget {
   }
 }
 
+/// O que a folha de valor faz ao enviar: devolve `null` se o servidor aceitou,
+/// ou o motivo da recusa, que a folha mostra sem fechar.
+typedef EnviarValor =
+    Future<String?> Function(int centavos, String? justificativa);
+
 /// Enviar proposta (tela 4.3): valor em reais, justificativa opcional e a
 /// diferença para o preço anunciado.
 ///
@@ -552,22 +585,21 @@ Future<bool> mostrarProposta(
   BuildContext context, {
   required Oferta oferta,
   required User usuario,
-}) async {
-  final servicos = AppScope.of(context);
-  final enviou = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: context.j.dim,
-    builder: (_) => _PropostaSheet(
-      coletaId: oferta.id,
-      titulo: oferta.titulo,
-      anunciadoCentavos: oferta.precoCentavos,
-      servicos: servicos,
+}) {
+  final compras = AppScope.of(context).compras;
+  return mostrarFolhaDeValor(
+    context,
+    titulo: 'Enviar proposta',
+    subtitulo: oferta.titulo,
+    anunciadoCentavos: oferta.precoCentavos,
+    enviar: (valor, justificativa) => _recusaDe(
+      () => compras.criarProposta(
+        oferta.id,
+        valorProposto: valor,
+        justificativa: justificativa,
+      ),
     ),
   );
-  return enviou ?? false;
 }
 
 /// Nova rodada de uma proposta que o vendedor recusou: o servidor aceita até
@@ -579,47 +611,132 @@ Future<bool> mostrarNovaRodada(
   required String titulo,
   required int negociacaoPaiId,
   int? anunciadoCentavos,
+}) {
+  final compras = AppScope.of(context).compras;
+  return mostrarFolhaDeValor(
+    context,
+    titulo: 'Nova proposta',
+    subtitulo: titulo,
+    anunciadoCentavos: anunciadoCentavos,
+    enviar: (valor, justificativa) => _recusaDe(
+      () => compras.criarProposta(
+        coletaId,
+        valorProposto: valor,
+        justificativa: justificativa,
+        negociacaoPaiId: negociacaoPaiId,
+      ),
+    ),
+  );
+}
+
+/// Responder à contraproposta do vendedor com outro valor (RF29): a nova
+/// proposta aponta a contraproposta ([contrapropostaId]) e abre a rodada
+/// seguinte; a contraproposta vira `contra_proposta` no servidor. Devolve
+/// `true` se a nova proposta foi enviada.
+Future<bool> mostrarRespostaComNovaProposta(
+  BuildContext context, {
+  required int coletaId,
+  required String titulo,
+  required int contrapropostaId,
+  required int sugeridoCentavos,
+  int? anunciadoCentavos,
+}) {
+  final compras = AppScope.of(context).compras;
+  return mostrarFolhaDeValor(
+    context,
+    titulo: 'Nova proposta',
+    subtitulo: titulo,
+    anunciadoCentavos: anunciadoCentavos,
+    referencia: ('Sugestão do vendedor', sugeridoCentavos),
+    enviar: (valor, justificativa) => _recusaDe(
+      () => compras.contrapropor(
+        coletaId,
+        negociacaoPaiId: contrapropostaId,
+        valorProposto: valor,
+        justificativa: justificativa,
+      ),
+    ),
+  );
+}
+
+/// A recusa do servidor como texto (ou `null` se ele aceitou).
+Future<String?> _recusaDe(Future<dynamic> Function() chamada) async {
+  try {
+    await chamada();
+    return null;
+  } on ApiException catch (e) {
+    return e.message;
+  }
+}
+
+/// A folha de digitar um valor em reais, com justificativa opcional: serve à
+/// proposta do comprador (a primeira, a nova rodada e a resposta à
+/// contraproposta) e à contraproposta do vendedor. [referencia] é o valor que
+/// está sendo respondido ("Proposta do comprador", "Sugestão do vendedor").
+///
+/// Nenhuma conta de dinheiro é feita aqui além da diferença para o anunciado,
+/// que é só leitura. Devolve `true` se [enviar] deu certo.
+Future<bool> mostrarFolhaDeValor(
+  BuildContext context, {
+  required String titulo,
+  required String subtitulo,
+  required EnviarValor enviar,
+  int? anunciadoCentavos,
+  (String, int)? referencia,
+  String rotuloDoValor = 'Valor da proposta (R\$)',
+  String rotuloDoBotao = 'Enviar proposta',
+  String avisoTitulo = 'Proposta enviada',
+  String avisoTexto = 'Aguarde a resposta do vendedor.',
 }) async {
-  final servicos = AppScope.of(context);
   final enviou = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     barrierColor: context.j.dim,
-    builder: (_) => _PropostaSheet(
-      coletaId: coletaId,
+    builder: (_) => _FolhaDeValor(
       titulo: titulo,
+      subtitulo: subtitulo,
+      enviar: enviar,
       anunciadoCentavos: anunciadoCentavos,
-      servicos: servicos,
-      negociacaoPaiId: negociacaoPaiId,
+      referencia: referencia,
+      rotuloDoValor: rotuloDoValor,
+      rotuloDoBotao: rotuloDoBotao,
+      avisoTitulo: avisoTitulo,
+      avisoTexto: avisoTexto,
     ),
   );
   return enviou ?? false;
 }
 
-class _PropostaSheet extends StatefulWidget {
-  const _PropostaSheet({
-    required this.coletaId,
+class _FolhaDeValor extends StatefulWidget {
+  const _FolhaDeValor({
     required this.titulo,
+    required this.subtitulo,
+    required this.enviar,
     required this.anunciadoCentavos,
-    required this.servicos,
-    this.negociacaoPaiId,
+    required this.referencia,
+    required this.rotuloDoValor,
+    required this.rotuloDoBotao,
+    required this.avisoTitulo,
+    required this.avisoTexto,
   });
 
-  final int coletaId;
   final String titulo;
+  final String subtitulo;
+  final EnviarValor enviar;
   final int? anunciadoCentavos;
-  final AppServices servicos;
-
-  /// A proposta recusada que esta nova rodada continua, ou `null` na primeira.
-  final int? negociacaoPaiId;
+  final (String, int)? referencia;
+  final String rotuloDoValor;
+  final String rotuloDoBotao;
+  final String avisoTitulo;
+  final String avisoTexto;
 
   @override
-  State<_PropostaSheet> createState() => _PropostaSheetState();
+  State<_FolhaDeValor> createState() => _FolhaDeValorState();
 }
 
-class _PropostaSheetState extends State<_PropostaSheet> {
+class _FolhaDeValorState extends State<_FolhaDeValor> {
   final _valor = TextEditingController();
   final _justificativa = TextEditingController();
   bool _enviando = false;
@@ -644,33 +761,25 @@ class _PropostaSheetState extends State<_PropostaSheet> {
       _enviando = true;
       _erro = null;
     });
-    try {
-      await widget.servicos.compras.criarProposta(
-        widget.coletaId,
-        valorProposto: centavos,
-        justificativa: _justificativa.text.trim().isEmpty
-            ? null
-            : _justificativa.text.trim(),
-        negociacaoPaiId: widget.negociacaoPaiId,
-      );
-      if (!mounted) return;
-      showJToast(
-        context,
-        title: 'Proposta enviada',
-        text: 'Aguarde a resposta do vendedor.',
-      );
-      Navigator.of(context).pop(true);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _erro = e.message);
-    } finally {
-      if (mounted) setState(() => _enviando = false);
+    final texto = _justificativa.text.trim();
+    final recusa = await widget.enviar(centavos, texto.isEmpty ? null : texto);
+    if (!mounted) return;
+    if (recusa != null) {
+      setState(() {
+        _erro = recusa;
+        _enviando = false;
+      });
+      return;
     }
+    showJToast(context, title: widget.avisoTitulo, text: widget.avisoTexto);
+    Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.j;
     final anunciado = widget.anunciadoCentavos;
+    final referencia = widget.referencia;
     final valor = _centavos;
     String? diferenca;
     if (valor != null && valor > 0 && anunciado != null && anunciado > 0) {
@@ -691,10 +800,8 @@ class _PropostaSheetState extends State<_PropostaSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               JSheetHeader(
-                title: widget.negociacaoPaiId == null
-                    ? 'Enviar proposta'
-                    : 'Nova proposta',
-                subtitle: widget.titulo,
+                title: widget.titulo,
+                subtitle: widget.subtitulo,
                 onClose: () => Navigator.of(context).pop(false),
               ),
               Flexible(
@@ -703,18 +810,24 @@ class _PropostaSheetState extends State<_PropostaSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (anunciado != null)
+                      if (anunciado != null || referencia != null)
                         JCells(
                           solid: true,
                           children: [
-                            JRow(title: 'Anunciado', value: brl(anunciado)),
+                            if (anunciado != null)
+                              JRow(title: 'Anunciado', value: brl(anunciado)),
+                            if (referencia != null)
+                              JRow(
+                                title: referencia.$1,
+                                value: brl(referencia.$2),
+                              ),
                           ],
                         ),
                       const SizedBox(height: 10),
                       JFieldGroup(
                         children: [
                           JTextField(
-                            label: 'Valor da proposta (R\$)',
+                            label: widget.rotuloDoValor,
                             controller: _valor,
                             hint: '0,00',
                             keyboardType: TextInputType.number,
@@ -754,7 +867,7 @@ class _PropostaSheetState extends State<_PropostaSheet> {
                   bottom: MediaQuery.paddingOf(context).bottom + 12,
                 ),
                 child: JButton(
-                  'Enviar proposta',
+                  widget.rotuloDoBotao,
                   size: JButtonSize.capsule,
                   loading: _enviando,
                   onPressed: (valor ?? 0) > 0 ? _enviar : null,

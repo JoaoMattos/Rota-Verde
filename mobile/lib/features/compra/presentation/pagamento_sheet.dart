@@ -14,7 +14,9 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/nav.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/pagamento.dart';
+import 'modalidade_textos.dart';
 import 'pagamento_controller.dart';
+import 'transporte_na_compra.dart';
 
 /// O pagamento de uma compra (telas 4.11 a 4.15).
 ///
@@ -225,34 +227,16 @@ class _EscolherMeio extends StatelessWidget {
                   JBanner(tone: JTone.bad, text: c.erro!),
                 ],
                 const SizedBox(height: 12),
-                if (resumo != null)
-                  JCells(
-                    solid: true,
-                    children: [
-                      JRow(
-                        title: 'Material',
-                        value: brl(resumo.valorMaterialCentavos),
-                      ),
-                      JRow(
-                        title: 'Frete',
-                        value: resumo.freteCobradoCentavos > 0
-                            ? brl(resumo.freteCobradoCentavos)
-                            : 'Sem frete',
-                      ),
-                      JRow(
-                        title: 'Taxa da plataforma',
-                        value: brl(resumo.comissaoCompradorCentavos),
-                      ),
-                      JRow(
-                        title: 'Total a pagar',
-                        trailing: Text(
-                          brl(resumo.totalCompradorCentavos),
-                          style: AppTypography.titleMedium.copyWith(
-                            color: p.fg,
-                          ),
-                        ),
-                      ),
-                    ],
+                if (resumo != null) ResumoDoFechamento(resumo),
+                // Quem leva o material, numa frase: explica por que o frete
+                // está (ou não está) na conta.
+                if (c.tipoLogistica != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                    child: Text(
+                      quemTransporta(c.tipoLogistica!),
+                      style: AppTypography.bodySmall.copyWith(color: p.fg2),
+                    ),
                   ),
                 const JSheetHeading('Como quer pagar?'),
                 for (final m in c.meiosAceitos) ...[

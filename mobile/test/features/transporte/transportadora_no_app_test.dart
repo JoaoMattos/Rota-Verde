@@ -107,6 +107,8 @@ void main() {
             return json({'message': 'Transporte aceito com sucesso'});
           }(),
           'GET pagamentos/11' => json(custodiaDa(11)),
+          // A rota de hoje não tem parada: a viagem é de outro dia.
+          'GET rota/minha' => json({'paradas': <Object>[]}),
           _ => json({'message': 'sem rota: $rota'}, 404),
         };
       },
@@ -157,8 +159,10 @@ void main() {
     await tester.tap(find.widgetWithText(JButton, 'Ver na minha rota'));
     await tester.pumpAndSettle();
 
-    // A casca trocou para a aba Rota, já com a viagem e o selo no ícone.
-    expect(find.text('A FAZER'), findsOneWidget);
+    // A casca trocou para a aba Rota, já com a viagem e o selo no ícone. A
+    // aba abre na rota de hoje; a viagem, de outro dia, vem logo embaixo.
+    expect(find.text('Nenhuma parada hoje'), findsOneWidget);
+    expect(find.text('VIAGENS EM ABERTO DE OUTROS DIAS'), findsOneWidget);
     expect(find.text('Pronta para sair'), findsOneWidget);
     expect(find.widgetWithText(JButton, 'Iniciar viagem'), findsOneWidget);
     expect(seloNaBarra('1'), findsOneWidget);

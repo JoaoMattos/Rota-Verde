@@ -159,6 +159,55 @@ void main() {
 
       await tester.tap(botao('Responder à proposta').first);
       await foto(tester, '6.13-decidir-proposta-$s');
+
+      await tester.tap(botao('Contrapropor'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '90000');
+      await foto(tester, '6.14-contrapropor-$s');
+    }, skip: pular != null);
+
+    testWidgets('negociação em rodadas $s', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = escuro
+          ? Brightness.dark
+          : Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final servidor = ServidorDeMentira()
+        ..json(
+          'GET compras/negociacao/10/rodadas',
+          historicoJson([
+            rodadaJson(
+              10,
+              rodada: 1,
+              valor: '820.00',
+              status: 'contra_proposta',
+              papel: 'comprador',
+              nome: 'Coop. Recicla Norte',
+            ),
+            rodadaJson(
+              21,
+              valor: '900.00',
+              papel: 'vendedor',
+              nome: 'Plasmar Embalagens',
+              justificativa: 'Inclui a prensagem.',
+            ),
+          ], pendente: rodadaJson(21, papel: 'vendedor')),
+        );
+      await abrirVender(
+        tester,
+        servidor,
+        coletas: [negociando],
+        propostas: [
+          propostaRecebida(
+            10,
+            status: 'contra_proposta',
+            contraproposta: rodadaJson(21, valor: '900.00'),
+          ),
+        ],
+      );
+      await tester.tap(find.textContaining('Propostas'));
+      await foto(tester, '6.12-aguardando-o-comprador-$s');
+      await tester.tap(find.text('Coop. Recicla Norte'));
+      await foto(tester, '6.13-historico-das-rodadas-$s');
     }, skip: pular != null);
   }
 }

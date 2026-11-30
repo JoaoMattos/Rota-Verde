@@ -24,6 +24,7 @@ import '../data/etapa_compra.dart';
 import '../data/pagamento.dart';
 import 'compra_acoes.dart';
 import 'documentos_sheet.dart';
+import 'modalidade_textos.dart';
 
 /// O ícone e o tom de cada etapa, para o quadrinho do card e do detalhe.
 IconData iconeDaEtapa(EtapaCompra e, {bool pago = false}) => switch (e) {
@@ -323,7 +324,7 @@ class _DetalheFolhaState extends State<_DetalheFolha> {
                         if (o.tipoLogistica != null)
                           JRow(
                             title: 'Como o material chega',
-                            value: o.tipoLogistica!.label,
+                            value: tituloDaModalidade(o.tipoLogistica!),
                           ),
                         if (o.precoCentavos != null)
                           JRow(

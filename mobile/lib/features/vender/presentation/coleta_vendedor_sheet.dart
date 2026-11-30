@@ -343,8 +343,12 @@ class _ColetaFolhaState extends State<_ColetaFolha> {
                                 JRow(
                                   title:
                                       '${diaCurto(j.janela.dia)} · ${j.janela.faixa}',
+                                  // Nos modos novos, quem transporta; numa
+                                  // janela antiga, as modalidades dela.
                                   subtitle: j.janela.modalidades.isEmpty
                                       ? 'Sem forma de entrega'
+                                      : j.janela.modo != null
+                                      ? 'Transporte: ${j.janela.modo!.rotulo}'
                                       : j.janela.modalidades
                                             .map((m) => m.label)
                                             .join(', '),

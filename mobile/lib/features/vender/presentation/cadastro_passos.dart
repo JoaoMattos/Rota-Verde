@@ -17,6 +17,7 @@ import '../../../core/ui/lists.dart';
 import '../../../core/ui/material_visual.dart';
 import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
+import '../../mapa/data/modo_de_transporte.dart';
 import '../../mapa/data/oferta.dart';
 import '../data/cadastro.dart';
 import 'cadastro_controller.dart';
@@ -390,9 +391,17 @@ class _PassoPrecoState extends State<PassoPreco> {
             'quantidade aproximada. Na compra vale só o preço do lote.',
           ),
         const _Dica(
-          'O frete só é cobrado em entrega ou transportadora. Zero quer dizer '
-          'frete por sua conta.',
+          'O frete entra no total do comprador quando você entrega ou uma '
+          'transportadora leva; quando ele mesmo busca, não entra. Zero só '
+          'vale se você mesmo entregar ("Eu, o vendedor"): com transportadora, '
+          'o frete precisa ser maior que zero.',
         ),
+        if (c.freteZeroComTransportadora)
+          const _Dica(
+            'Algum horário usa transportadora: informe um frete maior que '
+            'zero.',
+            erro: true,
+          ),
         const SizedBox(height: 12),
         _SugestaoDeFreteBloco(controller: c),
       ],
@@ -444,7 +453,8 @@ class _SugestaoDeFreteBloco extends StatelessWidget {
           tone: JTone.ok,
           icon: Icons.auto_awesome_rounded,
           title: 'Sugestão do sistema: ${brl(s.valorCentavos)}',
-          text: 'Cobrado só em entrega ou transportadora.',
+          text:
+              'Entra no total quando você entrega ou uma transportadora leva.',
           action: s.itens.isEmpty ? null : 'Como foi calculado',
           onAction: () => unawaited(mostrarComoFoiCalculado(context, s)),
         ),
@@ -587,14 +597,75 @@ String _kgTexto(double kg) {
 // Etapa 3: disponibilidade
 // ---------------------------------------------------------------------------
 
-String _rotuloDaModalidade(Modalidade m) => switch (m) {
-  Modalidade.retirada => 'Retirada',
-  Modalidade.entregaGerador => 'Eu entrego',
-  Modalidade.terceirizada => 'Transportadora',
-};
+/// "Quem faz o transporte?": as três opções, cada uma com a frase de ajuda.
+/// Escolha única, no lugar da seleção de modalidades de antes.
+class _EscolhaDoTransporte extends StatelessWidget {
+  const _EscolhaDoTransporte({
+    required this.escolhido,
+    required this.onEscolher,
+  });
 
-/// Os dias e horários em que o vendedor entrega ou deixa retirar, cada um com
-/// as modalidades aceitas (tela 6.6).
+  final ModoDeTransporte? escolhido;
+  final ValueChanged<ModoDeTransporte> onEscolher;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final m in ModoDeTransporte.values) ...[
+        JOptionCard(
+          title: m.rotulo,
+          subtitle: m.ajuda,
+          selected: escolhido == m,
+          onTap: () => onEscolher(m),
+        ),
+        const SizedBox(height: 8),
+      ],
+    ],
+  );
+}
+
+/// Troca quem faz o transporte num horário já adicionado.
+Future<ModoDeTransporte?> _mostrarEscolhaDoTransporte(
+  BuildContext context,
+  JanelaDoCadastro janela,
+) => showModalBottomSheet<ModoDeTransporte>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Colors.transparent,
+  barrierColor: context.j.dim,
+  builder: (ctx) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
+    child: JSheetSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          JSheetHeader(
+            title: 'Quem faz o transporte?',
+            subtitle: '${diaCurto(janela.dia)} · ${janela.faixa}',
+            onClose: () => Navigator.of(ctx).pop(),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                top: 14,
+                bottom: MediaQuery.paddingOf(ctx).bottom + 8,
+              ),
+              child: _EscolhaDoTransporte(
+                escolhido: janela.modo,
+                onEscolher: (m) => Navigator.of(ctx).pop(m),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
+);
+
+/// Os dias e horários em que o vendedor entrega ou deixa buscar, cada um com
+/// quem faz o transporte nele (tela 6.6; RF20: a escolha é por horário).
 class PassoDisponibilidade extends StatelessWidget {
   const PassoDisponibilidade({super.key, required this.controller});
 
@@ -607,9 +678,20 @@ class PassoDisponibilidade extends StatelessWidget {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: context.j.dim,
-      builder: (_) => _EditorDeJanela(hoje: controller.hoje),
+      builder: (_) => _EditorDeJanela(
+        hoje: controller.hoje,
+        modoInicial: controller.modoParaNovaJanela,
+      ),
     );
     if (janela != null) controller.adicionarJanela(janela);
+  }
+
+  Future<void> _trocarModo(BuildContext context, int i) async {
+    final modo = await _mostrarEscolhaDoTransporte(
+      context,
+      controller.janelas[i],
+    );
+    if (modo != null) controller.escolherModo(i, modo);
   }
 
   @override
@@ -661,24 +743,14 @@ class PassoDisponibilidade extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final m in Modalidade.values)
-                      JChip(
-                        _rotuloDaModalidade(m),
-                        selected: c.janelas[i].tipos.contains(m),
-                        onTap: () => c.alternarModalidade(i, m),
-                      ),
-                  ],
+                const SizedBox(height: 6),
+                JRow(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  title: 'Quem faz o transporte',
+                  subtitle: c.janelas[i].modo.rotulo,
+                  chevron: true,
+                  onTap: () => unawaited(_trocarModo(context, i)),
                 ),
-                if (c.janelas[i].tipos.isEmpty)
-                  const _Dica(
-                    'Selecione pelo menos um tipo de logística por horário.',
-                    erro: true,
-                  ),
               ],
             ),
           ),
@@ -691,19 +763,29 @@ class PassoDisponibilidade extends StatelessWidget {
           onPressed: () => unawaited(_adicionar(context)),
         ),
         const _Dica(
-          'O comprador só escolhe entre os horários e as formas de entrega '
-          'que você publicar aqui.',
+          'O comprador só escolhe entre os horários que você publicar aqui, e '
+          'o transporte de cada um segue a sua escolha.',
         ),
+        if (c.freteZeroComTransportadora)
+          const _Dica(
+            'O frete está em zero, e a transportadora cobra o frete. Volte ao '
+            'preço e informe o frete, ou escolha "Eu, o vendedor".',
+            erro: true,
+          ),
       ],
     );
   }
 }
 
-/// Escolher o dia e o horário de uma janela.
+/// Escolher o dia, o horário e quem faz o transporte de uma janela.
 class _EditorDeJanela extends StatefulWidget {
-  const _EditorDeJanela({required this.hoje});
+  const _EditorDeJanela({required this.hoje, this.modoInicial});
 
   final DateTime hoje;
+
+  /// A escolha do horário anterior, com que este começa (ou `null` no
+  /// primeiro, e aí a pessoa escolhe).
+  final ModoDeTransporte? modoInicial;
 
   @override
   State<_EditorDeJanela> createState() => _EditorDeJanelaState();
@@ -714,7 +796,7 @@ class _EditorDeJanelaState extends State<_EditorDeJanela> {
   DateTime? _dia;
   int _inicio = 9 * 60;
   int _fim = 11 * 60;
-  final Set<Modalidade> _tipos = {Modalidade.retirada};
+  late ModoDeTransporte? _modo = widget.modoInicial;
 
   String _hhmm(int min) => hora(min ~/ 60, min % 60);
 
@@ -749,7 +831,7 @@ class _EditorDeJanelaState extends State<_EditorDeJanela> {
     });
   }
 
-  bool get _pronto => _dia != null && _fim > _inicio && _tipos.isNotEmpty;
+  bool get _pronto => _dia != null && _fim > _inicio && _modo != null;
 
   @override
   Widget build(BuildContext context) {
@@ -764,7 +846,7 @@ class _EditorDeJanelaState extends State<_EditorDeJanela> {
           children: [
             JSheetHeader(
               title: 'Novo horário',
-              subtitle: 'Dia, horário e como o material sai',
+              subtitle: 'Dia, horário e quem faz o transporte',
               onClose: () => Navigator.of(context).pop(),
             ),
             Flexible(
@@ -806,23 +888,6 @@ class _EditorDeJanelaState extends State<_EditorDeJanela> {
                         'O fim precisa ser depois do início.',
                         erro: true,
                       ),
-                    const _Titulo('Como o material sai?'),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final m in Modalidade.values)
-                          JChip(
-                            _rotuloDaModalidade(m),
-                            selected: _tipos.contains(m),
-                            onTap: () => setState(() {
-                              if (!_tipos.remove(m)) _tipos.add(m);
-                            }),
-                          ),
-                      ],
-                    ),
-                    if (_tipos.isEmpty)
-                      const _Dica('Selecione pelo menos um tipo.', erro: true),
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
@@ -832,6 +897,18 @@ class _EditorDeJanelaState extends State<_EditorDeJanela> {
                         style: AppTypography.bodySmall.copyWith(color: p.fg2),
                       ),
                     ),
+                    const _Titulo('Quem faz o transporte?'),
+                    _EscolhaDoTransporte(
+                      escolhido: _modo,
+                      onEscolher: (m) => setState(() => _modo = m),
+                    ),
+                    if (_modo == null)
+                      const _Dica('Escolha quem faz o transporte.')
+                    else if (_modo == widget.modoInicial)
+                      const _Dica(
+                        'A mesma escolha do horário anterior. Troque se este '
+                        'for diferente.',
+                      ),
                   ],
                 ),
               ),
@@ -850,7 +927,7 @@ class _EditorDeJanelaState extends State<_EditorDeJanela> {
                           dia: _dia!,
                           inicio: _inicio,
                           fim: _fim,
-                          tipos: {..._tipos},
+                          modo: _modo!,
                         ),
                       )
                     : null,
@@ -976,25 +1053,20 @@ class PassoConfirmar extends StatelessWidget {
               value: c.freteCentavos == null ? '' : brl(c.freteCentavos!),
             ),
           ],
-          rodape: 'Frete cobrado só em entrega ou transportadora.',
+          rodape:
+              'O frete entra no total quando você entrega ou uma '
+              'transportadora leva.',
         ),
         _Bloco(
           titulo: 'Entrega e pagamento',
           aoAlterar: () => c.irPara(EtapaDoCadastro.disponibilidade),
           itens: [
-            JKeyValue(
-              'Horários',
-              value: [
-                for (final j in c.janelas)
-                  '${diaCurto(j.dia)}, ${j.faixa.replaceAll(' às ', '–')}',
-              ].join('\n'),
-            ),
-            JKeyValue(
-              'Modalidades',
-              value: c.modalidadesOferecidas
-                  .map(_rotuloDaModalidade)
-                  .join(', '),
-            ),
+            // Um par por horário: quando, e quem faz o transporte nele.
+            for (final j in c.janelas)
+              JKeyValue(
+                '${diaCurto(j.dia)}, ${j.faixa.replaceAll(' às ', '–')}',
+                value: j.modo.rotulo,
+              ),
             JKeyValue(
               'Pagamento',
               value: [
