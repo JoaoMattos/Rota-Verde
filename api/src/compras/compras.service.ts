@@ -21,6 +21,7 @@ import {
   paraReais,
   type TipoLogisticaFinanceiro,
 } from '../comum/calculo-financeiro';
+import { modoExato, type ModoTransporte } from '../comum/modo-transporte';
 
 // ============================================================
 // CONSTANTES CONFIGURÁVEIS — Fácil de alterar
@@ -56,6 +57,25 @@ const AVISO_PAGAMENTO_PENDENTE =
   'Esta compra ainda não tem pagamento concluído. Abra a cobrança em Minhas ' +
   'Compras e conclua o pagamento — mesmo que a entrega já esteja a caminho — ' +
   'para então confirmar o recebimento.';
+
+/**
+ * Por que a modalidade foi recusada, dito no modo da janela.
+ *
+ * Só as janelas cadastradas na regra de "Quem faz o transporte?" chegam aqui:
+ * nelas a modalidade da compra TEM de ser uma das que a janela oferece (ver
+ * `agendarColeta` e `definirLogistica`).
+ */
+const RECUSA_DO_MODO: Record<ModoTransporte, string> = {
+  terceiro:
+    'Neste horário o transporte é feito por uma transportadora. A forma de ' +
+    'entrega desta compra é "Transportadora".',
+  comprador:
+    'Neste horário quem cuida do transporte é o comprador: escolha buscar o ' +
+    'material com transporte próprio ou contratar uma transportadora.',
+  vendedor:
+    'Neste horário o vendedor entrega com transporte próprio. A forma de ' +
+    'entrega desta compra é "O vendedor entrega".',
+};
 
 /** "R$ 1.234,50": para os textos das notificações novas. */
 function emReais(valor: unknown): string {
@@ -1035,6 +1055,24 @@ export class ComprasService {
       );
     }
 
+    // A modalidade escolhida tem de pertencer à janela quando a janela foi
+    // cadastrada na regra de "Quem faz o transporte?" (30/11/2026). Ali a
+    // combinação É a decisão do vendedor — numa janela "Eu, o vendedor", uma
+    // retirada pelo comprador seria outra operação, com outro valor. Recusar
+    // aqui não prende ninguém: a conferência vem ANTES da reserva, e as telas
+    // só oferecem o que a janela tem.
+    //
+    // Janela antiga (combinação fora das três) segue a regra de antes,
+    // descrita mais abaixo: escolha fora dela é ignorada, não recusada.
+    const escolhido = (tipoLogistica ?? '').trim();
+    const modoDaJanela = modoExato(tiposLogistica);
+    if (modoDaJanela && escolhido && !tiposLogistica.includes(escolhido)) {
+      throw new BadRequestException(
+        'Esta forma de transporte não é oferecida no horário escolhido. ' +
+          RECUSA_DO_MODO[modoDaJanela],
+      );
+    }
+
     // Reservar o slot
     await this.prisma.disponibilidade.update({
       where: { id: disponibilidadeId },
@@ -1072,11 +1110,14 @@ export class ComprasService {
     // mais de uma e nada veio, aí sim fica nulo e a tela de Minhas Compras
     // pergunta, porque aí existe uma escolha de verdade a fazer.
     //
-    // Escolha fora do que a janela oferece é IGNORADA, não recusada: o
-    // agendamento segue, e a modalidade fica para a etapa seguinte. Recusar o
-    // agendamento inteiro por causa disso travava o comprador numa tela sem
-    // saída.
-    const escolhido = (tipoLogistica ?? '').trim();
+    // Na janela antiga, escolha fora do que ela oferece é IGNORADA, não
+    // recusada: o agendamento segue, e a modalidade fica para a etapa
+    // seguinte. Recusar o agendamento inteiro por causa disso travava o
+    // comprador numa tela sem saída. (Nas janelas da regra nova a escolha
+    // fora já foi recusada acima, antes da reserva.)
+    //
+    // Janela "O comprador" (retirada ou transportadora) sem escolha: fica
+    // nula, e Minhas Compras faz a pergunta "Você tem transporte próprio?".
     const modalidadeDefinida =
       escolhido && tiposLogistica.includes(escolhido)
         ? escolhido
@@ -1511,6 +1552,19 @@ export class ComprasService {
       // CONFIRMAÇÃO de uma retirada fora de hora — não para impedir o
       // comprador de escolher e seguir. A operação continua; a divergência
       // fica registrada para quem for executá-la resolver com a outra parte.
+      //
+      // EXCETO nas janelas da regra de "Quem faz o transporte?" (30/11/2026,
+      // também decisão dele): ali a combinação é o que o vendedor decidiu
+      // sobre o transporte e sobre o valor, e a modalidade da compra tem de
+      // ser uma das dela — numa janela "O comprador" só cabem retirada ou
+      // transportadora. A janela antiga continua com o aviso de sempre. As
+      // telas publicadas não chegam aqui com escolha fora da janela nova: elas
+      // gravam a modalidade já no agendamento, a partir da própria janela.
+      const modoDaJanela = modoExato(tiposDisponiveis);
+      if (modoDaJanela && !tiposDisponiveis.includes(data.tipoLogistica)) {
+        throw new BadRequestException(RECUSA_DO_MODO[modoDaJanela]);
+      }
+
       if (!tiposDisponiveis.includes(data.tipoLogistica)) {
         this.log.warn(
           `Coleta ${coletaId}: modalidade '${data.tipoLogistica}' fora do que a ` +

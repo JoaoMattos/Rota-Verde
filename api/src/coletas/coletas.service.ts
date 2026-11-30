@@ -13,6 +13,12 @@ import { PagamentosService } from '../pagamentos/pagamentos.service';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
 import type { MensagemEvento } from '@prisma/client';
 import { TIPOS_LOGISTICA } from './dto/create-coleta.dto';
+import { modosDasJanelas } from '../comum/modo-transporte';
+import {
+  calcularFechamento,
+  fechamentoEmReais,
+  type TipoLogisticaFinanceiro,
+} from '../comum/calculo-financeiro';
 import type { ColetaStatus } from '@prisma/client';
 
 /** A mesma lista do DTO, como `string[]`, para comparar com valor vindo do banco. */
@@ -160,6 +166,7 @@ export class ColetasService {
     const data = coletas.map(({ disponibilidades, freteSugerido, ...coleta }) => ({
       ...coleta,
       modalidadesEntrega: this.unirModalidades(disponibilidades),
+      ...this.transporteDoCard(coleta, disponibilidades),
     }));
 
     return {
@@ -239,6 +246,51 @@ export class ColetasService {
     return {
       ...coleta,
       modalidadesEntrega: this.unirModalidades(coleta.disponibilidades),
+      ...this.transporteDoCard(coleta, coleta.disponibilidades),
+    };
+  }
+
+  /**
+   * Quem faz o transporte e quanto o comprador paga em cada modalidade.
+   *
+   * `modosTransporte` são os modos das janelas (terceiro, comprador, vendedor;
+   * ver `comum/modo-transporte.ts`), derivados na leitura como
+   * `modalidadesEntrega`, sem coluna própria.
+   *
+   * `previaFechamento` existe para o checkout mudar o total NA HORA em que o
+   * comprador responde "Você tem transporte próprio?", sem a tela refazer a
+   * conta: a comissão e o frete saem de `calculo-financeiro`, o mesmo lugar
+   * que depois cobra e registra. É só prévia — o valor definitivo continua
+   * sendo o de `definirLogistica` e da cobrança. Sem preço (só propostas,
+   * antes do aceite) não há o que prever, e a prévia vem nula.
+   */
+  private transporteDoCard(
+    coleta: { precoFinal?: unknown; precoSugerido?: unknown; precoFrete?: unknown },
+    janelas: Array<{ tiposLogistica?: unknown }> | null | undefined,
+  ) {
+    const preco = coleta.precoFinal ?? coleta.precoSugerido;
+    const linha = (tipo: TipoLogisticaFinanceiro) => {
+      const f = fechamentoEmReais(
+        calcularFechamento(preco, coleta.precoFrete, tipo),
+      );
+      return {
+        valorMaterial: f.valorMaterial,
+        freteCobrado: f.freteCobrado,
+        comissaoComprador: f.comissaoComprador,
+        totalComprador: f.totalComprador,
+      };
+    };
+
+    return {
+      modosTransporte: modosDasJanelas(janelas, (v) => this.lerTiposLogistica(v)),
+      previaFechamento:
+        preco === null || preco === undefined
+          ? null
+          : {
+              retirada: linha('retirada'),
+              entrega_gerador: linha('entrega_gerador'),
+              terceirizada: linha('terceirizada'),
+            },
     };
   }
 
@@ -475,6 +527,7 @@ export class ColetasService {
     return {
       ...coleta,
       modalidadesEntrega: this.unirModalidades(coleta.disponibilidades),
+      ...this.transporteDoCard(coleta, coleta.disponibilidades),
     };
   }
 
