@@ -21,6 +21,7 @@ import { MetricasModule } from './metricas/metricas.module';
 import { AdminModule } from './admin/admin.module';
 import { PedidosModule } from './pedidos/pedidos.module';
 import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
+import { RotaModule } from './rota/rota.module';
 
 @Module({
   imports: [
@@ -64,6 +65,9 @@ import { LogsNavegadorModule } from './logs-navegador/logs-navegador.module';
     // POST /logs/navegador: o front relata os erros que acontecem no
     // navegador. Mesmo risco: só este arquivo o importa.
     LogsNavegadorModule,
+    // GET /rota/minha: "A Minha Rota" (RF40). Mesmo risco dos de cima: só
+    // este arquivo o importa, e sem ele a rota não existe.
+    RotaModule,
   ],
   // O AppController veio do scaffold do Nest e nunca foi registrado, o que
   // deixava a API sem nenhuma rota que revelasse versão ou estado.
