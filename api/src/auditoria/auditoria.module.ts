@@ -2,7 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { AuditoriaService } from './auditoria.service';
 
 /**
- * A trilha de auditoria (RNF06).
+ * A trilha de auditoria (RNF14).
  *
  * `@Global`, como o PrismaModule, porque qualquer módulo pode precisar
  * registrar uma ação e exigir `imports: [AuditoriaModule]` em todos eles é o

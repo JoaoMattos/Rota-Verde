@@ -205,7 +205,7 @@ export class ComprasService {
    * saberem de antemão em que caso estão. Quem decide é a negociação-pai:
    *
    *   sem pai                         primeira proposta do comprador (rodada 1)
-   *   vendedor, pai = proposta        CONTRAPROPOSTA (RF29): a proposta vira
+   *   vendedor, pai = proposta        CONTRAPROPOSTA (RF23): a proposta vira
    *     pendente do comprador         `contra_proposta` e nasce a do vendedor
    *   comprador, pai = contraproposta nova proposta em resposta: a
    *     pendente do vendedor          contraproposta vira `contra_proposta`
@@ -866,7 +866,7 @@ export class ComprasService {
   }
 
   /**
-   * As rodadas de uma negociação, em ordem (RF29: "registrando as rodadas da
+   * As rodadas de uma negociação, em ordem (RF23: "registrando as rodadas da
    * negociação").
    *
    * Aceita o id de QUALQUER rodada: sobe pela `negociacaoPaiId` até a

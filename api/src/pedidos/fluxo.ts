@@ -201,7 +201,7 @@ export function montarFluxo(
 
 const DESCRICAO_DA_ROTA: Record<string, string> = {
   'POST /api/compras/:id/aceitar': 'Comprador aceitou o preço fixo',
-  // Desde o RF29 a mesma rota leva também a contraproposta do vendedor.
+  // Desde o RF23 a mesma rota leva também a contraproposta do vendedor.
   'POST /api/compras/:id/proposta': 'Proposta ou contraproposta de preço enviada',
   'PATCH /api/compras/negociacao/:id/aceitar': 'Proposta de preço aceita',
   'PATCH /api/compras/negociacao/:id/recusar': 'Proposta de preço recusada',

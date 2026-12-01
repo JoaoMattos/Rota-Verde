@@ -4,6 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { MetricasService } from '../metricas/metricas.service';
+import { lerSegredoDoJwt } from './segredo-jwt';
 
 export interface JwtPayload {
   sub: number;
@@ -20,7 +21,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET', 'rota-verde-secret'),
+      // Sem valor padrão (RNF10): a conferência do token usa o mesmo segredo
+      // que a assinatura, lido no mesmo lugar. Ver `segredo-jwt.ts`.
+      secretOrKey: lerSegredoDoJwt(configService),
     });
   }
 

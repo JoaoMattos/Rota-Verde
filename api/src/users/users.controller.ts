@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AtualizarPerfilDto } from './dto/atualizar-perfil.dto';
 import type { Request } from 'express';
 
 @Controller('users')
@@ -23,9 +24,13 @@ export class UsersController {
     return this.usersService.findById(user.id);
   }
 
+  /**
+   * Com DTO desde 30/11/2026: o corpo cru ia direto ao Prisma, e um campo
+   * desconhecido virava 500. Ver `AtualizarPerfilDto`.
+   */
   @UseGuards(JwtAuthGuard)
   @Patch('me')
-  async updateMe(@Req() req: Request, @Body() data: Record<string, any>) {
+  async updateMe(@Req() req: Request, @Body() data: AtualizarPerfilDto) {
     const user = req.user as any;
     return this.usersService.updateProfile(user.id, data);
   }

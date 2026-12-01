@@ -12,7 +12,8 @@ const LIMITE_LATENCIA_BANCO_MS = 500;
 const LIMITE_TAXA_ERROS = 0.02;
 
 /** Tabelas onde o projeto grava arquivo como base64 (Pendências e Decisões). */
-const TABELAS_COM_BASE64 = ['mensagem', 'coleta', 'documento'];
+// `material` entrou com as fotos do anúncio (RF09), gravadas no mesmo formato.
+const TABELAS_COM_BASE64 = ['mensagem', 'coleta', 'documento', 'material'];
 
 /** `COUNT`/`SUM` do MySQL voltam como bigint ou Decimal conforme o driver. */
 function numero(valor: unknown): number {

@@ -6,7 +6,7 @@ import {
 import { ComprasService } from './compras.service';
 
 /**
- * RF29 — "Permitir contraproposta, registrando as rodadas da negociação".
+ * RF23 — "Permitir contraproposta, registrando as rodadas da negociação".
  *
  * O banco aqui é de mentira, mas em memória e com as regras de filtro que o
  * serviço usa (igualdade, `in`, `not`, `lt`, `OR` e os filtros pela coleta e
@@ -140,7 +140,7 @@ class Banco {
   }
 }
 
-describe('ComprasService — contraproposta em rodadas (RF29)', () => {
+describe('ComprasService — contraproposta em rodadas (RF23)', () => {
   let banco: Banco;
   let prisma: any;
   let notificacoes: { criarSeQuiser: jest.Mock };

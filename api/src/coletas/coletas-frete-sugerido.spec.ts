@@ -35,7 +35,10 @@ describe('ColetasService — frete sugerido gravado na criação', () => {
     latOrigem: -19.98,
     lngOrigem: -44.02,
     precoFrete: 65,
-    materiais: [{ categoria: 'papelao', descricao: 'Papelão' }],
+    // RF09: o anúncio só nasce com ao menos uma foto do resíduo.
+    materiais: [
+      { categoria: 'papelao', descricao: 'Papelão', fotos: ['data:image/jpeg;base64,/9j/4AAQ'] },
+    ],
     disponibilidades: [
       {
         dia: '2026-10-27',
