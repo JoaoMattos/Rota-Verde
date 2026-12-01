@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -6,12 +7,14 @@ import 'package:http/testing.dart';
 import 'package:rota_verde/core/api/endpoints/coletas_api.dart';
 import 'package:rota_verde/core/api/endpoints/frete_api.dart';
 import 'package:rota_verde/core/cep/cep_service.dart';
+import 'package:rota_verde/core/device/seletor_de_foto.dart';
 import 'package:rota_verde/core/ui/material_visual.dart';
 import 'package:rota_verde/features/mapa/data/modo_de_transporte.dart';
 import 'package:rota_verde/features/mapa/data/oferta.dart';
 import 'package:rota_verde/features/vender/data/cadastro.dart';
 import 'package:rota_verde/features/vender/presentation/cadastro_controller.dart';
 
+import '../../support/dispositivos.dart';
 import '../../support/servidor_de_mentira.dart';
 
 /// O que o AwesomeAPI devolve para 13015-904.
@@ -49,6 +52,9 @@ Map<String, dynamic> sugestao({bool estimou = false, String? aviso}) => {
   },
 };
 
+/// A foto que a câmera de mentira devolve, como vai ao servidor.
+final fotoPng = FotoEscolhida(bytes: pngMinimo, mime: 'image/png').dataUrl;
+
 void main() {
   late ServidorDeMentira servidor;
   late List<String> consultasDeCep;
@@ -59,6 +65,7 @@ void main() {
     String? enderecoInicial,
     String? numeroInicial,
     http.Response Function(http.Request)? cep,
+    SeletorDeFoto? seletor,
   }) {
     final cliente = servidor.cliente();
     addTearDown(cliente.close);
@@ -80,6 +87,7 @@ void main() {
               ))(r);
         }),
       ),
+      seletor: seletor ?? fotoDeMentira(),
       agora: () => hoje,
       cepInicial: cepInicial,
       enderecoInicial: enderecoInicial,
@@ -90,10 +98,12 @@ void main() {
   }
 
   /// Preenche tudo o que as cinco etapas pedem, para testar a publicação.
-  void preencher(CadastroDeResiduoController c) {
+  Future<void> preencher(CadastroDeResiduoController c) async {
     c.alternarMaterial(MaterialCat.plastico);
     c.definirPeso(MaterialCat.plastico, '1.200');
     c.definirQuantidade('Aprox. 1.200 kg, 6 big bags');
+    // RF09: a foto do resíduo é obrigatória.
+    await c.escolherFoto(OrigemDaFoto.galeria);
     c.definirObservacoes('Material limpo.');
     c.definirEndereco('Rua Barão de Jaguara, Cambuí, Campinas');
     c.definirNumero('215');
@@ -118,25 +128,37 @@ void main() {
   });
 
   group('validação por etapa', () {
-    test('informações pedem material, quantidade, CEP e endereço', () {
-      final c = criar();
-      expect(
-        c.problemaDa(EtapaDoCadastro.informacoes),
-        contains('tipo de material'),
-      );
+    test(
+      'informações pedem material, quantidade, foto, CEP e endereço',
+      () async {
+        final c = criar();
+        expect(
+          c.problemaDa(EtapaDoCadastro.informacoes),
+          contains('tipo de material'),
+        );
 
-      c.alternarMaterial(MaterialCat.plastico);
-      expect(
-        c.problemaDa(EtapaDoCadastro.informacoes),
-        'Informe a quantidade aproximada.',
-      );
+        c.alternarMaterial(MaterialCat.plastico);
+        expect(
+          c.problemaDa(EtapaDoCadastro.informacoes),
+          'Informe a quantidade aproximada.',
+        );
 
-      c.definirQuantidade('Aprox. 1.200 kg');
-      expect(c.problemaDa(EtapaDoCadastro.informacoes), contains('CEP'));
+        c.definirQuantidade('Aprox. 1.200 kg');
+        expect(
+          c.problemaDa(EtapaDoCadastro.informacoes),
+          contains('Adicione ao menos uma foto do resíduo'),
+        );
 
-      c.definirCep('13015-904');
-      expect(c.problemaDa(EtapaDoCadastro.informacoes), 'Informe o endereço.');
-    });
+        await c.escolherFoto(OrigemDaFoto.camera);
+        expect(c.problemaDa(EtapaDoCadastro.informacoes), contains('CEP'));
+
+        c.definirCep('13015-904');
+        expect(
+          c.problemaDa(EtapaDoCadastro.informacoes),
+          'Informe o endereço.',
+        );
+      },
+    );
 
     test('peso que não é número barra a etapa e diz de qual material', () {
       final c = criar();
@@ -265,7 +287,7 @@ void main() {
         'publicar com frete zero e transportadora não chama o servidor',
         () async {
           final c = criar();
-          preencher(c);
+          await preencher(c);
           c.definirFrete(0);
           expect(await c.publicar(), isFalse);
           expect(c.erro, contains('maior que zero'));
@@ -307,9 +329,9 @@ void main() {
       expect(c.erro, contains('tipo de material'));
     });
 
-    test('avança etapa por etapa até a confirmação', () {
+    test('avança etapa por etapa até a confirmação', () async {
       final c = criar();
-      preencher(c);
+      await preencher(c);
       for (final esperada in [
         EtapaDoCadastro.preco,
         EtapaDoCadastro.disponibilidade,
@@ -322,9 +344,9 @@ void main() {
       expect(c.avancar(), isFalse);
     });
 
-    test('voltar e irPara só andam para trás', () {
+    test('voltar e irPara só andam para trás', () async {
       final c = criar();
-      preencher(c);
+      await preencher(c);
       c.avancar();
       c.avancar();
       expect(c.etapa, EtapaDoCadastro.disponibilidade);
@@ -652,9 +674,9 @@ void main() {
   group('publicar', () {
     test(
       'o corpo leva centavos, o CEP formatado e as janelas no formato do servidor',
-      () {
+      () async {
         final c = criar();
-        preencher(c);
+        await preencher(c);
         c.alternarForma(FormaDePagamento.transferencia);
 
         expect(c.corpo(), {
@@ -671,6 +693,7 @@ void main() {
               'categoria': 'plastico',
               'descricao': 'Plástico',
               'quantidadeEstimadaKg': 1200,
+              'fotos': [fotoPng],
             },
           ],
           'disponibilidades': [
@@ -685,9 +708,9 @@ void main() {
       },
     );
 
-    test('só proposta vai sem preço, e sem observação vai nulo', () {
+    test('só proposta vai sem preço, e sem observação vai nulo', () async {
       final c = criar();
-      preencher(c);
+      await preencher(c);
       c.definirObservacoes('   ');
       c.escolherModelo(ModeloPreco.negociavel);
 
@@ -699,7 +722,7 @@ void main() {
 
     test('publica no servidor e guarda o id', () async {
       final c = criar();
-      preencher(c);
+      await preencher(c);
       final ok = await c.publicar();
 
       expect(ok, isTrue);
@@ -727,7 +750,7 @@ void main() {
         'informe ao menos uma janela de data e hora',
       );
       final c = criar();
-      preencher(c);
+      await preencher(c);
       final ok = await c.publicar();
 
       expect(ok, isFalse);
@@ -738,7 +761,7 @@ void main() {
 
     test('recomeçar zera o anúncio e mantém o endereço', () async {
       final c = criar();
-      preencher(c);
+      await preencher(c);
       await c.publicar();
       c.recomecar();
 
@@ -774,6 +797,121 @@ void main() {
         Modalidade.entregaGerador,
         Modalidade.terceirizada,
       ]);
+    });
+  });
+
+  group('a foto do resíduo (RF09)', () {
+    test(
+      'começa sem foto, e a foto escolhida entra reduzida pelo seletor',
+      () async {
+        final camera = fotoDeMentira();
+        final c = criar(seletor: camera);
+        expect(c.fotos, isEmpty);
+        expect(c.temAlteracao, isFalse);
+
+        await c.escolherFoto(OrigemDaFoto.camera);
+
+        expect(camera.pedidos, [OrigemDaFoto.camera]);
+        expect(c.fotos.single.dataUrl, fotoPng);
+        expect(c.temAlteracao, isTrue);
+        expect(c.lendoFoto, isFalse);
+      },
+    );
+
+    test('publicar sem foto nem chama o servidor', () async {
+      final c = criar();
+      await preencher(c);
+      c.removerFoto(0);
+
+      expect(await c.publicar(), isFalse);
+      expect(c.erro, contains('Adicione ao menos uma foto do resíduo'));
+      expect(servidor.de('POST coletas'), isEmpty);
+    });
+
+    test(
+      'as fotos vão no primeiro material; a sugestão de frete não leva imagem',
+      () async {
+        final c = criar();
+        await preencher(c);
+        c.alternarMaterial(MaterialCat.vidro);
+        await c.escolherFoto(OrigemDaFoto.galeria);
+
+        final materiais = c.corpo()['materiais']! as List;
+        expect((materiais[0] as Map)['fotos'], [fotoPng, fotoPng]);
+        expect((materiais[1] as Map).containsKey('fotos'), isFalse);
+
+        await c.buscarSugestao();
+        expect(
+          jsonEncode(servidor.de('POST frete/sugestao').last.corpo),
+          isNot(contains('data:image')),
+        );
+      },
+    );
+
+    test('aceita até cinco fotos e avisa na sexta', () async {
+      final camera = fotoDeMentira();
+      final c = criar(seletor: camera);
+      for (var i = 0; i < CadastroDeResiduoController.maximoDeFotos; i++) {
+        await c.escolherFoto(OrigemDaFoto.galeria);
+      }
+      expect(c.fotos, hasLength(5));
+      expect(c.cabeFoto, isFalse);
+
+      await c.escolherFoto(OrigemDaFoto.galeria);
+      expect(c.fotos, hasLength(5));
+      expect(c.erroDaFoto, contains('até 5 fotos'));
+      // A sexta nem abre a câmera.
+      expect(camera.pedidos, hasLength(5));
+
+      c.removerFoto(4);
+      expect(c.cabeFoto, isTrue);
+      expect(c.erroDaFoto, isNull);
+    });
+
+    test('foto acima de 2 MB é recusada com o motivo', () async {
+      final c = criar(
+        seletor: SeletorDeMentira(
+          foto: FotoEscolhida(
+            bytes: Uint8List(CadastroDeResiduoController.limiteDaFoto),
+          ),
+        ),
+      );
+      await c.escolherFoto(OrigemDaFoto.camera);
+
+      expect(c.fotos, isEmpty);
+      expect(c.erroDaFoto, contains('passa de 2 MB'));
+    });
+
+    test('desistir da câmera não muda nada', () async {
+      final c = criar(seletor: SeletorDeMentira());
+      await c.escolherFoto(OrigemDaFoto.camera);
+
+      expect(c.fotos, isEmpty);
+      expect(c.erroDaFoto, isNull);
+    });
+
+    test('permissão negada vira aviso com o caminho dos ajustes', () async {
+      final c = criar(
+        seletor: SeletorDeMentira(
+          erro: const FotoIndisponivel(
+            'O aplicativo não tem permissão para a câmera.',
+            permissaoNegada: true,
+          ),
+        ),
+      );
+      await c.escolherFoto(OrigemDaFoto.camera);
+
+      expect(c.erroDaFoto, 'O aplicativo não tem permissão para a câmera.');
+      expect(c.precisaDosAjustes, isTrue);
+    });
+
+    test('recomeçar tira as fotos do anúncio anterior', () async {
+      final c = criar();
+      await preencher(c);
+      await c.publicar();
+      c.recomecar();
+
+      expect(c.fotos, isEmpty);
     });
   });
 }

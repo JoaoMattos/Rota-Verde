@@ -22,11 +22,17 @@ const handleResponse = async (response) => {
 
 // A primeira foto utilizavel entre os materiais de um residuo.
 //
-// `Material.fotos` e JSON no banco e nada o grava ainda: o formato nao esta
-// fixado. Aceita lista ou texto JSON, e cada item como texto ou como objeto
-// com `url`/`src`. So devolve endereco http(s) ou imagem embutida
+// `Material.fotos` e JSON no banco. Desde o RF09 (30/11/2026) o cadastro do
+// residuo grava ali as fotos como data URL de imagem (`data:image/jpeg;...`),
+// todas no primeiro material, e a publicacao exige ao menos uma. Os anuncios
+// anteriores nao tem foto, e linhas antigas guardaram o TEXTO '[]': por isso
+// continua aceitando lista ou texto JSON, e cada item como texto ou como
+// objeto com `url`/`src`. So devolve endereco http(s) ou imagem embutida
 // (`data:image/`) — qualquer outra coisa vira nulo, e a tela mostra o icone
 // do material no lugar.
+//
+// Na LISTA (`GET /coletas`) o servidor manda so a primeira foto do anuncio e
+// o total em `totalDeFotos`; as outras vem na leitura do card.
 function fotoDoResiduo(materiais) {
     for (const material of (materiais || [])) {
         let fotos = material && material.fotos;
@@ -154,32 +160,10 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
-    requestPasswordReset: async (email) => {
-        const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email })
-        });
-        return await handleResponse(response);
-    },
-
-    verifyRecoveryCode: async (email, code) => {
-        const response = await fetch(`${API_BASE_URL}/auth/verify-code`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, code })
-        });
-        return await handleResponse(response);
-    },
-
-    resetPassword: async (email, code, newPassword) => {
-        const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, code, newPassword })
-        });
-        return await handleResponse(response);
-    },
+    // A recuperação de senha pela tela de login saiu dos requisitos (decisão
+    // do João, 30/11/2026): o servidor só guardava o código na memória, sem
+    // enviar e-mail nenhum, e a tela mandava a pessoa procurar o código no
+    // console do navegador. As rotas continuam na API; a web só não as chama.
 
     // ==================== COLETAS ====================
     getColetas: async () => {
@@ -441,7 +425,7 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
-    // RF29. A contraproposta do vendedor (e a nova proposta do comprador em
+    // RF23. A contraproposta do vendedor (e a nova proposta do comprador em
     // resposta a ela) vai pela MESMA rota da proposta, com negociacaoPaiId:
     // quem decide o que ela é, pela negociação respondida, é o servidor. A
     // resposta de quem recebe usa aceitarNegociacao/recusarNegociacao.
@@ -572,7 +556,7 @@ const fakeApi = {
         return await handleResponse(response);
     },
 
-    // "A Minha Rota" (RF40): as paradas do dia de quem está logado, já em
+    // "A Minha Rota" (RF32): as paradas do dia de quem está logado, já em
     // sequência e com o contato de cada empresa. `dia` é AAAA-MM-DD; sem ele
     // o servidor usa hoje em America/Sao_Paulo.
     getMinhaRota: async (dia) => {

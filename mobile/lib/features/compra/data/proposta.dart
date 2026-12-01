@@ -73,7 +73,7 @@ class Proposta {
   /// O anúncio aceita proposta (não é de preço fixo puro).
   final bool aceitaProposta;
 
-  /// A contraproposta do vendedor a esta proposta (RF29), ou `null`.
+  /// A contraproposta do vendedor a esta proposta (RF23), ou `null`.
   final RodadaDaNegociacao? contraproposta;
 
   /// O limite de rodadas que a lista trouxe.

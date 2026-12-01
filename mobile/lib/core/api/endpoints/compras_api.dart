@@ -45,7 +45,7 @@ class ComprasApi {
   Future<dynamic> propostasRecebidas() =>
       _client.get('compras/propostas-recebidas');
 
-  /// O histórico de uma negociação (RF29): as rodadas da cadeia em ordem, a
+  /// O histórico de uma negociação (RF23): as rodadas da cadeia em ordem, a
   /// que espera resposta e se quem pediu pode responder ou contrapropor
   /// (`podeResponder`, `podeContrapropor`). Vale o id de qualquer rodada da
   /// cadeia; quem não é parte recebe 403.
@@ -94,7 +94,7 @@ class ComprasApi {
   Future<dynamic> recusarProposta(int negociacaoId) =>
       _client.patch('compras/negociacao/$negociacaoId/recusar');
 
-  /// Responde a rodada pendente com outro valor (RF29), até a quinta rodada:
+  /// Responde a rodada pendente com outro valor (RF23), até a quinta rodada:
   /// é a contraproposta do vendedor a uma proposta do comprador e, do lado do
   /// comprador, a nova proposta em resposta à contraproposta. A rodada
   /// respondida vira `contra_proposta` no servidor. [valorProposto] em

@@ -31,6 +31,11 @@ class SeletorDeMentira implements SeletorDeFoto {
   }
 }
 
+/// Uma câmera de mentira que sempre devolve o [pngMinimo].
+SeletorDeMentira fotoDeMentira() => SeletorDeMentira(
+  foto: FotoEscolhida(bytes: pngMinimo, mime: 'image/png'),
+);
+
 /// Os ajustes do aparelho de mentira: conta quantas vezes o aplicativo os abriu.
 class AjustesDeMentira implements AjustesDoAparelho {
   int aberturas = 0;

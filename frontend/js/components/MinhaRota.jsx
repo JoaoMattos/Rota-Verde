@@ -1,5 +1,5 @@
 // ===================================================================
-// A MINHA ROTA (RF40) — a rota do dia, com as paradas em sequência
+// A MINHA ROTA (RF32) — a rota do dia, com as paradas em sequência
 //
 // TCC, Quadro 3: "Coletas agendadas para o dia, em sequência, com o
 // contato de cada empresa". Antes esta tela listava TODAS as coletas

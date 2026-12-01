@@ -10,7 +10,7 @@ import '../../compra/presentation/minhas_compras_controller.dart'
 import 'folha_de_formato.dart';
 import 'relatorios_controller.dart';
 
-/// O botão de compartilhar da barra (telas 9.1, 9.2 e 9.4): pergunta se o
+/// O botão de compartilhar da barra (telas 9.1 e 9.2): pergunta se o
 /// relatório sai em PDF ou em planilha (CSV) e o entrega, com o resumo em
 /// texto, à folha de compartilhamento do sistema.
 ///

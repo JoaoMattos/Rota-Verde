@@ -141,7 +141,7 @@ class _CalendarioDaRotaState extends State<_CalendarioDaRota> {
   );
 }
 
-/// As paradas de um dia (RF40), numeradas na ordem do servidor: o horário, o
+/// As paradas de um dia (RF32), numeradas na ordem do servidor: o horário, o
 /// que se faz (retirada ou entrega), o endereço, a carga, a distância da
 /// anterior e o contato, com telefone e e-mail que abrem a ligação e o e-mail
 /// (ou se copiam, se o aparelho não abrir).

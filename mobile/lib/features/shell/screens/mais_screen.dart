@@ -188,7 +188,7 @@ class MaisScreen extends StatelessWidget {
               JGroup(
                 dividerInset: 58,
                 children: [
-                  // A minha rota (RF40): a transportadora a tem na aba Rota,
+                  // A minha rota (RF32): a transportadora a tem na aba Rota,
                   // ligada aos fretes; quem compra e busca, ou vende e
                   // entrega, a abre daqui, só para consulta.
                   JRow(

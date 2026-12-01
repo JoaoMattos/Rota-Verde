@@ -109,7 +109,7 @@ class MinhasColetasController extends ChangeNotifier {
       _propostas.where((p) => p.podeResponder(agora)).toList(growable: false);
 
   /// As propostas a que o vendedor respondeu com outro valor, esperando o
-  /// comprador (RF29): não pedem nada do vendedor, mas ainda não acabaram.
+  /// comprador (RF23): não pedem nada do vendedor, mas ainda não acabaram.
   List<PropostaRecebida> get propostasAguardandoComprador => _propostas
       .where((p) => !p.podeResponder(agora) && p.aguardandoComprador(agora))
       .toList(growable: false);
@@ -326,7 +326,7 @@ class MinhasColetasController extends ChangeNotifier {
     'Não foi possível recusar a proposta.',
   );
 
-  /// Responde a proposta com outro valor (RF29): a proposta do comprador vira
+  /// Responde a proposta com outro valor (RF23): a proposta do comprador vira
   /// `contra_proposta` e nasce a contraproposta, com 48 h para ele responder.
   /// [valorCentavos] em centavos; o servidor recusa depois da quinta rodada, e
   /// a recusa fica em [erroDeAcao].

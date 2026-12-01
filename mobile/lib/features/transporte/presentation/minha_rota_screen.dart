@@ -8,7 +8,7 @@ import '../../../core/ui/nav.dart';
 import 'rota_do_dia_controller.dart';
 import 'rota_do_dia_view.dart';
 
-/// A minha rota (RF40) para quem não é transportadora, aberta por Mais: as
+/// A minha rota (RF32) para quem não é transportadora, aberta por Mais: as
 /// paradas do dia de quem compra e busca com transporte próprio (a retirada na
 /// origem) e de quem vende e entrega (a entrega no destino). Só informa: não
 /// há frete a iniciar, e o resto da compra ou da venda continua nas abas

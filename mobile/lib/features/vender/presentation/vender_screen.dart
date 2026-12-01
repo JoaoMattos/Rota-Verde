@@ -346,7 +346,7 @@ class _VenderScreenState extends State<VenderScreen> {
               ),
           ],
           // Contrapropostas do vendedor que o comprador ainda não respondeu
-          // (RF29): não pedem nada do vendedor, mas a negociação segue.
+          // (RF23): não pedem nada do vendedor, mas a negociação segue.
           if (comOComprador.isNotEmpty) ...[
             const _Secao('Aguardando o comprador'),
             for (final pr in comOComprador)
@@ -607,7 +607,7 @@ class _CartaoDeCompraAAceitar extends StatelessWidget {
 }
 
 /// Uma proposta de preço recebida: quem propôs, o valor e o estado. Com a
-/// contraproposta do vendedor (RF29), o valor que ele sugeriu e em que pé ela
+/// contraproposta do vendedor (RF23), o valor que ele sugeriu e em que pé ela
 /// está ("Você sugeriu R$ 900,00 · Aguardando o comprador").
 class _CartaoDeProposta extends StatelessWidget {
   const _CartaoDeProposta({

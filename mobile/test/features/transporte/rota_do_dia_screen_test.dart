@@ -9,7 +9,7 @@ import '../../support/servidor_de_mentira.dart';
 import '../../support/transporte_de_mentira.dart';
 import '../../support/vendas_de_mentira.dart' show custodiaDa;
 
-/// A Minha Rota (RF40) na aba Rota: o dia, as paradas em ordem, o contato e a
+/// A Minha Rota (RF32) na aba Rota: o dia, as paradas em ordem, o contato e a
 /// ligação com os fretes que já existiam (iniciar viagem, posição).
 void main() {
   setUpAll(cargarFontes);

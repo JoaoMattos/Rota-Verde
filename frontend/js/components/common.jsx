@@ -510,7 +510,7 @@ const reaisJ = (valor) => {
 };
 
 // ===================================================================
-// RODADAS DA NEGOCIAÇÃO (RF29) — a mesma lista para comprador e vendedor
+// RODADAS DA NEGOCIAÇÃO (RF23) — a mesma lista para comprador e vendedor
 // ===================================================================
 const SITUACAO_DA_RODADA = {
     pendente: { tom: 'warn', texto: 'Aguardando resposta' },
@@ -525,6 +525,20 @@ const dataHoraCurtaJ = (valor) => {
     const d = new Date(valor);
     if (isNaN(d.getTime())) return '';
     return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+};
+
+// Uma DATA SEM HORA ("2026-10-29", ou a mesma data como meia-noite UTC, que é
+// como o servidor devolve uma coluna DATE) no formato 29/10/2026.
+//
+// `new Date('2026-10-29')` é meia-noite em UTC, e `toLocaleDateString` sem
+// fuso mostra essa hora no fuso do navegador: no Brasil (UTC−3) vira 21h do
+// dia 28, e a tela mostrava o dia anterior. Lida em UTC, a data é a que foi
+// gravada — o mesmo critério de PainelCompra e de A Minha Rota.
+const formatarDia = (valor, opcoes) => {
+    if (!valor) return '';
+    const d = new Date(valor);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('pt-BR', Object.assign({}, opcoes || {}, { timeZone: 'UTC' }));
 };
 
 // Busca GET /compras/negociacao/:id/rodadas e mostra as rodadas em ordem:

@@ -37,14 +37,14 @@ const AgendamentoModal = ({ isOpen, onClose, coletaId, onAgendado }) => {
         }
     };
 
-    const formatDate = (dateStr) => {
-        const date = new Date(dateStr);
-        return date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
-    };
+    // O dia e a hora da janela chegam como meia-noite UTC e como 1970-01-01
+    // com a hora em UTC: lidos no fuso do navegador, o dia 30 virava 29 e as
+    // 08:00 viravam 05:00. Em UTC, como PainelCompra já faz.
+    const formatDate = (dateStr) => formatarDia(dateStr, { weekday: 'long', day: '2-digit', month: 'long' });
 
     const formatTime = (timeStr) => {
         const date = new Date(timeStr);
-        return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
     };
 
     const getLogisticaIcon = (tipo) => {

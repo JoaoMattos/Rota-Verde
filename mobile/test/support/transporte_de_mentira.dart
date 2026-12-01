@@ -225,7 +225,7 @@ Map<String, dynamic> rotaDoDia(
 
 /// Abre a aba Rota com [propostas] (`minhas-propostas`) no servidor de mentira.
 ///
-/// A aba abre na rota do dia (RF40); [rota] é a resposta de `GET /rota/minha`
+/// A aba abre na rota do dia (RF32); [rota] é a resposta de `GET /rota/minha`
 /// (sem ela, um dia sem paradas, a menos que o teste já tenha registrado a
 /// rota e passe [registrarRota] falso). Com [todasAsViagens], o teste segue na
 /// parte "Todas as viagens", a lista de fretes de qualquer dia.

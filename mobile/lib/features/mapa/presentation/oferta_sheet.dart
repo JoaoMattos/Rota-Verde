@@ -122,7 +122,11 @@ class OfertaCard extends StatelessWidget {
                     FotoDaOferta(
                       fonte: oferta.fotos.isEmpty ? null : oferta.fotos.first,
                       indice: oferta.fotos.isEmpty ? null : 1,
-                      total: oferta.fotos.isEmpty ? null : oferta.fotos.length,
+                      // A lista traz só a primeira foto; o total é o do
+                      // anúncio, que o servidor manda ao lado.
+                      total: oferta.fotos.isEmpty
+                          ? null
+                          : (oferta.totalDeFotos ?? oferta.fotos.length),
                     ),
                     const SizedBox(height: 12),
                     Row(

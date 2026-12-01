@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/app_scope.dart';
+import '../../../core/device/seletor_de_foto.dart';
 import '../../../core/format/brl.dart';
 import '../../../core/format/datas.dart';
 import '../../../core/theme/app_typography.dart';
@@ -203,6 +205,8 @@ class _PassoInformacoesState extends State<PassoInformacoes> {
             ),
           ],
         ),
+        const _Titulo('Fotos do resíduo *'),
+        _FotosDoResiduo(controller: c),
         const _Titulo('Onde está o material?'),
         JFieldGroup(
           children: [
@@ -266,6 +270,165 @@ class _PassoInformacoesState extends State<PassoInformacoes> {
         else
           const _Dica('O CEP define a posição no mapa.'),
       ],
+    );
+  }
+}
+
+/// As fotos do resíduo (RF09): as escolhidas, com "Remover", e os botões da
+/// câmera e da galeria. Ao menos uma é obrigatória; a primeira é a capa, a que
+/// aparece no mapa.
+class _FotosDoResiduo extends StatelessWidget {
+  const _FotosDoResiduo({required this.controller});
+
+  final CadastroDeResiduoController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    final c = controller;
+    final fotos = c.fotos;
+    final ocupado = c.lendoFoto || c.publicando;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (fotos.isNotEmpty || c.lendoFoto) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < fotos.length; i++)
+                _MiniaturaDaFoto(
+                  foto: fotos[i],
+                  indice: i,
+                  capa: i == 0,
+                  aoRemover: ocupado ? null : () => c.removerFoto(i),
+                ),
+              if (c.lendoFoto)
+                SizedBox(
+                  width: 88,
+                  height: 88,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: p.cell,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Center(child: JLoading()),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: JButton(
+                fotos.isEmpty ? 'Tirar foto' : 'Tirar outra',
+                kind: JButtonKind.alt,
+                size: JButtonSize.medium,
+                icon: Icons.photo_camera_rounded,
+                onPressed: ocupado || !c.cabeFoto
+                    ? null
+                    : () => unawaited(c.escolherFoto(OrigemDaFoto.camera)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: JButton(
+                'Galeria',
+                kind: JButtonKind.alt,
+                size: JButtonSize.medium,
+                icon: Icons.photo_library_rounded,
+                onPressed: ocupado || !c.cabeFoto
+                    ? null
+                    : () => unawaited(c.escolherFoto(OrigemDaFoto.galeria)),
+              ),
+            ),
+          ],
+        ),
+        if (c.erroDaFoto != null) ...[
+          const SizedBox(height: 10),
+          JBanner(
+            tone: JTone.bad,
+            text: c.erroDaFoto!,
+            // Permissão negada: a pessoa a liga de novo nos ajustes (tela 12.5).
+            action: c.precisaDosAjustes ? 'Abrir os ajustes' : null,
+            onAction: c.precisaDosAjustes
+                ? () => unawaited(AppScope.of(context).ajustes.abrirOsDoApp())
+                : null,
+          ),
+        ],
+        _Dica(
+          c.cabeFoto
+              ? 'Ao menos uma, até ${CadastroDeResiduoController.maximoDeFotos}. '
+                    'É por ela que o comprador confere o material; a primeira '
+                    'aparece no mapa.'
+              : 'Limite de ${CadastroDeResiduoController.maximoDeFotos} fotos. '
+                    'Remova uma para trocar.',
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniaturaDaFoto extends StatelessWidget {
+  const _MiniaturaDaFoto({
+    required this.foto,
+    required this.indice,
+    required this.capa,
+    this.aoRemover,
+  });
+
+  final FotoEscolhida foto;
+  final int indice;
+  final bool capa;
+  final VoidCallback? aoRemover;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.j;
+    return SizedBox(
+      width: 88,
+      height: 88,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Semantics(
+                image: true,
+                label: 'Foto ${indice + 1} do resíduo',
+                child: Image.memory(
+                  foto.bytes,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => ColoredBox(color: p.cell),
+                ),
+              ),
+            ),
+          ),
+          if (capa) const Positioned(left: 4, bottom: 4, child: JPill('Capa')),
+          Positioned(
+            right: 4,
+            top: 4,
+            child: JPressable(
+              onTap: aoRemover,
+              semanticLabel: 'Remover a foto ${indice + 1}',
+              child: Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: p.bad, shape: BoxShape.circle),
+                child: const Icon(
+                  Icons.close_rounded,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -665,7 +828,7 @@ Future<ModoDeTransporte?> _mostrarEscolhaDoTransporte(
 );
 
 /// Os dias e horários em que o vendedor entrega ou deixa buscar, cada um com
-/// quem faz o transporte nele (tela 6.6; RF20: a escolha é por horário).
+/// quem faz o transporte nele (tela 6.6; RF12: a escolha é por horário).
 class PassoDisponibilidade extends StatelessWidget {
   const PassoDisponibilidade({super.key, required this.controller});
 
@@ -1004,6 +1167,10 @@ class PassoConfirmar extends StatelessWidget {
           itens: [
             JKeyValue('Materiais', value: c.titulo),
             JKeyValue('Quantidade', value: c.quantidade.trim()),
+            JKeyValue(
+              'Fotos',
+              value: c.fotos.length == 1 ? '1 foto' : '${c.fotos.length} fotos',
+            ),
             JKeyValue('Endereço', value: endereco),
             JKeyValue('CEP', value: c.cep),
             if (c.observacoes.trim().isNotEmpty)

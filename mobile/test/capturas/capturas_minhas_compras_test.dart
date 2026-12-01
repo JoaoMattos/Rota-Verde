@@ -256,7 +256,7 @@ void main() {
           'valorProposto': '960.00',
           'status': 'contra_proposta',
           'rodada': 1,
-          // A contraproposta do vendedor, ainda esperando a resposta (RF29).
+          // A contraproposta do vendedor, ainda esperando a resposta (RF23).
           'contraproposta': {
             'id': 21,
             'rodada': 2,

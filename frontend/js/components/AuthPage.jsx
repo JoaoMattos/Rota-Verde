@@ -2,20 +2,23 @@
 // TELA DE AUTENTICAÇÃO
 // ============================
 const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) => {
-    // viewMode controla 'login', 'register', 'forgot', 'verifyCode', 'resetPassword'
+    // viewMode controla 'login' e 'register'.
+    //
+    // A recuperação de senha ('forgot', 'verifyCode', 'resetPassword') saiu
+    // dos requisitos (decisão do João, 30/11/2026). O servidor nunca enviou o
+    // código por e-mail — guardava na memória —, e a tela mandava a pessoa
+    // procurá-lo no console do navegador. Oferecer um caminho que não chega a
+    // lugar nenhum é pior que não oferecer.
     const [viewMode, setViewMode] = useState(initialViewMode);
     const [error, setError] = useState('');
 
-    const [successMessage, setSuccessMessage] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isFetchingCep, setIsFetchingCep] = useState(false);
 
     // Estados do formulário
     const [fullName, setFullName] = useState('');
-    const [email, setEmail] = useState(''); // Usado para login, cadastro E recuperação
+    const [email, setEmail] = useState(''); // Usado para login e cadastro
     const [password, setPassword] = useState('');
-    const [code, setCode] = useState('');
-    const [newPassword, setNewPassword] = useState('');
 
     const [cpf, setCpf] = useState('');
     const [cnpj, setCnpj] = useState('');
@@ -31,12 +34,9 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
     // Função para limpar todos os campos e erros
     const resetFormState = () => {
         setError('');
-        setSuccessMessage('');
         setFullName('');
         setEmail('');
         setPassword('');
-        setCode('');
-        setNewPassword('');
         setCpf('');
         setCnpj('');
         setAddress('');
@@ -63,12 +63,6 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
         if (viewMode === 'register') {
             validatePassword(newPassword);
         }
-    };
-
-    const handleNewPasswordChange = (e) => {
-        const newPw = e.target.value;
-        setNewPassword(newPw);
-        validatePassword(newPw);
     };
 
     // *** FUNÇÃO handleCepChange CORRIGIDA ***
@@ -133,11 +127,9 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
         setCnpj(formatted);
     };
 
-    // handleAuth usa 'email' para recuperação
     const handleAuth = async (e) => {
         e.preventDefault();
         setError('');
-        setSuccessMessage('');
         setIsLoading(true);
         try {
             if (viewMode === 'login') {
@@ -160,38 +152,6 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                 window.showToast && window.showToast({ type: 'success', title: 'Cadastro realizado!', message: 'Faça o login para continuar.' });
                 resetFormState();
                 setViewMode('login');
-
-            } else if (viewMode === 'forgot') {
-                if (!email) throw new Error('Por favor, insira seu email.');
-
-                // *** CHAMA A API COM EMAIL ***
-                await fakeApi.requestPasswordReset(email);
-
-                setSuccessMessage('Código enviado! Verifique o console do navegador.');
-                setPassword('');
-                setViewMode('verifyCode');
-
-            } else if (viewMode === 'verifyCode') {
-                if (!code) throw new Error('Por favor, insira o código.');
-
-                // *** VERIFICA COM EMAIL ***
-                await fakeApi.verifyRecoveryCode(email, code);
-                setSuccessMessage('Código verificado! Defina sua nova senha.');
-                setViewMode('resetPassword');
-
-            } else if (viewMode === 'resetPassword') {
-                if (!newPassword) throw new Error('Por favor, insira a nova senha.');
-                const isPasswordValid = validatePassword(newPassword);
-                if (!isPasswordValid) {
-                    throw new Error('A sua senha não cumpre todos os requisitos.');
-                }
-
-                // *** RESETA COM EMAIL ***
-                await fakeApi.resetPassword(email, code, newPassword);
-
-                window.showToast && window.showToast({ type: 'success', title: 'Senha redefinida!', message: 'Pode fazer o login.' });
-                resetFormState();
-                setViewMode('login');
             }
         } catch (err) {
             setError(err.message);
@@ -207,38 +167,19 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
         resetFormState();
         setViewMode(prev => prev === 'login' ? 'register' : 'login');
     };
-    const showForgotView = (e) => {
-        e.preventDefault();
-        resetFormState();
-        setViewMode('forgot');
-    };
-    const showLoginView = (e) => {
-        e.preventDefault();
-        resetFormState();
-        setViewMode('login');
-    };
 
     // Textos dinâmicos baseados no modo
     const titles = {
         login: 'Aceda à sua conta',
-        register: 'Crie uma nova conta',
-        forgot: 'Recuperar Senha',
-        verifyCode: 'Verificar Código',
-        resetPassword: 'Definir Nova Senha'
+        register: 'Crie uma nova conta'
     };
     const subtitles = {
         login: 'Bem-vindo de volta!',
-        register: 'Preencha seus dados para começar',
-        forgot: 'Insira seu email para redefinir sua senha',
-        verifyCode: `Enviamos um código de 6 dígitos para ${email || 'seu email'}.`, // Atualizado
-        resetPassword: 'Crie uma senha forte e segura.'
+        register: 'Preencha seus dados para começar'
     };
     const buttonTexts = {
         login: 'Entrar',
-        register: 'Cadastrar',
-        forgot: 'Enviar Código', // Atualizado
-        verifyCode: 'Verificar Código',
-        resetPassword: 'Redefinir Senha'
+        register: 'Cadastrar'
     };
 
     return (
@@ -254,45 +195,23 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                 </div>
 
                 {error && <p className="bg-j-bad-bg text-j-bad p-3 rounded-xl mb-4 text-center">{error}</p>}
-                {successMessage && <p className="bg-j-tint-bg text-j-tint p-3 rounded-xl mb-4 text-center">{successMessage}</p>}
 
                 <form onSubmit={handleAuth}>
                     <div className="space-y-4">
 
-                        {/* --- Campos de Email (Usado em todos os modos agora) --- */}
-                        {(viewMode === 'login' || viewMode === 'register' || viewMode === 'forgot') && (
-                            <input
-                                type="email"
-                                placeholder="Email"
-                                required
-                                className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
-                                value={email}
-                                onChange={e => setEmail(e.target.value)}
-                            />
-                        )}
-                        {(viewMode === 'verifyCode' || viewMode === 'resetPassword') && (
-                            <div>
-                                <label className="block text-sm font-medium text-j-fg mb-1">Email</label>
-                                <input
-                                    type="email"
-                                    className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent bg-j-fill text-j-fg2 "
-                                    value={email}
-                                    disabled
-                                    readOnly
-                                />
-                            </div>
-                        )}
+                        {/* --- Campo de Email (login e cadastro) --- */}
+                        <input
+                            type="email"
+                            placeholder="Email"
+                            required
+                            className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
+                            value={email}
+                            onChange={e => setEmail(e.target.value)}
+                        />
 
-                        {/* --- Campos de Senha (Login) --- */}
+                        {/* --- Campo de Senha (Login) --- */}
                         {viewMode === 'login' && (
-                            <>
-                                <input type="password" placeholder="Senha" required className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent" value={password} onChange={handlePasswordChange} />
-                                <div className="text-right text-sm">
-                                    <a href="#" className="font-semibold text-j-tint hover:underline" onClick={showForgotView}>
-                                        Esqueceu sua senha?
-                                    </a>
-                                </div>
-                            </>
+                            <input type="password" placeholder="Senha" required className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent" value={password} onChange={handlePasswordChange} />
                         )}
 
                         {/* --- Campos de Cadastro (Register) --- */}
@@ -340,34 +259,6 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                                 />
                             </>
                         )}
-
-                        {/* --- Campo de Código (verifyCode) --- */}
-                        {viewMode === 'verifyCode' && (
-                            <input
-                                type="text"
-                                placeholder="Código de 6 dígitos"
-                                required
-                                className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
-                                value={code}
-                                onChange={e => setCode(e.target.value)}
-                                maxLength="6"
-                            />
-                        )}
-
-                        {/* --- Campos de Nova Senha (resetPassword) --- */}
-                        {viewMode === 'resetPassword' && (
-                            <>
-                                <input
-                                    type="password"
-                                    placeholder="Nova Senha"
-                                    required
-                                    className="w-full px-4 py-3 rounded-xl bg-j-fill border border-transparent"
-                                    value={newPassword}
-                                    onChange={handleNewPasswordChange}
-                                />
-                                <PasswordValidator rules={passwordValidation} />
-                            </>
-                        )}
                     </div>
 
                     <button type="submit" disabled={isLoading || isFetchingCep} className="w-full mt-6 px-4 py-3 bg-j-tint text-j-tint-ink font-semibold rounded-xl disabled:opacity-40">
@@ -376,18 +267,10 @@ const AuthPage = ({ onLoginSuccess, initialViewMode = 'login', onBackClick }) =>
                 </form>
 
                 <p className="text-sm text-center text-j-fg2 mt-6">
-                    {(viewMode === 'forgot' || viewMode === 'verifyCode' || viewMode === 'resetPassword') ? (
-                        <a href="#" className="font-semibold text-j-tint hover:underline" onClick={showLoginView}>
-                            &larr; Voltar para o Login
-                        </a>
-                    ) : (
-                        <>
-                            {viewMode === 'login' ? 'Ainda não tem conta?' : 'Já tem uma conta?'}
-                            <a href="#" className="font-semibold text-j-tint hover:underline ml-1" onClick={toggleLoginRegister}>
-                                {viewMode === 'login' ? 'Cadastre-se' : 'Faça login'}
-                            </a>
-                        </>
-                    )}
+                    {viewMode === 'login' ? 'Ainda não tem conta?' : 'Já tem uma conta?'}
+                    <a href="#" className="font-semibold text-j-tint hover:underline ml-1" onClick={toggleLoginRegister}>
+                        {viewMode === 'login' ? 'Cadastre-se' : 'Faça login'}
+                    </a>
                 </p>
             </Card>
         </div>

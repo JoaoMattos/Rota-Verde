@@ -79,8 +79,6 @@ void main() {
 
       expect(find.text('Histórico de recolhas'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
-      expect(find.text('Impacto ambiental'), findsOneWidget);
-      expect(find.text('PREVISTO'), findsOneWidget);
     });
 
     testWidgets('troca o período pela folha', (tester) async {
@@ -385,23 +383,16 @@ void main() {
     });
   });
 
-  group('o impacto (tela 9.4)', () {
-    testWidgets('é previsto: mostra o material recolhido e não inventa CO₂', (
+  group('sem impacto ambiental (saiu dos requisitos)', () {
+    testWidgets('a tela não oferece mais o impacto, só o histórico', (
       tester,
     ) async {
       await abrirRelatorios(tester, servidor, coletas: coletasDeOutubro());
-      await rolar(tester, find.text('Impacto ambiental'));
-      await tocar(tester, find.text('Impacto ambiental'));
+      await rolar(tester, find.text('Histórico de recolhas'));
 
-      expect(find.text('Impacto'), findsOneWidget);
-      expect(find.text('Previsto, ainda não calculado'), findsOneWidget);
-      expect(find.text('MATERIAL RECOLHIDO'), findsOneWidget);
-      expect(find.text('6,2 t'), findsOneWidget);
-      expect(find.text('Em 5 recolhas realizadas'), findsOneWidget);
-      // O que não existe aparece como o que é: sem número de exemplo.
-      expect(find.text('Ainda não calculado'), findsOneWidget);
-      expect(find.text('Ainda não existe'), findsOneWidget);
-      expect(find.text('—'), findsNWidgets(2));
+      expect(find.text('Histórico de recolhas'), findsOneWidget);
+      expect(find.text('Impacto ambiental'), findsNothing);
+      expect(find.text('PREVISTO'), findsNothing);
     });
   });
 

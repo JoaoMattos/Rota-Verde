@@ -66,7 +66,7 @@ Contrato combinado com a API que está sendo escrita no mesmo ramo
 (`feat/requisitos-do-tcc`). O app só lê e manda o que está aqui; nenhuma conta
 de dinheiro é feita nele.
 
-**Negociação em rodadas (RF29), `ComprasApi`:**
+**Negociação em rodadas (RF23), `ComprasApi`:**
 
 - `POST /compras/:coletaId/proposta` (`contrapropor`, `criarProposta`): o mesmo
   corpo `{ valorProposto, justificativa?, negociacaoPaiId? }`. Com
@@ -100,7 +100,7 @@ de dinheiro é feita nele.
 - `POST /compras/:id/agendar` e `PATCH /compras/:id/logistica`: 400 quando a
   modalidade não pertence à janela; o app só oferece as da janela.
 
-**A Minha Rota (RF40), `RotaApi`:**
+**A Minha Rota (RF32), `RotaApi`:**
 
 - **Nova** `GET /rota/minha?dia=AAAA-MM-DD` (`minha(dia:)`): `{ dia,
   fusoHorario, total, paradas[] }`, paradas já em ordem. Sem `dia`, o servidor
