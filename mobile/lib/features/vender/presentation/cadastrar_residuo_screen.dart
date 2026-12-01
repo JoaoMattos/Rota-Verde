@@ -29,6 +29,8 @@ Future<bool> mostrarCadastroDeResiduo(
     coletas: s.coletas,
     frete: s.frete,
     cepService: s.cep,
+    // A mesma câmera e galeria da foto do recebimento (RF09).
+    seletor: s.seletorDeFoto,
     cepInicial: usuario.cep,
     enderecoInicial: usuario.endereco,
     numeroInicial: usuario.numero,

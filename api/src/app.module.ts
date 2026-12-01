@@ -65,7 +65,7 @@ import { RotaModule } from './rota/rota.module';
     // POST /logs/navegador: o front relata os erros que acontecem no
     // navegador. Mesmo risco: só este arquivo o importa.
     LogsNavegadorModule,
-    // GET /rota/minha: "A Minha Rota" (RF40). Mesmo risco dos de cima: só
+    // GET /rota/minha: "A Minha Rota" (RF32). Mesmo risco dos de cima: só
     // este arquivo o importa, e sem ele a rota não existe.
     RotaModule,
   ],

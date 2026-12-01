@@ -2,7 +2,7 @@
 // ADMINISTRAÇÃO — Auditoria
 //
 // A trilha (log_auditoria) com filtro, paginação, comparação antes/depois e
-// exportação. Atende o RNF06, que até esta tela não tinha nem gravação.
+// exportação. Atende o RNF14, que até esta tela não tinha nem gravação.
 // ===================================================================
 
 const ADM_ACOES = ['criar', 'atualizar', 'deletar', 'login', 'logout', 'exportar', 'agendar', 'cancelar', 'aprovar', 'recusar'];

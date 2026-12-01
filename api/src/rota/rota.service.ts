@@ -96,7 +96,7 @@ function enderecoDe(pessoa: Pessoa | null): string | null {
 }
 
 /**
- * "A Minha Rota" (RF40; TCC, Quadro 3: "Coletas agendadas para o dia, em
+ * "A Minha Rota" (RF32; TCC, Quadro 3: "Coletas agendadas para o dia, em
  * sequência, com o contato de cada empresa").
  *
  * Antes a tela listava TODAS as coletas agendadas da plataforma, sem dono e

@@ -29,7 +29,7 @@ enum RespostaDaNegociacao {
   respondeu,
 }
 
-/// A negociação de uma proposta, do lado de quem compra (RF29): o que a pessoa
+/// A negociação de uma proposta, do lado de quem compra (RF23): o que a pessoa
 /// propôs, o que o vendedor sugeriu e o histórico das rodadas. Com a
 /// contraproposta aberta, a pessoa aceita, recusa ou manda outro valor (este,
 /// só antes da quinta rodada: na última cabe aceitar ou recusar).

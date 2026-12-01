@@ -102,7 +102,7 @@ const UserProfileModal = ({ userId, onClose }) => {
                             {user.fundada_em && (
                                 <div className="bg-j-fill rounded-xl p-3">
                                     <p className="text-xs text-j-fg2 font-medium">{isEmpresa ? 'Fundada em' : 'Data de Nascimento'}</p>
-                                    <p className="text-j-fg font-semibold">{new Date(user.fundada_em).toLocaleDateString('pt-BR')}</p>
+                                    <p className="text-j-fg font-semibold">{formatarDia(user.fundada_em)}</p>
                                 </div>
                             )}
                             {user.no_app_desde && (

@@ -69,14 +69,16 @@ void main() {
     });
 
     test(
-      'não inventa impacto ambiental: diz que ainda não foi calculado',
+      'não fala de impacto ambiental, que saiu dos requisitos, e diz o que o '
+      'total é',
       () async {
         final t = await texto(resumoDeOutubro());
-        expect(t, contains('ainda'));
-        expect(t, contains('calculado'));
-        // Nenhum número de CO2 evitado, nem a expressão do desenho antigo.
+        expect(t, isNot(contains('Impacto')));
+        expect(t, isNot(contains('CO2')));
+        // Nem a expressão do desenho antigo.
         expect(t, isNot(contains('desviado')));
         expect(t, isNot(contains('aterro')));
+        expect(t, contains('destino final'));
       },
     );
 

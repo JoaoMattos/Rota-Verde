@@ -629,7 +629,7 @@ Future<bool> mostrarNovaRodada(
   );
 }
 
-/// Responder à contraproposta do vendedor com outro valor (RF29): a nova
+/// Responder à contraproposta do vendedor com outro valor (RF23): a nova
 /// proposta aponta a contraproposta ([contrapropostaId]) e abre a rodada
 /// seguinte; a contraproposta vira `contra_proposta` no servidor. Devolve
 /// `true` se a nova proposta foi enviada.

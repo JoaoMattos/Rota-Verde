@@ -59,6 +59,22 @@ void main() {
       },
     );
 
+    test(
+      'na lista vem só a primeira foto, e o total do anúncio vem ao lado',
+      () {
+        final json = ofertaJson()..['totalDeFotos'] = 3;
+        (json['materiais'] as List)[0]['fotos'] = [
+          'data:image/jpeg;base64,AAAA',
+        ];
+
+        final o = Oferta.fromJson(json);
+        expect(o.fotos, ['data:image/jpeg;base64,AAAA']);
+        expect(o.totalDeFotos, 3);
+        // Na leitura do card o campo não vem: vale o que chegou.
+        expect(Oferta.fromJson(ofertaJson()).totalDeFotos, isNull);
+      },
+    );
+
     test('só proposta não tem preço', () {
       final o = oferta(modelo: 'negociavel', preco: null);
       expect(o.modeloPreco, ModeloPreco.negociavel);

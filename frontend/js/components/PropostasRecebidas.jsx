@@ -1,6 +1,6 @@
 // ===================================================================
 // PROPOSTAS RECEBIDAS — Tela para o dono da coleta aceitar, recusar ou
-// contrapropor (RF29)
+// contrapropor (RF23)
 // O gerador vê todas as propostas que recebeu nas suas coletas
 // Pode aceitar (define comprador), recusar (libera para outros) ou
 // contrapropor outro valor: a negociação segue em rodadas, até 5 por
@@ -10,7 +10,7 @@ const PropostasRecebidas = ({ user, onNavigateChat, coletas = [], onAtualizar, a
     const [iniciando, setIniciando] = useState(null);
     const [respondendo, setRespondendo] = useState(null);
 
-    // Contraproposta (RF29): a proposta que o vendedor está respondendo com
+    // Contraproposta (RF23): a proposta que o vendedor está respondendo com
     // outro valor, e quais propostas estão com as rodadas abertas na tela.
     const [contrapondo, setContrapondo] = useState(null);
     const [rodadasAbertas, setRodadasAbertas] = useState({});

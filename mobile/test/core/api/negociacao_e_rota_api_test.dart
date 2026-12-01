@@ -6,8 +6,8 @@ import 'package:rota_verde/core/api/endpoints/rota_api.dart';
 import '../../support/servidor_de_mentira.dart';
 
 /// O fio das rotas novas e alteradas de 30/11/2026: a contraproposta e as
-/// rodadas (RF29), a prévia do fechamento por modalidade e a rota do dia
-/// (RF40). Rota, método, corpo e a conversão de reais para centavos.
+/// rodadas (RF23), a prévia do fechamento por modalidade e a rota do dia
+/// (RF32). Rota, método, corpo e a conversão de reais para centavos.
 void main() {
   late ServidorDeMentira servidor;
   late ComprasApi compras;
@@ -19,7 +19,7 @@ void main() {
     compras = ComprasApi(cliente);
   });
 
-  group('negociação (RF29)', () {
+  group('negociação (RF23)', () {
     test(
       'contrapropor manda o valor em reais, ligado à rodada anterior',
       () async {
@@ -134,7 +134,7 @@ void main() {
     });
   });
 
-  group('a rota do dia (RF40)', () {
+  group('a rota do dia (RF32)', () {
     late RotaApi rota;
 
     setUp(() {

@@ -79,7 +79,7 @@ describe('AppModule — o grafo de injeção sobe', () => {
     // rotas de /preferencias da API — e a tela de Configurações não teria de
     // onde ler nem onde gravar — sem quebrar compilação nenhuma.
     expect(mod.get(PreferenciasService)).toBeDefined();
-    // "A Minha Rota" (RF40): RotaModule também só é importado aqui.
+    // "A Minha Rota" (RF32): RotaModule também só é importado aqui.
     expect(mod.get(RotaService)).toBeDefined();
 
     await mod.close();

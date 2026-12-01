@@ -2,6 +2,9 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { CreateColetaDto } from './create-coleta.dto';
 
+/** Um JPEG mínimo como data URL: o formato que a web e o app mandam. */
+const FOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+
 const base = () => ({
   enderecoOrigem: 'Rua das Flores, 100',
   modeloPreco: 'fixo',
@@ -10,7 +13,8 @@ const base = () => ({
   // criação do card, e o card precisa nascer com ao menos uma janela.
   precoFrete: 80,
   quantidadeEstimada: 'Aprox. 50kg',
-  materiais: [{ categoria: 'plastico', descricao: 'PET' }],
+  // RF09: o anúncio só é publicado com ao menos uma foto do resíduo.
+  materiais: [{ categoria: 'plastico', descricao: 'PET', fotos: [FOTO] }],
   disponibilidades: [
     {
       dia: '2026-10-01',
@@ -186,5 +190,89 @@ describe('CreateColetaDto — as exigências da etapa 6', () => {
     const corpo: any = base();
     corpo.materiais[0].quantidadeEstimadaKg = 500;
     expect(erros(corpo)).toHaveLength(0);
+  });
+});
+
+/**
+ * RF09: ao menos uma foto do resíduo para publicar. A regra é do anúncio
+ * inteiro, somando os materiais, e cada foto é imagem em data URL de até 2 MB.
+ */
+describe('CreateColetaDto — a foto do resíduo (RF09)', () => {
+  it('recusa anúncio sem foto nenhuma, com mensagem em português', () => {
+    const corpo: any = base();
+    delete corpo.materiais[0].fotos;
+    expect(erros(corpo).join(' ')).toContain('anexe ao menos uma foto do resíduo');
+  });
+
+  it('recusa lista de fotos vazia', () => {
+    const corpo: any = base();
+    corpo.materiais[0].fotos = [];
+    expect(erros(corpo).join(' ')).toContain('ao menos uma foto');
+  });
+
+  it('aceita a foto em qualquer material do lote, não exige uma por material', () => {
+    const corpo: any = base();
+    corpo.materiais = [
+      { categoria: 'plastico', descricao: 'PET' },
+      { categoria: 'papelao', descricao: 'Papelão', fotos: [FOTO] },
+    ];
+    expect(erros(corpo)).toHaveLength(0);
+  });
+
+  it.each([
+    ['PNG', 'data:image/png;base64,iVBORw0KGgo='],
+    ['WebP', 'data:image/webp;base64,UklGRg=='],
+  ])('aceita %s', (_n, foto) => {
+    const corpo: any = base();
+    corpo.materiais[0].fotos = [foto];
+    expect(erros(corpo)).toHaveLength(0);
+  });
+
+  it.each([
+    ['endereço da internet', 'https://exemplo.com/foto.jpg'],
+    ['outro tipo de arquivo', 'data:text/html;base64,PGgxPg=='],
+    ['imagem sem base64', 'data:image/svg+xml,<svg/>'],
+  ])('recusa %s', (_n, foto) => {
+    const corpo: any = base();
+    corpo.materiais[0].fotos = [foto];
+    expect(erros(corpo).join(' ')).toContain('JPEG, PNG ou WebP');
+  });
+
+  it('recusa mais de cinco fotos no anúncio, somando os materiais', () => {
+    const corpo: any = base();
+    corpo.materiais = [
+      { categoria: 'plastico', descricao: 'PET', fotos: [FOTO, FOTO, FOTO] },
+      { categoria: 'papelao', descricao: 'Papelão', fotos: [FOTO, FOTO, FOTO] },
+    ];
+    expect(erros(corpo).join(' ')).toContain('no máximo 5 fotos');
+  });
+
+  it('aceita até cinco fotos', () => {
+    const corpo: any = base();
+    corpo.materiais[0].fotos = [FOTO, FOTO, FOTO, FOTO, FOTO];
+    expect(erros(corpo)).toHaveLength(0);
+  });
+
+  it('recusa foto acima de 2 MB já no DTO', () => {
+    const corpo: any = base();
+    corpo.materiais[0].fotos = ['data:image/jpeg;base64,' + 'A'.repeat(3_000_000)];
+    expect(erros(corpo).join(' ')).toContain('2 MB');
+  });
+});
+
+/**
+ * `ativo` e `compradorId` saíram do corpo: o anúncio nasce ativo e sem
+ * comprador. Com o `whitelist` do ValidationPipe, campo não declarado é
+ * descartado — e é isso que impede publicar um anúncio já "vendido".
+ */
+describe('CreateColetaDto — campos que o vendedor não escolhe', () => {
+  it.each(['ativo', 'compradorId'])('descarta %s em silêncio', (campo) => {
+    const dto: any = plainToInstance(
+      CreateColetaDto,
+      { ...base(), ativo: false, compradorId: 99 },
+      { enableImplicitConversion: true },
+    );
+    validateSync(dto, { whitelist: true });
+    expect(dto).not.toHaveProperty(campo);
   });
 });

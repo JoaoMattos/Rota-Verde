@@ -3,10 +3,9 @@ name: App mobile
 # Roda a análise e os testes do aplicativo Flutter a cada mudança em `mobile/`.
 # Não publica nada, não usa segredo e não toca no servidor.
 #
-# NUNCA FOI EXECUTADO: foi escrito sem acesso ao GitHub Actions. Na primeira
-# execução, confira a versão do Flutter (a mesma de `mobile/.fvmrc`) e, se algo
-# falhar só aqui, compare com `flutter test` no computador antes de culpar o
-# código. Para desligar, apague este arquivo.
+# Roda no GitHub Actions desde 04/11/2026, com a versão do Flutter de
+# `mobile/.fvmrc`. Se algo falhar só aqui, compare com `flutter test` no
+# computador antes de culpar o código. Para desligar, apague este arquivo.
 on:
   pull_request:
     paths:

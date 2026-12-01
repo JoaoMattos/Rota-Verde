@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rota_verde/core/device/seletor_de_foto.dart';
 import 'package:rota_verde/core/ui/buttons.dart';
 import 'package:rota_verde/core/ui/fields.dart';
 import 'package:rota_verde/core/ui/fundo_do_mapa.dart';
 import 'package:rota_verde/core/ui/projecao_mercator.dart';
 
+import '../../support/dispositivos.dart';
 import '../../support/fontes.dart';
 import '../../support/servidor_de_mentira.dart';
 import '../../support/vendas_de_mentira.dart';
@@ -75,6 +77,8 @@ void main() {
       'Quantidade aproximada *',
       'Aprox. 1.200 kg, 6 big bags',
     );
+    // RF09: sem ao menos uma foto do resíduo o cadastro não passa daqui.
+    await tocar(tester, botao('Galeria'));
     await digitar(tester, 'CEP *', '13015904');
     await digitar(tester, 'Número', '215');
   }
@@ -390,7 +394,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Transportadora (terceiro)'), findsNWidgets(2));
 
-        // Por horário (RF20): o segundo passa a ser entregue pelo vendedor.
+        // Por horário (RF12): o segundo passa a ser entregue pelo vendedor.
         await tocar(tester, find.text('Quem faz o transporte').last);
         expect(find.text('Quem faz o transporte?'), findsOneWidget);
         await tocar(tester, find.widgetWithText(JOptionCard, 'Eu, o vendedor'));
@@ -444,6 +448,95 @@ void main() {
       expect(find.textContaining('O frete está em zero'), findsNothing);
       await continuar(tester);
       expect(find.text('4 de 5'), findsOneWidget);
+    });
+  });
+
+  group('a foto do resíduo (RF09)', () {
+    Future<void> ateAQuantidade(WidgetTester tester) async {
+      await tocar(tester, find.widgetWithText(JChip, 'Plástico'));
+      await digitar(tester, 'Quantidade aproximada *', 'Aprox. 50 kg');
+    }
+
+    testWidgets('sem foto não passa das informações, e diz por quê', (
+      tester,
+    ) async {
+      await abrirCadastro(tester);
+      await ateAQuantidade(tester);
+      await digitar(tester, 'CEP *', '13015904');
+      await continuar(tester);
+
+      expect(find.text('1 de 5'), findsOneWidget);
+      expect(
+        find.textContaining('Adicione ao menos uma foto do resíduo'),
+        findsOneWidget,
+      );
+      expect(servidor.de('POST frete/sugestao'), isEmpty);
+    });
+
+    testWidgets('a foto aparece como capa, e "Remover" a tira', (tester) async {
+      final camera = fotoDeMentira();
+      await abrirVender(tester, servidor, coletas: [], seletor: camera);
+      await tester.tap(find.byTooltip('Cadastrar resíduo'));
+      await tester.pumpAndSettle();
+      await ateAQuantidade(tester);
+
+      await tocar(tester, botao('Tirar foto'));
+      expect(camera.pedidos, [OrigemDaFoto.camera]);
+      expect(find.bySemanticsLabel('Foto 1 do resíduo'), findsOneWidget);
+      expect(find.text('Capa'), findsOneWidget);
+      // Com uma foto, o botão da câmera oferece outra.
+      expect(botao('Tirar outra'), findsOneWidget);
+
+      await tocar(tester, botao('Galeria'));
+      expect(camera.pedidos.last, OrigemDaFoto.galeria);
+      expect(find.bySemanticsLabel('Foto 2 do resíduo'), findsOneWidget);
+
+      await tocar(tester, find.bySemanticsLabel('Remover a foto 1'));
+      expect(find.bySemanticsLabel('Foto 2 do resíduo'), findsNothing);
+      expect(find.bySemanticsLabel('Foto 1 do resíduo'), findsOneWidget);
+    });
+
+    testWidgets('permissão negada mostra o motivo e oferece os ajustes', (
+      tester,
+    ) async {
+      await abrirVender(
+        tester,
+        servidor,
+        coletas: [],
+        seletor: SeletorDeMentira(
+          erro: const FotoIndisponivel(
+            'O aplicativo não tem permissão para a câmera. Libere nas '
+            'configurações do aparelho.',
+            permissaoNegada: true,
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Cadastrar resíduo'));
+      await tester.pumpAndSettle();
+      await ateAQuantidade(tester);
+      await tocar(tester, botao('Tirar foto'));
+
+      expect(
+        find.textContaining('não tem permissão para a câmera'),
+        findsOneWidget,
+      );
+      expect(find.text('Abrir os ajustes'), findsOneWidget);
+      expect(find.bySemanticsLabel('Foto 1 do resíduo'), findsNothing);
+    });
+
+    testWidgets('a revisão conta as fotos', (tester) async {
+      await abrirCadastro(tester);
+      await preencherInformacoes(tester);
+      await continuar(tester);
+      await digitar(tester, 'Preço do lote (R\$) *', '222000');
+      await tocar(tester, botao('Usar sugestão'));
+      await continuar(tester);
+      await adicionarHorarioDeHoje(tester, quem: 'O comprador');
+      await continuar(tester);
+      await continuar(tester);
+
+      expect(find.text('5 de 5'), findsOneWidget);
+      expect(find.text('1 foto'), findsOneWidget);
     });
   });
 
@@ -519,6 +612,8 @@ void main() {
         'categoria': 'plastico',
         'descricao': 'Plástico',
         'quantidadeEstimadaKg': 1200,
+        // A foto vai como data URL, dentro do material (RF09).
+        'fotos': [FotoEscolhida(bytes: pngMinimo, mime: 'image/png').dataUrl],
       });
       final janela = (corpo['disponibilidades'] as List).single as Map;
       expect(janela['horaInicio'], '09:00');

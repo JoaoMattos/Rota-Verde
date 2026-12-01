@@ -21,7 +21,7 @@ import '../data/parada.dart';
 ///
 /// A lista sai de `GET /transporte/minhas-propostas`, ficando só com as
 /// propostas **aceitas**, e o estado de cada viagem é o da coleta. As paradas
-/// de um dia, em ordem (RF40, `GET /rota/minha`), são do
+/// de um dia, em ordem (RF32, `GET /rota/minha`), são do
 /// `RotaDoDiaController`; a aba as liga a estas viagens pelo `coletaId`, e é
 /// por aqui que continuam o início da viagem e a fila. Quem pagou se sabe pela
 /// cobrança (`GET

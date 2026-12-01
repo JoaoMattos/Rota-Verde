@@ -18,7 +18,7 @@ enum PapelNaNegociacao {
   }
 }
 
-/// Uma rodada da negociação de preço (RF29): a proposta do comprador ou a
+/// Uma rodada da negociação de preço (RF23): a proposta do comprador ou a
 /// contraproposta do vendedor. Valores em **centavos**, como o `MoneyCodec`
 /// entrega; nada é calculado aqui.
 ///

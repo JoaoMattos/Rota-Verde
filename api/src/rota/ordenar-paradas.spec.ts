@@ -25,7 +25,7 @@ const parada = (
 
 const nomes = (lista: Array<{ nome: string }>) => lista.map((p) => p.nome);
 
-describe('ordenarParadas (RF40: a rota do dia, em sequência)', () => {
+describe('ordenarParadas (RF32: a rota do dia, em sequência)', () => {
   it('ordena pela hora de início da janela', () => {
     const r = ordenarParadas([
       parada(1, 'retirada', '14:00'),

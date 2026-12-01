@@ -477,7 +477,7 @@ CREATE TABLE sessao (
     CONSTRAINT chk_sessao_expiracao CHECK (expira_em > criado_em),
     CONSTRAINT fk_sessao_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  COMMENT='Sessões ativas. Expiram automaticamente após 8 horas (RNF08).';
+  COMMENT='Sessões ativas. Expiram automaticamente após 8 horas.';
 
 
 -- =============================================

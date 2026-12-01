@@ -59,7 +59,7 @@ const Relatorios = ({ coletas }) => {
                                 <tr key={c.collection_id} className="border-b hover:bg-j-fill ">
                                     <td className="p-3">{c.empresa || c.company_name}</td>
                                     <td className="p-3"><StatusBadge status={c.status} /></td>
-                                    <td className="p-3">{c.scheduled_date ? new Date(c.scheduled_date).toLocaleDateString() : 'N/A'}</td>
+                                    <td className="p-3">{c.scheduled_date ? formatarDia(c.scheduled_date) : 'N/A'}</td>
                                     <td className="p-3">{c.quantidade || 'N/D'}</td>
                                 </tr>
                             ))}

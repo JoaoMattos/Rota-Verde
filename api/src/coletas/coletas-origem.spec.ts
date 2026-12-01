@@ -42,6 +42,11 @@ describe('ColetasService — resolução da origem na criação', () => {
     enderecoOrigem: 'Rua das Flores, 100',
     observacoes: 'teste',
     precoFrete: 80,
+    // RF09: sem ao menos uma foto do resíduo a criação é recusada antes de
+    // chegar à origem. Um material com foto é o mínimo para estes testes.
+    materiais: [
+      { categoria: 'plastico', descricao: 'PET', fotos: ['data:image/jpeg;base64,/9j/4AAQ'] },
+    ],
     disponibilidades: [
       {
         dia: '2026-09-10',
@@ -132,7 +137,9 @@ describe('ColetasService — resolução da origem na criação', () => {
 
     await service.create(GERADOR, {
       ...base,
-      materiais: [{ categoria: 'plastico', descricao: 'PET' }],
+      materiais: [
+        { categoria: 'plastico', descricao: 'PET', fotos: ['data:image/jpeg;base64,/9j/4AAQ'] },
+      ],
       disponibilidades: [
         {
           dia: '2026-09-10',

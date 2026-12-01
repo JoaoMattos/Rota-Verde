@@ -19,7 +19,7 @@ enum FormaDePagamento {
 }
 
 /// Uma janela de data e hora que o vendedor oferece, com quem faz o transporte
-/// nela (RF20: a escolha é por janela). É dela que sai a modalidade do
+/// nela (RF12: a escolha é por janela). É dela que sai a modalidade do
 /// anúncio: não existe campo separado, e o modo vira a combinação exata de
 /// `tiposLogistica` que a API e a web entendem.
 class JanelaDoCadastro {

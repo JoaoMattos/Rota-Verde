@@ -1,6 +1,6 @@
 import '../api_client.dart';
 
-/// A Minha Rota (RF40, `/rota/*`): as paradas do dia de quem pede, em ordem.
+/// A Minha Rota (RF32, `/rota/*`): as paradas do dia de quem pede, em ordem.
 ///
 /// Quem monta a rota é o servidor: ele junta as coletas agendadas ou em
 /// trânsito do dia em que a pessoa participa (a transportadora com as

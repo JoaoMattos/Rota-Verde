@@ -1,9 +1,8 @@
 import { Type, Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
-  IsBoolean,
   IsIn,
-  IsInt,
   IsLatitude,
   IsLongitude,
   IsNotEmpty,
@@ -16,7 +15,16 @@ import {
   Min,
   ValidateNested,
   ArrayNotEmpty,
+  ValidateBy,
+  type ValidationOptions,
 } from 'class-validator';
+import { LIMITE_ANEXO_CARACTERES } from '../../mensagens/dto/enviar-mensagem.dto';
+import {
+  AVISO_FOTO_GRANDE,
+  MAXIMO_FOTOS_POR_ANUNCIO,
+  PREFIXO_FOTO,
+  contarFotosDoAnuncio,
+} from '../fotos-do-anuncio';
 
 /**
  * Apara espaços antes da validação. Sem isto, `@IsNotEmpty` aceita um campo
@@ -67,10 +75,54 @@ export class MaterialDto {
   @Min(0)
   precoPorKg?: number;
 
+  /**
+   * Fotos do resíduo, como *data URL* de imagem (RF09; ver
+   * `fotos-do-anuncio.ts`).
+   *
+   * Opcional AQUI, por material, de propósito: a obrigação é do anúncio
+   * inteiro — ao menos uma foto somando todos os materiais — e é conferida em
+   * `CreateColetaDto.materiais` e de novo no serviço. Cada item já é peneirado
+   * neste ponto (tipo de imagem e tamanho), para o `ValidationPipe` recusar o
+   * exagero antes de o corpo chegar ao serviço; a conta exata dos 2 MB é a do
+   * serviço.
+   */
   @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
+  @IsArray({ message: 'fotos deve ser uma lista de imagens' })
+  @ArrayMaxSize(MAXIMO_FOTOS_POR_ANUNCIO, {
+    message: `envie no máximo ${MAXIMO_FOTOS_POR_ANUNCIO} fotos do resíduo`,
+  })
+  @IsString({ each: true, message: 'cada foto do resíduo deve ser uma imagem' })
+  @Matches(PREFIXO_FOTO, {
+    each: true,
+    message: 'cada foto do resíduo deve ser uma imagem JPEG, PNG ou WebP',
+  })
+  @MaxLength(LIMITE_ANEXO_CARACTERES, { each: true, message: AVISO_FOTO_GRANDE })
   fotos?: string[];
+}
+
+/**
+ * Ao menos uma foto no anúncio, e no máximo o teto, somando os materiais.
+ *
+ * É decorator da lista, e não de cada material, porque a regra é do conjunto:
+ * o lote com dois materiais e uma foto só está completo.
+ */
+function ComFotosDoAnuncio(opcoes?: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'comFotosDoAnuncio',
+      validator: {
+        validate: (materiais: unknown) => {
+          const total = contarFotosDoAnuncio(materiais);
+          return total >= 1 && total <= MAXIMO_FOTOS_POR_ANUNCIO;
+        },
+        defaultMessage: (args) =>
+          contarFotosDoAnuncio(args?.value) === 0
+            ? 'anexe ao menos uma foto do resíduo'
+            : `envie no máximo ${MAXIMO_FOTOS_POR_ANUNCIO} fotos do resíduo`,
+      },
+    },
+    opcoes,
+  );
 }
 
 export class DisponibilidadeDto {
@@ -102,9 +154,17 @@ export class DisponibilidadeDto {
  * Corpo aceito em `POST /api/coletas`.
  *
  * A obrigatoriedade segue o diagrama de venda, que marca como necessários o
- * tipo de material, a quantidade aproximada e o endereço. A foto também é
- * obrigatória no diagrama, mas depende do upload de arquivos (issue #3) e por
- * isso permanece opcional aqui.
+ * tipo de material, a quantidade aproximada, o endereço e a foto do resíduo
+ * (RF09). A foto deixou de esperar o upload de arquivos (issue #3): vai como
+ * *data URL* dentro de `materiais[].fotos`, no mesmo formato e com o mesmo
+ * teto da prova de recebimento e dos anexos do chat. Só a CRIAÇÃO exige a
+ * foto — os anúncios publicados antes continuam listando e funcionando sem.
+ *
+ * `ativo` e `compradorId` não fazem parte do corpo, e não por esquecimento:
+ * o anúncio nasce ativo e sem comprador, e quem define o comprador é o fluxo
+ * de compra. Enquanto estavam declarados aqui, o `whitelist` os deixava passar
+ * e o serviço os gravava como vieram — dava para publicar um anúncio já
+ * "vendido" a alguém, ou já escondido. Nenhuma tela os mandava.
  */
 export class CreateColetaDto {
   @IsString({ message: 'enderecoOrigem é obrigatório' })
@@ -185,6 +245,7 @@ export class CreateColetaDto {
 
   @IsArray({ message: 'materiais deve ser uma lista' })
   @ArrayNotEmpty({ message: 'selecione ao menos um tipo de material' })
+  @ComFotosDoAnuncio()
   @ValidateNested({ each: true })
   @Type(() => MaterialDto)
   materiais: MaterialDto[];
@@ -200,12 +261,4 @@ export class CreateColetaDto {
   @ValidateNested({ each: true })
   @Type(() => DisponibilidadeDto)
   disponibilidades: DisponibilidadeDto[];
-
-  @IsOptional()
-  @IsBoolean()
-  ativo?: boolean;
-
-  @IsOptional()
-  @IsInt()
-  compradorId?: number;
 }

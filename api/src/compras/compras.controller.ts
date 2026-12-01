@@ -73,7 +73,7 @@ export class ComprasController {
   // contraproposta em si é enviada por `POST :coletaId/proposta` com
   // `negociacaoPaiId`, o mesmo corpo que o app já usava.
 
-  /** O histórico da negociação, rodada a rodada (RF29), para as duas partes. */
+  /** O histórico da negociação, rodada a rodada (RF23), para as duas partes. */
   @Get('negociacao/:negociacaoId/rodadas')
   async rodadas(
     @Param('negociacaoId', ParseIntPipe) negociacaoId: number,

@@ -2,7 +2,7 @@
 
 O sistema **Rota Verde** é um marketplace de coleta de resíduos recicláveis que conecta geradores (empresas e pessoas físicas) a compradores (cooperativas, recicladoras e outras pessoas físicas), promovendo eficiência logística e impacto ambiental positivo. Suporta os modelos de negócio **B2B**, **B2C** e **C2C**.
 
-> **Sprint atual:** Implementação do módulo de coletas, relatórios ESG e integração com mapas.  
+> **Versão descrita:** sistema entregue, conferido no código em 30/11/2026.  
 > **Responsáveis:**  
 > - Pedro Gonzaga – Backend,Documentação e testes (API e integrações)  
 > - João Matos – Frontend Web,Banco de dados,ORM e Mobile(Flutter)    
@@ -13,57 +13,56 @@ O sistema **Rota Verde** é um marketplace de coleta de resíduos recicláveis q
 
 ## Diagrama Geral da Solução (solucao_geral)
 
-O diagrama representa a arquitetura proposta para o sistema Rota Verde, organizada em camadas que seguem o fluxo **da esquerda para a direita e de cima para baixo**, com **caixas maiores representando os ambientes principais**:
+O diagrama representa a arquitetura do sistema Rota Verde, organizada em camadas que seguem o fluxo **da esquerda para a direita e de cima para baixo**, com **caixas maiores representando os ambientes principais**:
 
-- **Interfaces (Usuário):** Aplicativo Mobile (Flutter (Dart)) e Web App (React), que permitem agendamento de coletas, visualização de rotas e relatórios.  
-- **Camada de Negócio (API):** Implementada em Node.js + NestJS, responsável por autenticação (JWT + RBAC), gestão de rotas, coletas e relatórios ESG.  
-- **Componentes Externos:** Integrações com Prisma ORM, serviços de e-mail, SDK de mapas (Google Maps/Mapbox) e armazenamento em nuvem (S3/R2).  
-- **Infraestrutura:** Banco de dados PostgreSQL e deploy em plataformas cloud (Vercel/Railway).
+- **Interfaces (Usuário):** Aplicativo Mobile (Flutter (Dart)) e Web App (React), que permitem publicar e comprar ofertas, agendar coletas, seguir a rota do dia e consultar o histórico; o aplicativo exporta o relatório em PDF e CSV.  
+- **Camada de Negócio (API):** Implementada em Node.js + NestJS, responsável por autenticação (JWT e papéis), coletas, compras, transporte, rota do dia, pagamentos, documentos e administração.  
+- **Componentes Externos:** Prisma ORM, mapas do OpenStreetMap e serviços de CEP e geocodificação.  
+- **Infraestrutura:** Banco de dados MySQL; API publicada na Render, interface web e banco na HostGator, com ambientes de desenvolvimento, homologação e produção.
 
 ```mermaid
 graph LR
     subgraph INTERFACES["🖥️ Interfaces do Usuário"]
         direction TB
-        WEB["Aplicação Web<br/>(React + Vite + Tailwind)"]
+        WEB["Aplicação Web<br/>(React + Tailwind)"]
         MOBILE["Aplicativo Mobile<br/>(Flutter (Dart))"]
     end
 
     subgraph API["⚙️ Camada de Negócio (API)"]
         direction TB
         NEST["Servidor API<br/>(Node.js + NestJS)"]
-        AUTH_S["Autenticação<br/>(JWT + RBAC)"]
-        COLETA_S["Gestão de Coletas"]
-        ROTA_S["Gestão de Rotas"]
-        RELAT_S["Relatórios ESG"]
+        AUTH_S["Autenticação<br/>(JWT + papéis)"]
+        COLETA_S["Coletas e Compras"]
+        ROTA_S["Rota do Dia"]
+        DOC_S["Pagamentos e Documentos"]
+        ADMIN_S["Administração"]
     end
 
     subgraph EXTERNOS["🔌 Componentes Externos"]
         direction TB
         PRISMA["Prisma ORM"]
-        EMAIL_C["Serviço de Email<br/>(Resend/SendGrid)"]
-        MAPS["SDK de Mapas<br/>(Google Maps / Leaflet)"]
-        STORAGE["Armazenamento<br/>(S3 / Cloudflare R2)"]
+        MAPS["Mapas<br/>(OpenStreetMap)"]
+        CEP["CEP e geocodificação<br/>(ViaCEP / AwesomeAPI /<br/>BrasilAPI / Nominatim)"]
     end
 
     subgraph INFRA["🏗️ Infraestrutura"]
         direction TB
-        PG[("PostgreSQL 16<br/>+ PostGIS")]
-        REDIS[("Redis 7<br/>(Cache + Filas)")]
-        DEPLOY["Deploy em Nuvem<br/>(Vercel + Railway)"]
+        DB[("MySQL")]
+        DEPLOY["Hospedagem<br/>(Render + HostGator)"]
     end
 
     WEB -->|HTTPS / REST| NEST
     MOBILE -->|HTTPS / REST| NEST
+    WEB --> MAPS
+    MOBILE --> MAPS
     NEST --> AUTH_S
     NEST --> COLETA_S
     NEST --> ROTA_S
-    NEST --> RELAT_S
+    NEST --> DOC_S
+    NEST --> ADMIN_S
     NEST --> PRISMA
-    NEST --> EMAIL_C
-    NEST --> MAPS
-    NEST --> STORAGE
-    PRISMA --> PG
-    NEST --> REDIS
+    NEST --> CEP
+    PRISMA --> DB
     NEST --> DEPLOY
 ```
 
@@ -74,52 +73,48 @@ graph LR
 O diagrama apresenta uma visão geral do sistema Rota Verde como uma caixa central, destacando sua interação com atores humanos e sistemas externos.
 
 **Atores principais:**
-- Empresa Geradora: agenda coletas e acessa relatórios ESG.  
+- Empresa Geradora: publica ofertas de resíduo e acompanha as vendas.  
+- Empresa Compradora: encontra ofertas no mapa, compra e paga.  
+- Transportadora: aceita fretes e segue a rota do dia.  
 - Pessoa Física (PF): gera e/ou compra resíduos sem vínculo com empresa (B2C/C2C).  
-- Cooperativa: organiza rotas e recebe solicitações.  
-- Cooperado: executa coletas e registra materiais.  
-- Coordenador: gerencia tarefas e planeja rotas.  
-- Administrador: controla usuários e permissões.
+- Cooperativa: atua como compradora ou transportadora.  
+- Cooperado: executa a coleta e registra o recebimento com foto.  
+- Administrador: gerencia contas e permissões e acompanha a operação no painel.
 
 **Sistemas externos:**
-- Serviço de Mapas (Google Maps/Mapbox) para geolocalização e rotas.  
-- Armazenamento de Evidências (S3/R2) para fotos e comprovantes.  
-- Serviço de Autenticação para login seguro (JWT + RBAC).
+- Mapas (OpenStreetMap) para o mapa de ofertas e da rota do dia.  
+- Serviços de CEP e geocodificação (ViaCEP, AwesomeAPI, BrasilAPI e Nominatim) para preencher o endereço e obter as coordenadas.
 
 ```mermaid
 graph TB
     %% Atores Humanos
-    EMP["👔 Empresa Geradora<br/>(Agenda coletas, acessa relatórios ESG)"]
-    COOP["🏭 Cooperativa<br/>(Organiza rotas, recebe solicitações)"]
-    COOPERADO["👷 Cooperado<br/>(Executa coletas, registra materiais)"]
-    COORD["📋 Coordenador<br/>(Gerencia tarefas, planeja rotas)"]
-    ADMIN["🔧 Administrador<br/>(Controla usuários e permissões)"]
+    EMP["👔 Empresa Geradora<br/>(Publica ofertas, acompanha as vendas)"]
+    COMPRA["🛒 Empresa Compradora<br/>(Encontra ofertas, compra e paga)"]
+    TRANSP["🚚 Transportadora<br/>(Aceita fretes, segue a rota do dia)"]
+    COOP["🏭 Cooperativa<br/>(Atua como compradora ou transportadora)"]
+    COOPERADO["👷 Cooperado<br/>(Executa a coleta, registra o recebimento)"]
+    ADMIN["🔧 Administrador<br/>(Gerencia contas, acompanha a operação)"]
     PF["🧑 Pessoa Física<br/>(Gera e/ou compra resíduos — B2C/C2C)"]
 
     %% Sistema Central
-    SISTEMA["🌿 Sistema Rota Verde<br/><br/>Plataforma de gestão de coleta<br/>de resíduos recicláveis<br/><br/>(Node.js + NestJS + React)"]
+    SISTEMA["🌿 Sistema Rota Verde<br/><br/>Plataforma de gestão de coleta<br/>de resíduos recicláveis<br/><br/>(NestJS + React + Flutter + MySQL)"]
 
     %% Sistemas Externos
-    MAPAS["🗺️ Serviço de Mapas<br/>(Google Maps / Leaflet / OSRM)<br/>Geolocalização e rotas"]
-    ARMAZENA["📁 Armazenamento de Evidências<br/>(Amazon S3 / Cloudflare R2)<br/>Fotos e comprovantes"]
-    AUTENT["🔐 Serviço de Autenticação<br/>(JWT + RBAC)<br/>Login seguro"]
-    EMAILSVC["📧 Serviço de Email<br/>(Resend / SendGrid)<br/>Notificações automáticas"]
-    CEPSVC["📮 Serviço de CEP<br/>(ViaCEP)<br/>Busca de endereços"]
+    MAPAS["🗺️ Mapas<br/>(OpenStreetMap)<br/>Mapa de ofertas e da rota"]
+    CEPSVC["📮 CEP e geocodificação<br/>(ViaCEP / AwesomeAPI / BrasilAPI / Nominatim)<br/>Endereço e coordenadas"]
 
     %% Conexões dos atores com o sistema
-    EMP -->|"Agenda coletas<br/>Visualiza relatórios"| SISTEMA
-    COOP -->|"Recebe solicitações<br/>Gerencia cooperados"| SISTEMA
-    COOPERADO -->|"Executa coletas<br/>Registra materiais"| SISTEMA
-    COORD -->|"Cria rotas<br/>Atribui tarefas"| SISTEMA
-    ADMIN -->|"Gerencia usuários<br/>Configura sistema"| SISTEMA
+    EMP -->|"Publica ofertas<br/>Negocia e vende"| SISTEMA
+    COMPRA -->|"Busca no mapa<br/>Compra e paga"| SISTEMA
+    TRANSP -->|"Aceita fretes<br/>Segue a rota do dia"| SISTEMA
+    COOP -->|"Compra ou transporta<br/>com os papéis da cooperativa"| SISTEMA
+    COOPERADO -->|"Segue a rota do dia<br/>Registra a coleta com foto"| SISTEMA
+    ADMIN -->|"Gerencia contas<br/>Acompanha o painel"| SISTEMA
     PF -->|"Gera/compra resíduos<br/>Acompanha coletas"| SISTEMA
 
     %% Conexões do sistema com externos
-    SISTEMA -->|"Calcula rotas<br/>Geocodifica endereços"| MAPAS
-    SISTEMA -->|"Salva fotos<br/>Armazena documentos"| ARMAZENA
-    SISTEMA -->|"Valida tokens<br/>Controla acesso"| AUTENT
-    SISTEMA -->|"Envia confirmações<br/>Recuperação de senha"| EMAILSVC
-    SISTEMA -->|"Busca endereço<br/>por CEP"| CEPSVC
+    SISTEMA -->|"Exibe o mapa de ofertas<br/>e o mapa da rota"| MAPAS
+    SISTEMA -->|"Busca endereço por CEP<br/>Converte CEP em coordenadas"| CEPSVC
 ```
 
 ---
@@ -129,62 +124,54 @@ graph TB
 O diagrama apresenta a arquitetura de software em alto nível do sistema Rota Verde, mostrando como as responsabilidades são distribuídas entre os contêineres e as tecnologias adotadas.
 
 **Interfaces do Usuário:**
-- Aplicação Web (React SPA) acessada via navegador.  
+- Aplicação Web (React), carregada no navegador sem etapa de compilação.  
 - Aplicativo Mobile (Flutter (Dart)) para dispositivos móveis.  
 - Aplicação API: Núcleo da solução, implementado em Node.js + NestJS, expõe serviços via REST/HTTPS e concentra a lógica de negócio.
 
 **Serviços e Integrações:**
-- Banco de Dados: PostgreSQL com ORM Prisma para persistência.  
-- Armazenamento de Evidências: Amazon S3 / Cloudflare R2 para fotos e documentos.  
-- Serviço de Mapas: Google Maps / Mapbox para geolocalização e rotas.  
-- Autenticação: Baseada em JWT + RBAC para controle de acesso seguro.
+- Banco de Dados: MySQL com ORM Prisma para persistência; as fotos, os anexos das mensagens e os documentos emitidos ficam no próprio banco.  
+- Mapas: OpenStreetMap, com Leaflet na web e flutter_map no aplicativo.  
+- CEP e geocodificação: ViaCEP para preencher o endereço; AwesomeAPI, BrasilAPI e Nominatim para obter as coordenadas.  
+- Autenticação: Baseada em JWT, com os papéis do usuário conferidos pelo servidor a cada requisição.
 
-📍 **Origem da API de Mapas:**  
-Foi utilizada a **Google Maps Platform**, com as APIs **Directions API** (rotas) e **Geocoding API** (endereços).  
-A chave foi obtida via [Google Cloud Console – API Key Maps Platform](https://console.cloud.google.com/google/maps-apis).
+📍 **Origem dos mapas e das coordenadas:**  
+Os mapas usam o **OpenStreetMap**, sem chave de acesso: **Leaflet** na web e **flutter_map** no aplicativo, que também aceita o Google Maps quando o build recebe a chave.  
+As coordenadas são obtidas no servidor a partir do CEP, pela **AwesomeAPI**, com a **BrasilAPI** como reserva e o **Nominatim** (OpenStreetMap) quando o CEP não resolve.
 
 ```mermaid
 graph TB
     subgraph USUARIO["👤 Usuários"]
-        NAV["🌐 Navegador Web<br/>(Chrome, Edge, Firefox)"]
-        CEL["📱 Dispositivo Móvel<br/>(Android 8+ / iOS 12+)"]
+        NAV["🌐 Navegador Web<br/>(Chrome, Edge)"]
+        CEL["📱 Dispositivo Móvel<br/>(Android 7.0+ / iOS 14+)"]
     end
 
     subgraph FRONTEND["🖥️ Camada de Apresentação"]
-        WEBAPP["Aplicação Web<br/>(React + Vite + Tailwind)<br/><br/>Todas as funcionalidades<br/>Foco: gestão, relatórios, admin"]
-        MOBILEAPP["Aplicativo Mobile<br/>(Flutter (Dart))<br/><br/>Todas as funcionalidades<br/>Foco: operação em campo"]
+        WEBAPP["Aplicação Web<br/>(React + Tailwind, sem etapa de compilação)<br/><br/>Compra, venda, transporte e mensagens<br/>Foco: gestão e administração"]
+        MOBILEAPP["Aplicativo Mobile<br/>(Flutter (Dart))<br/><br/>As mesmas funções da web<br/>Foco: operação em campo"]
     end
 
     subgraph BACKEND_LAYER["⚙️ Camada de Negócio"]
-        API_APP["Aplicação API<br/>(Node.js + NestJS)<br/><br/>Lógica de negócio,<br/>autenticação, rotas REST"]
-        WEBSOCKET["Servidor WebSocket<br/>(Socket.io)<br/><br/>Chat em tempo real,<br/>notificações push"]
+        API_APP["Aplicação API<br/>(Node.js + NestJS)<br/><br/>Lógica de negócio,<br/>autenticação, rotas REST,<br/>notificações consultadas a cada 10 s"]
     end
 
     subgraph DADOS_LAYER["💾 Camada de Dados"]
-        POSTGRES[("Banco de Dados<br/>PostgreSQL 16 + PostGIS<br/><br/>Usuários, coletas, rotas,<br/>materiais, relatórios")]
-        REDIS_C[("Cache e Filas<br/>Redis 7<br/><br/>Sessões, reservas de slots,<br/>filas de processamento")]
+        MYSQL[("Banco de Dados<br/>MySQL<br/><br/>Usuários, coletas, materiais,<br/>pagamentos, documentos, mensagens,<br/>fotos e registros")]
     end
 
     subgraph SERVICOS["🔌 Serviços Externos"]
-        S3["Armazenamento de Arquivos<br/>(S3 / Cloudflare R2)<br/><br/>Fotos, evidências, documentos"]
-        MAPA_SVC["Serviço de Mapas<br/>(Google Maps / Leaflet)<br/><br/>Rotas e geocodificação"]
-        EMAIL_SVC["Serviço de Email<br/>(Resend / SendGrid)<br/><br/>Emails transacionais"]
-        CEP_SVC["Serviço de CEP<br/>(ViaCEP)<br/><br/>Busca de endereços"]
+        MAPA_SVC["Mapas<br/>(OpenStreetMap)<br/><br/>Mapa de ofertas e da rota do dia"]
+        CEP_SVC["CEP e geocodificação<br/>(ViaCEP / AwesomeAPI /<br/>BrasilAPI / Nominatim)<br/><br/>Endereço e coordenadas"]
     end
 
     NAV -->|"HTTPS"| WEBAPP
     CEL -->|"HTTPS"| MOBILEAPP
     WEBAPP -->|"REST / HTTPS"| API_APP
-    WEBAPP -->|"WebSocket"| WEBSOCKET
     MOBILEAPP -->|"REST / HTTPS"| API_APP
-    MOBILEAPP -->|"WebSocket"| WEBSOCKET
-    API_APP -->|"Prisma ORM"| POSTGRES
-    API_APP -->|"Cache / Pub-Sub"| REDIS_C
-    API_APP -->|"Upload de arquivos"| S3
-    API_APP -->|"Geocodificação / Rotas"| MAPA_SVC
-    API_APP -->|"Envio de emails"| EMAIL_SVC
-    API_APP -->|"Busca por CEP"| CEP_SVC
-    WEBSOCKET -->|"Pub/Sub"| REDIS_C
+    API_APP -->|"Prisma ORM"| MYSQL
+    WEBAPP -->|"Mapa"| MAPA_SVC
+    MOBILEAPP -->|"Mapa"| MAPA_SVC
+    WEBAPP -->|"Busca por CEP"| CEP_SVC
+    API_APP -->|"Coordenadas pelo CEP"| CEP_SVC
 ```
 
 ---
@@ -197,12 +184,12 @@ Aqui são descritos seus componentes internos, a regra de negócio central e o m
 ---
 
 ### ⚙️ Regras de Negócio
-O processo de **coleta** inicia-se quando uma **empresa geradora** solicita o recolhimento de materiais recicláveis.  
-A **cooperativa** recebe a solicitação, define a rota ideal (usando a API do Google Maps) e a atribui a um **cooperado**, responsável pela execução da coleta.  
+O processo de **coleta** inicia-se quando um **gerador** publica uma oferta de resíduo, com foto, preço e janelas de coleta, e define em cada janela quem faz o transporte.  
+O **comprador** encontra a oferta no mapa, compra pelo preço anunciado ou negocia em rodadas, reserva uma janela e paga. O pagamento gera a nota fiscal e o manifesto de transporte, e o valor fica guardado até o comprador confirmar o recebimento com foto.  
 Durante o processo:
-- O cooperado atualiza o status via aplicativo mobile;  
-- As evidências (fotos e comprovantes) são salvas em nuvem;  
-- O sistema gera indicadores ESG (ambientais, sociais e de governança) para relatórios de sustentabilidade.  
+- Quem faz o transporte (transportadora, comprador que retira ou vendedor que entrega) segue as paradas do dia em A Minha Rota;  
+- As fotos, os anexos das mensagens e os documentos emitidos são gravados no banco;  
+- As partes conversam na mensagem da coleta e recebem notificações; o histórico de operações e o volume do mês ficam disponíveis, com exportação em PDF e CSV no aplicativo.  
 
 Essas regras garantem **rastreabilidade, eficiência e transparência** em todo o fluxo logístico da coleta.
 
@@ -213,110 +200,112 @@ Essas regras garantem **rastreabilidade, eficiência e transparência** em todo 
 ```mermaid
 graph TB
     subgraph INTERFACES["🖥️ Interfaces do Usuário (acessam a mesma API)"]
-        WEB_C["Aplicação Web (ReactJS)<br/>Todas as funcionalidades<br/>Foco: gestão, relatórios, visão geral"]
-        MOB_C["Aplicativo Mobile (Flutter (Dart))<br/>Todas as funcionalidades<br/>Foco: operação em campo no dia a dia"]
+        WEB_C["Aplicação Web (ReactJS)<br/>Compra, venda, transporte e mensagens<br/>Foco: gestão e administração"]
+        MOB_C["Aplicativo Mobile (Flutter (Dart))<br/>As mesmas funções da web<br/>Relatórios em PDF e CSV<br/>Foco: operação em campo no dia a dia"]
     end
 
     subgraph API_COMPONENTES["⚙️ Aplicação API (Node.js + NestJS) — Componentes Internos"]
         subgraph CONTROLADORES["📥 Controladores (Recebem as requisições HTTP)"]
-            AUTH_CTRL["Controlador de Autenticação<br/>Login, cadastro, recuperação de senha"]
-            COLETA_CTRL["Controlador de Coletas<br/>Criar, editar, listar, agendar coletas"]
-            AGENDA_CTRL["Controlador de Agendamento<br/>Slots de horário, reserva temporária"]
-            NEGOC_CTRL["Controlador de Negociação<br/>Propostas, contra-propostas de preço"]
-            ROTA_CTRL["Controlador de Rotas<br/>Criar rotas, atribuir a cooperados"]
-            TRANSP_CTRL["Controlador de Transportadoras<br/>Orçamentos de frete, aceite"]
-            RELAT_CTRL["Controlador de Relatórios<br/>Gerar relatórios ESG, exportar PDF/CSV"]
-            CHAT_CTRL["Controlador de Chat<br/>Mensagens entre partes da coleta"]
-            NOTIF_CTRL["Controlador de Notificações<br/>Alertas em tempo real"]
+            AUTH_CTRL["Controlador de Autenticação e Usuários<br/>Login, cadastro, perfil e troca de senha"]
+            COLETA_CTRL["Controladores de Coletas e Frete<br/>Publicar, listar e detalhar ofertas,<br/>janelas de coleta e frete sugerido"]
+            NEGOC_CTRL["Controlador de Compras<br/>Compra direta, propostas e contrapropostas,<br/>agendamento, logística e recebimento"]
+            TRANSP_CTRL["Controlador de Transporte<br/>Fretes abertos e aceite do frete"]
+            ROTA_CTRL["Controlador da Rota do Dia<br/>Paradas do dia de quem transporta"]
+            PAG_CTRL["Controladores de Pagamentos e Documentos<br/>Pagamento, NF-e, MTR e DANFE"]
+            CHAT_CTRL["Controlador de Mensagens<br/>Conversa entre as partes da coleta"]
+            NOTIF_CTRL["Controlador de Notificações<br/>Avisos consultados a cada 10 s"]
+            ADMIN_CTRL["Controlador de Administração<br/>Torre, pedidos, contas, dinheiro,<br/>logs, auditoria, saúde e ajustes"]
         end
 
         subgraph SERVICOS_INT["🧠 Serviços (Lógica de Negócio)"]
-            AUTH_SVC["Serviço de Autenticação<br/>JWT, bcrypt, controle de acesso (RBAC)"]
+            AUTH_SVC["Serviço de Autenticação<br/>JWT, bcrypt, papéis conferidos a cada requisição"]
             COLETA_SVC["Serviço de Coletas<br/>Regras de status, validações"]
-            AGENDA_SVC["Serviço de Agendamento<br/>Reserva de slots, expiração 10min"]
-            NEGOC_SVC["Serviço de Negociação<br/>Propostas, expiração automática 48h"]
-            ROTA_SVC["Serviço de Rotas<br/>Otimização de percurso, atribuição"]
-            RELAT_SVC["Serviço de Relatórios<br/>Cálculo automático de métricas ESG"]
-            LOGIST_SVC["Serviço de Logística<br/>Check-in/out, GPS, divergências"]
+            NEGOC_SVC["Serviço de Compras<br/>Propostas com prazo de 48h, reserva da janela,<br/>logística e comissão"]
+            LOGIST_SVC["Serviço de Transporte<br/>Solicitação e aceite do frete"]
+            ROTA_SVC["Serviço da Rota do Dia<br/>Ordena as paradas do dia por horário e proximidade"]
+            PAG_SVC["Serviços de Pagamentos e Documentos<br/>Valor guardado até o recebimento,<br/>emissão da NF-e e do MTR"]
+            MSG_SVC["Serviço de Mensagens e Notificações<br/>Conversa da coleta e avisos"]
+            ADMIN_SVC["Serviços de Administração<br/>Consultas, exportação em CSV,<br/>trilha de auditoria"]
+            GEO_SVC["Serviço de Geocodificação<br/>Coordenadas a partir do CEP"]
         end
     end
 
     subgraph EXTERNOS_C["🔌 Componentes Externos"]
         PRISMA_C["Prisma ORM<br/>Acesso ao banco de dados"]
-        EMAIL_COMP["Serviço de Email<br/>(Resend / SendGrid)<br/>Notificações automáticas"]
-        MAPS_COMP["Serviço de Mapas<br/>(Google Maps / OSRM / Leaflet)<br/>Rotas e geocodificação"]
-        S3_COMP["Armazenamento em Nuvem<br/>(S3 / Cloudflare R2)<br/>Fotos e documentos"]
-        CEP_COMP["Serviço de CEP<br/>(ViaCEP)<br/>Busca de endereços"]
+        CEP_COMP["CEP e geocodificação<br/>(AwesomeAPI / BrasilAPI / Nominatim)<br/>Coordenadas pelo CEP"]
     end
 
     subgraph BANCO["💾 Banco de Dados"]
-        PG_C[("PostgreSQL 16 + PostGIS<br/>Tabelas: usuarios, empresas, coletas,<br/>materiais, disponibilidades, negociacoes,<br/>rotas, relatorios_esg, mensagens")]
-        REDIS_C[("Redis 7<br/>Cache de sessões, reservas<br/>de slots, filas de tarefas")]
+        DB_C[("MySQL<br/>Tabelas: usuario, empresa, coleta,<br/>material, disponibilidade, negociacao,<br/>pagamento, transacao, documento,<br/>pedido, mensagem, notificacao, logs")]
     end
 
     %% Ambas interfaces acessam TODOS os controladores pela mesma API
-    WEB_C -->|"REST / HTTPS + WebSocket"| AUTH_CTRL
-    WEB_C -->|"REST / HTTPS + WebSocket"| COLETA_CTRL
-    MOB_C -->|"REST / HTTPS + WebSocket"| AUTH_CTRL
-    MOB_C -->|"REST / HTTPS + WebSocket"| COLETA_CTRL
+    WEB_C -->|"REST / HTTPS"| AUTH_CTRL
+    WEB_C -->|"REST / HTTPS"| COLETA_CTRL
+    MOB_C -->|"REST / HTTPS"| AUTH_CTRL
+    MOB_C -->|"REST / HTTPS"| COLETA_CTRL
 
     %% Controladores delegam para Serviços
     AUTH_CTRL --> AUTH_SVC
     COLETA_CTRL --> COLETA_SVC
-    AGENDA_CTRL --> AGENDA_SVC
     NEGOC_CTRL --> NEGOC_SVC
-    ROTA_CTRL --> ROTA_SVC
     TRANSP_CTRL --> LOGIST_SVC
-    RELAT_CTRL --> RELAT_SVC
-    CHAT_CTRL --> COLETA_SVC
-    NOTIF_CTRL --> AUTH_SVC
+    ROTA_CTRL --> ROTA_SVC
+    PAG_CTRL --> PAG_SVC
+    CHAT_CTRL --> MSG_SVC
+    NOTIF_CTRL --> MSG_SVC
+    ADMIN_CTRL --> ADMIN_SVC
 
     %% Serviços acessam componentes externos
     AUTH_SVC --> PRISMA_C
-    AUTH_SVC --> EMAIL_COMP
+    AUTH_SVC --> GEO_SVC
     COLETA_SVC --> PRISMA_C
-    COLETA_SVC --> S3_COMP
-    AGENDA_SVC --> REDIS_C
+    COLETA_SVC --> GEO_SVC
     NEGOC_SVC --> PRISMA_C
-    ROTA_SVC --> MAPS_COMP
-    RELAT_SVC --> PRISMA_C
-    LOGIST_SVC --> MAPS_COMP
-    LOGIST_SVC --> S3_COMP
+    LOGIST_SVC --> PRISMA_C
+    ROTA_SVC --> PRISMA_C
+    PAG_SVC --> PRISMA_C
+    MSG_SVC --> PRISMA_C
+    ADMIN_SVC --> PRISMA_C
+    GEO_SVC --> CEP_COMP
 
     %% Prisma acessa o banco
-    PRISMA_C --> PG_C
+    PRISMA_C --> DB_C
 ```
 
 > **📌 Sobre as Interfaces (Web e Mobile):**
 >
 > | Interface | Funcionalidades | Foco principal |
 > |-----------|----------------|----------------|
-> | **Web (React)** | Todas — cadastro, coletas, mapa, agendamento, negociação, relatórios, chat | Gestão, visão geral, relatórios, administração |
-> | **Mobile (Flutter (Dart))** | Todas — as mesmas da Web | Operação em campo: check-in/out, rotas do dia, GPS, fotos |
+> | **Web (React)** | Cadastro, coletas, mapa, agendamento, negociação, transporte, rota do dia, histórico, chat e painel de administração | Gestão, visão geral e administração |
+> | **Mobile (Flutter (Dart))** | As mesmas da Web, com o relatório exportável em PDF e CSV | Operação em campo: rota do dia, foto do recebimento e quantidade real recebida |
 >
-> Ambas acessam **a mesma API** com os mesmos endpoints. A diferença é apenas de **foco de uso** (quem usa no escritório vs quem usa na rua), não de funcionalidade.
+> Ambas acessam **a mesma API** com os mesmos endpoints. A diferença é sobretudo de **foco de uso** (quem usa no escritório vs quem usa na rua); o cadastro com escolha do tipo de participante, a quantidade real recebida e a exportação do relatório ficam no aplicativo.
 
 ---
 
 #### **API (Node.js + NestJS)**
 Estruturada com base no padrão **Controlador-Serviço**, seguindo princípios RESTful:
 - **Controladores:**  
-  - `AutenticacaoControlador` – gerencia autenticação e login.  
-  - `ColetaControlador` – cria, edita e exclui coletas.  
-  - `RelatorioControlador` – gera relatórios ESG.  
+  - `AuthController` e `UsersController` – cadastro, login, perfil e troca de senha.  
+  - `ColetasController` – publica, lista e detalha as ofertas e as janelas de coleta.  
+  - `ComprasController` – compra direta, negociação, agendamento, logística e confirmação do recebimento.  
+  - `TransporteController` e `RotaController` – fretes abertos e rota do dia.  
+  - `PagamentosController` e `DocumentosController` – pagamento e emissão da NF-e e do MTR.  
+  - `AdminController` – painel de administração.  
 - **Serviços:**  
-  - `AutenticacaoServico` – implementa autenticação (JWT/OAuth).  
-  - `ColetaServico` – contém lógica de negócio das coletas.  
-  - `RelatorioServico` – manipula dados e estatísticas ambientais.
+  - `AuthService` – implementa autenticação (JWT e bcrypt).  
+  - `ColetasService` e `ComprasService` – contêm a lógica de negócio das coletas e das compras.  
+  - `RotaService` – ordena as paradas do dia de quem transporta.
 
 #### **Componentes Externos**
 - **Prisma ORM:** persistência de dados no banco relacional.  
-- **Componente de Email:** envio de notificações automáticas.  
-- **SDK de Mapas (Google Maps):** rotas e geolocalização.  
-- **Armazenamento S3/R2:** armazenamento de imagens e comprovantes.  
+- **Mapas (OpenStreetMap):** Leaflet na web e flutter_map no aplicativo.  
+- **CEP e geocodificação:** ViaCEP para o endereço; AwesomeAPI, BrasilAPI e Nominatim para as coordenadas.  
+- **Arquivos:** as fotos, os anexos das mensagens e os documentos emitidos ficam gravados no próprio banco.  
 
 #### **Dados**
-- **Banco de Dados PostgreSQL** – modelo relacional com tabelas `usuarios`, `coletas`, `materiais`, `rotas` e `relatorios`.
+- **Banco de Dados MySQL** – modelo relacional com tabelas `usuario`, `empresa`, `coleta`, `material`, `disponibilidade`, `negociacao`, `pagamento`, `transacao`, `documento`, `pedido`, `mensagem` e `notificacao`, entre outras.
 
 ---
 
@@ -324,11 +313,11 @@ Estruturada com base no padrão **Controlador-Serviço**, seguindo princípios R
 
 O modelo de dados é implementado com **Prisma ORM** e segue a relação entre as principais entidades:
 
-- **Usuário:** possui papéis (`empresa`, `cooperativa`, `cooperado`, `coordenador`, `administrador`).  
+- **Usuário:** possui papéis (`gerador`, `comprador`, `transportadora`, `cooperativa`, `empresa`, `coordenador`, `cooperado`, `admin`).  
 - **Coleta:** possui data, status e localização.  
-- **Material:** armazena tipo, peso e categoria.  
-- **Rota:** vincula cooperados e pontos de coleta.  
-- **Relatório:** consolida métricas ESG.  
+- **Material:** armazena tipo, peso, categoria e as fotos do resíduo.  
+- **Rota:** tabela do esquema que liga um cooperado a pontos de coleta; a rota do dia (A Minha Rota) é montada a partir das coletas agendadas, sem gravar nesta tabela.  
+- **Relatório ESG:** tabela do esquema para totais mensais; o histórico e o volume do mês são calculados a partir das coletas, sem gravar nesta tabela.  
 
 ```mermaid
 erDiagram
@@ -344,7 +333,7 @@ erDiagram
         string cep "CEP"
         float latitude "Latitude"
         float longitude "Longitude"
-        enum papel "gerador | comprador | cooperado | coordenador | transportadora | admin"
+        json roles "Papéis: gerador | comprador | transportadora | cooperativa | empresa | coordenador | cooperado | admin"
         int empresa_id "FK para empresa (OPCIONAL - nulo para PF)"
         boolean ativo "Conta ativa"
         datetime criado_em "Data de criação"
@@ -357,19 +346,21 @@ erDiagram
         enum tipo "geradora | cooperativa | compradora | transportadora"
         string endereco "Endereço"
         string certificados "Certificados ambientais"
-        datetime criada_em "Data de criação"
+        datetime criado_em "Data de criação"
     }
 
     COLETA {
         int id PK "Identificador único"
         int gerador_id FK "Quem disponibilizou (PF ou PJ)"
         int comprador_id FK "Quem comprou (PF ou PJ) - OPCIONAL"
+        int transportadora_id FK "Quem transporta - OPCIONAL"
         enum status "disponivel | negociando | agendada | em_transito | finalizada | cancelada"
-        enum modelo_preco "fixo | negociavel"
+        enum modelo_preco "fixo | fixo_negociavel | negociavel"
         decimal preco_sugerido "Preço inicial"
         decimal preco_final "Preço acordado"
         string endereco_origem "Endereço de origem"
         enum tipo_logistica "retirada | entrega_gerador | terceirizada"
+        json fotos "Fotos do recebimento"
         datetime agendada_para "Data agendada"
         datetime finalizada_em "Data de finalização"
     }
@@ -377,11 +368,12 @@ erDiagram
     MATERIAL {
         int id PK "Identificador único"
         int coleta_id FK "Coleta associada"
-        enum categoria "plastico | papel | papelao | vidro | metal | oleo | eletronico"
+        enum categoria "plastico | papel | papelao | vidro | metal | oleo | eletronico | organico | outro"
         string descricao "Descrição do material"
         decimal quantidade_estimada_kg "Peso estimado"
-        decimal quantidade_real_kg "Peso real coletado"
+        decimal quantidade_real_kg "Peso real recebido"
         decimal preco_por_kg "Preço por quilo"
+        json fotos "Fotos do resíduo"
     }
 
     DISPONIBILIDADE {
@@ -390,7 +382,8 @@ erDiagram
         date dia "Dia disponível"
         time hora_inicio "Horário de início"
         time hora_fim "Horário de fim"
-        boolean reservado "Slot reservado"
+        json tipos_logistica "Quem faz o transporte na janela"
+        boolean reservado "Janela reservada"
         boolean confirmado "Reserva confirmada"
     }
 
@@ -399,16 +392,17 @@ erDiagram
         int coleta_id FK "Coleta negociada"
         int proponente_id FK "Quem propôs (PF ou PJ)"
         decimal valor_proposto "Valor da proposta"
-        enum status "pendente | aceita | recusada | expirada"
-        datetime expira_em "Expira em 48h"
+        enum status "pendente | aceita | recusada | expirada | contra_proposta"
+        int rodada "Rodada da negociação"
+        datetime expira_em "Prazo de resposta de 48h"
     }
 
     ROTA {
         int id PK "Identificador único"
-        int cooperado_id FK "Cooperado responsável"
-        int coordenador_id FK "Coordenador que criou"
+        int cooperado_id FK "Cooperado da rota"
+        int coordenador_id FK "Responsável pela rota"
         date data_rota "Data da rota"
-        enum status "planejada | em_andamento | concluida"
+        enum status "planejada | em_andamento | concluida | cancelada"
         decimal distancia_total_km "Distância total"
     }
 
@@ -440,9 +434,9 @@ erDiagram
     COLETA ||--o{ MATERIAL : "contém materiais"
     COLETA ||--o{ DISPONIBILIDADE : "tem horários disponíveis"
     COLETA ||--o{ NEGOCIACAO : "recebe propostas de preço"
-    USUARIO ||--o{ ROTA : "executa como cooperado"
-    EMPRESA |o--o{ RELATORIO_ESG : "gera relatório mensal (se PJ)"
-    USUARIO |o--o{ RELATORIO_ESG : "gera relatório mensal (se PF)"
+    USUARIO ||--o{ ROTA : "cooperado da rota"
+    EMPRESA |o--o{ RELATORIO_ESG : "totais mensais (se PJ)"
+    USUARIO |o--o{ RELATORIO_ESG : "totais mensais (se PF)"
 ```
 
 > **⚠️ Importante — Modelos de Negócio Suportados:**
@@ -459,8 +453,8 @@ erDiagram
 
 ## Referência: Imagens Originais
 
-> As imagens PNG originais permanecem na pasta `docs/images/` como referência histórica.  
-> Os diagramas Mermaid acima são a versão atualizada e em português dos mesmos.
+> As imagens PNG originais permanecem na pasta `docs/images/` como referência histórica do projeto inicial.  
+> Os diagramas Mermaid acima descrevem o sistema entregue, em português.
 
 | Diagrama | Arquivo Original | Versão Mermaid |
 |----------|-----------------|----------------|

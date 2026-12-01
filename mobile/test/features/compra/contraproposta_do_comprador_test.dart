@@ -9,7 +9,7 @@ import '../../support/fontes.dart';
 import '../../support/servidor_de_mentira.dart';
 import '../../support/vendas_de_mentira.dart' show historicoJson, rodadaJson;
 
-/// RF29 do lado de quem compra: a contraproposta do vendedor dentro da
+/// RF23 do lado de quem compra: a contraproposta do vendedor dentro da
 /// proposta, com aceitar (que leva à escolha da data), recusar e responder com
 /// outro valor; e o histórico das rodadas. E, na mesma aba, a escolha de quem
 /// transporta depois do aceite, quando o anúncio está num modo novo.

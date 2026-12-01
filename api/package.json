@@ -85,7 +85,8 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "setupFiles": [
-      "reflect-metadata"
+      "reflect-metadata",
+      "<rootDir>/../test/ambiente-dos-testes.ts"
     ]
   }
 }
