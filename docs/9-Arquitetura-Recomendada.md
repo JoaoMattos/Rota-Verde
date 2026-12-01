@@ -829,7 +829,7 @@ Se o sistema crescer a ponto de justificar microservicos, os modulos NestJS ja e
 | Tokens | JWT com RS256 (chave assimetrica), token de acesso (15min), token de renovacao (7 dias) |
 | Armazenamento de tokens | Cookie httpOnly + Secure + SameSite=Strict (nunca localStorage) |
 | Rotacao de token de renovacao | Cada uso do token de renovacao gera um novo e invalida o anterior |
-| Sessao | Expiracao automatica apos 8h de inatividade (RNF08) |
+| Sessao | Expiracao automatica apos 8h de inatividade |
 | Autenticacao em dois fatores | Recomendado para roles Admin e Coordenador (TOTP via app autenticador) |
 | Forca bruta | Limite de tentativas: 5 logins por IP a cada 15 minutos |
 | Recuperacao de senha | Token de uso unico com expiracao de 1h, enviado por email |
@@ -838,7 +838,7 @@ Se o sistema crescer a ponto de justificar microservicos, os modulos NestJS ja e
 
 | Medida | Implementacao |
 |--------|-------------|
-| HTTPS | TLS 1.2+ obrigatorio (restricao arquitetural RNF03) |
+| HTTPS | TLS 1.2+ obrigatorio (restricao arquitetural RNF08) |
 | CORS | Lista de origens permitidas |
 | Helmet | Cabecalhos de seguranca (X-Frame-Options, CSP, HSTS) |
 | Limite de requisicoes | Global (100 req/min) + por endpoint sensivel |

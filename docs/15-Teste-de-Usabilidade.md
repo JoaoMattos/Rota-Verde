@@ -160,7 +160,7 @@ menor e o maior valor, sem conclusão estatística.
 
 As sessões ocorreram entre 23/10/2026 e 03/11/2026, com seis participantes. As respostas anonimizadas, a planilha
 com o cálculo da nota SUS e os resultados estão na pasta [`15-teste-de-usabilidade`](15-teste-de-usabilidade/). No
-TCC, o resultado por participante está no Quadro 4 e na Figura 6 da Seção 6.3.
+TCC, o resultado por participante está no Quadro 5 e na Figura 6 da Seção 6.3.
 
 ## Referências
 

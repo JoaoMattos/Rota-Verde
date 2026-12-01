@@ -132,19 +132,21 @@ rota do participante.
 
 ## Situação por etapa
 
+Conferida no código em 30/11/2026.
+
 | Etapa | Situação |
 |---|---|
 | Modelo de preço | ✅ |
-| Negociação com card no ar | 🟡 falta a mensagem aos demais |
+| Negociação com card no ar e aviso aos demais interessados quando a compra fecha | ✅ |
 | Modalidade por janela | ✅ |
-| Cruzamento de agendas | ⛔ |
-| **Aceite da compra pelo vendedor** | ⛔ |
-| Tipo de transporte | 🟡 |
-| **Preço do frete pelo vendedor** | ⛔ |
-| Espera não bloqueante | ⛔ |
-| **Pagamento real** | ⛔ |
-| **Comissão 1+1+1** | ⛔ |
-| Lista lateral do chat com selo | ⛔ |
+| Cruzamento de agendas (o comprador escolhe uma das janelas do vendedor) | ✅ |
+| **Aceite da compra pelo vendedor** | ✅ |
+| Tipo de transporte | ✅ |
+| **Preço do frete calculado na publicação e confirmado pelo vendedor** | ✅ |
+| Espera não bloqueante | ✅ |
+| **Pagamento em custódia, liberado na confirmação do recebimento** | ✅ |
+| **Comissão 1+1+1** | ✅ |
+| Lista lateral do chat com selo | ✅ |
 
 ## Status do pedido (rastreio no painel de administração)
 
