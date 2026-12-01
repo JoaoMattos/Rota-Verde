@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { RotaService, hojeNoFusoDaRota } from './rota.service';
 
 /**
- * "A Minha Rota" (RF40): as paradas DO USUÁRIO num dia, em sequência, com o
+ * "A Minha Rota" (RF32): as paradas DO USUÁRIO num dia, em sequência, com o
  * contato da outra empresa. Antes a tela listava todas as coletas agendadas
  * da plataforma, sem dono e sem dia.
  */

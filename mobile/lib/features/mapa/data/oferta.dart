@@ -97,6 +97,7 @@ class Oferta {
     this.quantidade,
     this.observacoes,
     this.fotos = const [],
+    this.totalDeFotos,
     this.modalidades = const [],
     this.modosTransporte = const [],
     this.previaFechamento,
@@ -133,6 +134,12 @@ class Oferta {
   final String? quantidade;
   final String? observacoes;
   final List<String> fotos;
+
+  /// Quantas fotos o anúncio tem de verdade. A lista do servidor
+  /// (`GET /coletas`) traz só a primeira foto e o total em `totalDeFotos`; a
+  /// leitura do card traz todas. Sem o campo (leitura do card, servidor
+  /// antigo), vale o que veio em [fotos].
+  final int? totalDeFotos;
   final List<OfertaMaterial> materiais;
   final List<Modalidade> modalidades;
 
@@ -270,6 +277,7 @@ class Oferta {
       quantidade: json['quantidadeEstimada'] as String?,
       observacoes: json['observacoes'] as String?,
       fotos: fotosDosMateriais(json['materiais']),
+      totalDeFotos: json['totalDeFotos'] as int?,
       materiais: [
         for (final m in (json['materiais'] as List?) ?? const [])
           OfertaMaterial.fromJson((m as Map).cast<String, dynamic>()),

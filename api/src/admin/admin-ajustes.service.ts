@@ -59,7 +59,7 @@ export class AdminAjustesService {
       ],
       limites: [
         {
-          regra: 'Tamanho máximo de imagem no chat e na foto de entrega',
+          regra: 'Tamanho máximo de imagem no chat, na foto de entrega e nas fotos do anúncio',
           valor: `${Math.round(LIMITE_ANEXO_BYTES / 1_048_576)} MB`,
         },
       ],
@@ -72,7 +72,7 @@ export class AdminAjustesService {
           ok: Boolean(process.env.JWT_SECRET),
           detalhe: process.env.JWT_SECRET
             ? 'O segredo dos tokens vem do ambiente.'
-            : 'Sem a variável, a API usa o segredo embutido no código (achado de segurança nº 4).',
+            : 'Sem a variável a API não sobe: o segredo embutido no código foi retirado (RNF10).',
         },
         {
           item: 'CORS restrito às origens do Rota Verde',

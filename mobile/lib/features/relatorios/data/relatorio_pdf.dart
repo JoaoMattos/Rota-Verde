@@ -11,9 +11,9 @@ import 'resumo.dart';
 /// por mês e por material, e o histórico recolha a recolha.
 ///
 /// Diz só o que a plataforma sabe: o total é **material recolhido** (a
-/// plataforma não confere o destino final), as recolhas sem peso seguro ficam
-/// fora da soma e são contadas, e o impacto ambiental aparece como previsto e
-/// não calculado, sem número nenhum, porque ainda não há fatores de emissão.
+/// plataforma não confere o destino final) e as recolhas sem peso seguro ficam
+/// fora da soma e são contadas. Impacto ambiental não aparece: o cálculo saiu
+/// dos requisitos (30/11/2026), e o relatório não traz número de CO2 nenhum.
 ///
 /// Usa a fonte Helvetica que todo leitor de PDF já tem, para o arquivo não
 /// depender de uma fonte embutida. Ela cobre o português (o Latin-1), mas não
@@ -204,13 +204,15 @@ class RelatorioEmPdf {
               aDireita: const {1},
             ),
           ],
-          titulo('Impacto ambiental'),
-          pw.Text(
-            'Previsto, ainda não calculado. O cálculo depende de fatores de '
-            'emissão por material que a plataforma ainda não tem; por isso este '
-            'relatório não traz número de CO2 evitado. O total acima é de '
-            'material recolhido: a plataforma não confere o destino final.',
-            style: estilo(9, cor: _tintaSuave),
+          // A seção "Impacto ambiental" saiu com a tela 9.4: o cálculo saiu
+          // dos requisitos. Fica o aviso que continua verdadeiro sobre o total.
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 10),
+            child: pw.Text(
+              'O total acima é de material recolhido: a plataforma não confere '
+              'o destino final.',
+              style: estilo(9, cor: _tintaSuave),
+            ),
           ),
           titulo('Histórico'),
           if (recolhas.isEmpty)

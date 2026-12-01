@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RotaService } from './rota.service';
 
 /**
- * "A Minha Rota" (RF40). Qualquer papel autenticado: transportadora,
+ * "A Minha Rota" (RF32). Qualquer papel autenticado: transportadora,
  * comprador que retira e vendedor que entrega têm paradas — o serviço decide
  * quais são de quem.
  */

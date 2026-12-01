@@ -13,6 +13,13 @@ import { PagamentosService } from '../pagamentos/pagamentos.service';
 import { MensagensSistemaService } from '../mensagens/mensagens-sistema.service';
 import type { MensagemEvento } from '@prisma/client';
 import { TIPOS_LOGISTICA } from './dto/create-coleta.dto';
+import {
+  AVISO_FOTOS_DEMAIS,
+  AVISO_SEM_FOTO,
+  MAXIMO_FOTOS_POR_ANUNCIO,
+  problemaDaFoto,
+  resumirFotosParaLista,
+} from './fotos-do-anuncio';
 import { modosDasJanelas } from '../comum/modo-transporte';
 import {
   calcularFechamento,
@@ -163,11 +170,28 @@ export class ColetasService {
     // para remontar por fora a tabela de parâmetros que POST /frete/sugestao é
     // autenticado justamente para não distribuir. O valor continua onde
     // interessa: na leitura do card e na resposta da criação, para o dono.
-    const data = coletas.map(({ disponibilidades, freteSugerido, ...coleta }) => ({
-      ...coleta,
-      modalidadesEntrega: this.unirModalidades(disponibilidades),
-      ...this.transporteDoCard(coleta, disponibilidades),
-    }));
+    //
+    // `fotos` da COLETA sai pelos dois motivos de uma vez. É a prova de
+    // recebimento que o comprador anexa ao concluir — foto de dentro da casa
+    // ou do galpão de alguém, numa rota que qualquer um lê sem login — e são
+    // até 2 MB por imagem que nenhuma tela lê desta lista (a web e o app
+    // tiram a miniatura de `materiais[].fotos`, nunca daqui).
+    //
+    // E as fotos do ANÚNCIO, as dos materiais, chegam resumidas: só a primeira
+    // do anúncio, com o total ao lado (ver `resumirFotosParaLista`). As outras
+    // vêm na leitura do card.
+    const data = coletas.map(
+      ({ disponibilidades, freteSugerido, fotos, materiais, ...coleta }) => {
+        const resumo = resumirFotosParaLista(materiais);
+        return {
+          ...coleta,
+          materiais: resumo.materiais,
+          totalDeFotos: resumo.totalDeFotos,
+          modalidadesEntrega: this.unirModalidades(disponibilidades),
+          ...this.transporteDoCard(coleta, disponibilidades),
+        };
+      },
+    );
 
     return {
       data,
@@ -334,6 +358,36 @@ export class ColetasService {
   }
 
   /**
+   * RF09: o anúncio só é publicado com ao menos uma foto do resíduo.
+   *
+   * O DTO já confere o mesmo na rota HTTP; repetir aqui é o padrão do anexo do
+   * chat — o DTO protege a rota, e esta conferência protege qualquer outro
+   * caminho que chame `create`. A regra é do anúncio inteiro (somando os
+   * materiais), e cada foto passa pela conferência exata de tipo e tamanho.
+   *
+   * Devolve as fotos de cada material já aparadas, na ordem em que vieram,
+   * para a gravação não repetir a leitura.
+   */
+  private validarFotos(materiais: any[] | undefined): string[][] {
+    const porMaterial = (Array.isArray(materiais) ? materiais : []).map((m) =>
+      Array.isArray(m?.fotos) ? (m.fotos as unknown[]) : [],
+    );
+    const todas = porMaterial.flat();
+
+    if (todas.length === 0) throw new BadRequestException(AVISO_SEM_FOTO);
+    if (todas.length > MAXIMO_FOTOS_POR_ANUNCIO) {
+      throw new BadRequestException(AVISO_FOTOS_DEMAIS);
+    }
+
+    for (const foto of todas) {
+      const problema = problemaDaFoto(foto);
+      if (problema) throw new BadRequestException(problema);
+    }
+
+    return porMaterial.map((fotos) => fotos.map((f) => String(f).trim()));
+  }
+
+  /**
    * Congela, ao lado do preço que o vendedor escolheu, o frete que o sistema
    * sugeriu naquele instante.
    *
@@ -458,10 +512,23 @@ export class ColetasService {
   async create(userId: number, data: any) {
     // `cepOrigem` sai junto porque não é coluna da tabela: serve só para
     // geocodificar. Deixá-lo em `coletaData` faria o Prisma recusar a gravação.
-    const { materiais, disponibilidades, cepOrigem, ...coletaData } = data;
+    //
+    // `ativo` e `compradorId` saem e são DESCARTADOS: o anúncio nasce ativo e
+    // sem comprador. O DTO já não os declara, mas este serviço grava o resto
+    // do corpo como veio, e quem o chamar por fora da rota não pode publicar
+    // um anúncio já vendido a alguém.
+    const {
+      materiais,
+      disponibilidades,
+      cepOrigem,
+      ativo: _ativo,
+      compradorId: _compradorId,
+      ...coletaData
+    } = data;
 
     this.validarPreco(coletaData);
     this.validarModalidades(disponibilidades);
+    const fotosPorMaterial = this.validarFotos(materiais);
 
     const origem = await this.resolverOrigem(userId, {
       ...coletaData,
@@ -487,12 +554,15 @@ export class ColetasService {
         formasPagamento: coletaData.formasPagamento || undefined,
         materiais: materiais?.length
           ? {
-              create: materiais.map((m: any) => ({
+              // As fotos vão como LISTA. Antes ia o texto `'[]'`, que a coluna
+              // JSON guardava como string — é por isso que quem lê ainda
+              // aceita os dois formatos.
+              create: materiais.map((m: any, i: number) => ({
                 categoria: m.categoria,
                 descricao: m.descricao,
                 quantidadeEstimadaKg: m.quantidadeEstimadaKg,
                 precoPorKg: m.precoPorKg,
-                fotos: m.fotos || '[]',
+                fotos: fotosPorMaterial[i],
               })),
             }
           : undefined,

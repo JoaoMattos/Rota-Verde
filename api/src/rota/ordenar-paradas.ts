@@ -1,5 +1,5 @@
 /**
- * A ordem das paradas de "A Minha Rota" (RF40: "Disponibilizar a rota do dia
+ * A ordem das paradas de "A Minha Rota" (RF32: "Disponibilizar a rota do dia
  * com as paradas ordenadas").
  *
  * NÃO é otimização de rota, e o nome não promete isso. É uma regra simples,

@@ -5,9 +5,15 @@ import { MetricasService } from './metricas/metricas.service';
 import { criarMiddlewareMetricas } from './metricas/metricas.middleware';
 import { RegistroRequisicoesService } from './metricas/registro-requisicoes.service';
 import { PedidosService } from './pedidos/pedidos.service';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { aplicarLimiteDoCorpo } from './comum/limite-do-corpo';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Antes de tudo o que lê o corpo: sem isto vale o teto padrão de 100 KB do
+  // Express, e foto nenhuma chega à validação (ver `limite-do-corpo.ts`).
+  aplicarLimiteDoCorpo(app);
 
   app.enableCors({
     origin: true,

@@ -27,7 +27,7 @@ import 'transporte_widgets.dart';
 
 /// A aba Rota, em duas partes:
 ///
-/// - **Rota do dia** (RF40, a que abre): as paradas de um dia, numeradas na
+/// - **Rota do dia** (RF32, a que abre): as paradas de um dia, numeradas na
 ///   ordem em que o servidor as montou (`GET /rota/minha`), com horário,
 ///   endereço e contato. Cada parada é ligada ao frete aceito pela coleta, e
 ///   tocar nela abre a viagem: iniciar (com a fila sem sinal), a posição da

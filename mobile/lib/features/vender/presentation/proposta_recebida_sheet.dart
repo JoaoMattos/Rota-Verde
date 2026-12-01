@@ -22,7 +22,7 @@ import 'minhas_coletas_controller.dart';
 /// justificativa e quem propôs. Aceitar encerra as outras propostas pendentes
 /// do anúncio, e a folha diz isso antes.
 ///
-/// Além de aceitar e recusar, o vendedor pode **contrapropor** (RF29): sugerir
+/// Além de aceitar e recusar, o vendedor pode **contrapropor** (RF23): sugerir
 /// outro valor, que o comprador aceita, recusa ou responde. A negociação vai
 /// até a quinta rodada; na quinta só cabe aceitar ou recusar, e o botão some.
 /// Com mais de uma rodada, a folha mostra o histórico, em ordem.

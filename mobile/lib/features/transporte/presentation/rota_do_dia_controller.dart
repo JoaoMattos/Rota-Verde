@@ -6,7 +6,7 @@ import '../../compra/presentation/minhas_compras_controller.dart'
 import '../data/frete.dart' show mensagemDeTransporte;
 import '../data/rota_do_dia.dart';
 
-/// A Minha Rota (RF40): as paradas de um dia, na ordem em que fazê-las, como o
+/// A Minha Rota (RF32): as paradas de um dia, na ordem em que fazê-las, como o
 /// servidor as montou (`GET /rota/minha?dia=`).
 ///
 /// O dia começa em hoje (o de São Paulo, que é o do servidor) e anda para

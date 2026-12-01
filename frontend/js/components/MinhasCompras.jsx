@@ -54,7 +54,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
 
     const [pagando, setPagando] = useState(null);
 
-    // Negociações (RF29). As propostas do comprador vêm à parte, de
+    // Negociações (RF23). As propostas do comprador vêm à parte, de
     // /compras/minhas-propostas: enquanto o vendedor não aceita, o comprador
     // ainda não está gravado na coleta, e a proposta não aparecia em lugar
     // nenhum desta tela. Cada proposta traz a contraproposta do vendedor
@@ -580,7 +580,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                 ))}
             </div>
 
-            {/* Negociações (RF29): propostas, contrapropostas e as rodadas. */}
+            {/* Negociações (RF23): propostas, contrapropostas e as rodadas. */}
             {(filtroStatus === 'todos' || filtroStatus === 'negociando') && negociacoes.length > 0 && (
                 <div className="mb-6">
                     <h3 className="text-lg font-semibold mb-1 text-j-fg">Propostas e contrapropostas</h3>
@@ -743,7 +743,7 @@ const MinhasCompras = ({ coletas, user, onNavigateChat, onAtualizar, onCompraCon
                                         {compra.scheduled_date && (
                                             <div>
                                                 <span className="text-j-fg2 ">Agendada:</span>
-                                                <span className="ml-1 text-j-fg ">{new Date(compra.scheduled_date).toLocaleDateString('pt-BR')}</span>
+                                                <span className="ml-1 text-j-fg ">{formatarDia(compra.scheduled_date)}</span>
                                             </div>
                                         )}
                                         {compra.tipo_logistica && (

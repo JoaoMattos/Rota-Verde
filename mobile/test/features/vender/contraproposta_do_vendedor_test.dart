@@ -6,7 +6,7 @@ import '../../support/fontes.dart';
 import '../../support/servidor_de_mentira.dart';
 import '../../support/vendas_de_mentira.dart';
 
-/// RF29 do lado de quem vende: contrapropor, a contraproposta aninhada na
+/// RF23 do lado de quem vende: contrapropor, a contraproposta aninhada na
 /// proposta do comprador e o histórico das rodadas.
 void main() {
   setUpAll(cargarFontes);

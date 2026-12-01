@@ -15,7 +15,7 @@ import '../../support/fontes.dart';
 import '../../support/servidor_de_mentira.dart';
 import '../../support/transporte_de_mentira.dart';
 
-/// A minha rota (RF40) para quem não é transportadora: aberta por Mais, só
+/// A minha rota (RF32) para quem não é transportadora: aberta por Mais, só
 /// para consulta. A transportadora, pela mesma linha, vai à aba Rota.
 void main() {
   setUpAll(cargarFontes);

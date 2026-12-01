@@ -146,9 +146,9 @@ mensagem da recusa (contraproposta). O detalhe de cada campo está em
 
 | Requisito | O que liga no app | Rotas |
 |---|---|---|
-| RF29, contraproposta em rodadas (até 5) | "Contrapropor" na proposta recebida; "Aceitar", "Recusar" e "Nova proposta" na contraproposta, em Comprar; histórico das rodadas nos dois lados | `POST /compras/:coletaId/proposta` com `negociacaoPaiId`; `PATCH /compras/negociacao/:id/aceitar` e `/recusar` respondidos por quem não propôs; `contraproposta` e `maxRodadas` em `GET /compras/minhas-propostas` e `/propostas-recebidas`; **nova** `GET /compras/negociacao/:id/rodadas` |
+| RF23, contraproposta em rodadas (até 5) | "Contrapropor" na proposta recebida; "Aceitar", "Recusar" e "Nova proposta" na contraproposta, em Comprar; histórico das rodadas nos dois lados | `POST /compras/:coletaId/proposta` com `negociacaoPaiId`; `PATCH /compras/negociacao/:id/aceitar` e `/recusar` respondidos por quem não propôs; `contraproposta` e `maxRodadas` em `GET /compras/minhas-propostas` e `/propostas-recebidas`; **nova** `GET /compras/negociacao/:id/rodadas` |
 | Quem faz o transporte (decisão do dono do projeto) | "Quem faz o transporte?" por horário no cadastro; "Você tem transporte próprio?" e o total que muda na hora no checkout | `modosTransporte` e `previaFechamento` em `GET /coletas` e `/coletas/:id`; as três listas exatas de `tiposLogistica` em `POST /coletas`; 400 em `agendar` e `logistica` fora da janela |
-| RF40, A Minha Rota | aba Rota (transportadora) abre na rota do dia; "A minha rota" em Mais para quem compra e busca ou vende e entrega | **nova** `GET /rota/minha?dia=AAAA-MM-DD` |
+| RF32, A Minha Rota | aba Rota (transportadora) abre na rota do dia; "A minha rota" em Mais para quem compra e busca ou vende e entrega | **nova** `GET /rota/minha?dia=AAAA-MM-DD` |
 
 Os três modos de transporte são combinações de `tiposLogistica` da janela, sem
 campo novo: transportadora = `['terceirizada']`, comprador = `['retirada',

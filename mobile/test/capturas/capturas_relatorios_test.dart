@@ -7,8 +7,8 @@ import '../support/relatorios_de_mentira.dart';
 import '../support/servidor_de_mentira.dart';
 
 /// Capturas do módulo de relatórios: o resumo do mês, a folha de período, o
-/// histórico, uma recolha, o impacto e os estados vazio e de erro (telas 9.1 a
-/// 9.4). Pulado sem `CAPTURAS`.
+/// histórico, uma recolha e os estados vazio e de erro (telas 9.1 a 9.3; a 9.4,
+/// do impacto ambiental, saiu dos requisitos). Pulado sem `CAPTURAS`.
 void main() {
   final pular = pastaDeCapturas == null ? 'defina CAPTURAS para gravar' : null;
   setUpAll(() async {
@@ -93,14 +93,6 @@ void main() {
       await tocar(tester, find.text('Histórico'));
       await tocar(tester, find.text('Vidro plano'));
       await foto(tester, '9.3-recolha-cancelada-$s');
-    }, skip: pular != null);
-
-    testWidgets('impacto $s', (tester) async {
-      escuro(tester, modoEscuro);
-      await abrirRelatorios(tester, servidorCompleto());
-      await rolarAteofim(tester);
-      await tocar(tester, find.text('Impacto ambiental'));
-      await foto(tester, '9.4-impacto-$s');
     }, skip: pular != null);
 
     testWidgets('vazio e erro $s', (tester) async {

@@ -106,7 +106,7 @@ export function origemDaRequisicao(req: {
 }
 
 /**
- * Escreve na trilha de auditoria (RNF06).
+ * Escreve na trilha de auditoria (RNF14).
  *
  * `registrar` NUNCA LANÇA. A trilha é um efeito colateral da operação, não
  * parte dela: um banco que recusa o INSERT do log não pode impedir alguém de

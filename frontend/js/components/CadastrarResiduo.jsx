@@ -32,6 +32,91 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
     // tenta resolver sozinho pelo CEP — o que nem sempre acerta o bairro.
     const [local, setLocal] = useState(null);
 
+    // Fotos do resíduo (RF09): obrigatória ao menos uma. Cada uma já fica aqui
+    // reduzida, como data URL — é assim que o servidor as guarda, dentro do
+    // material, no mesmo formato da foto de entrega e do anexo do chat.
+    const [fotos, setFotos] = useState([]);
+    const [lendoFoto, setLendoFoto] = useState(false);
+    const [erroFoto, setErroFoto] = useState('');
+    const entradaDeFoto = useRef(null);
+
+    // Lado maior de 1024 px em JPEG 0,75: uma foto de celular de vários MB
+    // vira algo perto de 100 a 200 KB, que a lista do mapa e o banco aguentam.
+    // O servidor recusa acima de 2 MB e mais de cinco fotos por anúncio.
+    const LADO_MAX_FOTO = 1024;
+    const QUALIDADE_FOTO = 0.75;
+    const MAX_FOTOS = 5;
+    // 2 MB de imagem em base64, mais o prefixo: o mesmo teto do servidor.
+    const LIMITE_FOTO_CARACTERES = 4 * Math.ceil((2 * 1024 * 1024) / 3) + 64;
+
+    const comprimirFoto = (arquivo) => new Promise((resolve, reject) => {
+        if (!arquivo || !arquivo.type || arquivo.type.indexOf('image/') !== 0) {
+            reject(new Error('Escolha um arquivo de imagem (JPEG, PNG ou WebP).'));
+            return;
+        }
+        const leitor = new FileReader();
+        leitor.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                const escala = Math.min(1, LADO_MAX_FOTO / Math.max(img.width, img.height));
+                const tela = document.createElement('canvas');
+                tela.width = Math.max(1, Math.round(img.width * escala));
+                tela.height = Math.max(1, Math.round(img.height * escala));
+                const contexto = tela.getContext('2d');
+                // JPEG não tem transparência: sem o fundo branco, a parte
+                // transparente de um PNG sairia preta.
+                contexto.fillStyle = '#ffffff';
+                contexto.fillRect(0, 0, tela.width, tela.height);
+                contexto.drawImage(img, 0, 0, tela.width, tela.height);
+                resolve(tela.toDataURL('image/jpeg', QUALIDADE_FOTO));
+            };
+            img.onerror = () => reject(new Error('Não foi possível ler a imagem. Escolha outra.'));
+            img.src = leitor.result;
+        };
+        leitor.onerror = () => reject(new Error('Não foi possível ler o arquivo. Escolha outro.'));
+        leitor.readAsDataURL(arquivo);
+    });
+
+    const adicionarFotos = async (lista) => {
+        setErroFoto('');
+        const arquivos = Array.from(lista || []);
+        if (arquivos.length === 0) return;
+        const cabem = MAX_FOTOS - fotos.length;
+        if (cabem <= 0) {
+            setErroFoto(`O anúncio aceita até ${MAX_FOTOS} fotos. Remova uma para trocar.`);
+            return;
+        }
+        setLendoFoto(true);
+        const novas = [];
+        let problema = '';
+        for (const arquivo of arquivos.slice(0, cabem)) {
+            try {
+                const dataUrl = await comprimirFoto(arquivo);
+                if (dataUrl.length > LIMITE_FOTO_CARACTERES) {
+                    problema = 'Uma das fotos passa de 2 MB mesmo reduzida. Escolha outra.';
+                } else {
+                    novas.push(dataUrl);
+                }
+            } catch (e) {
+                problema = e.message;
+            }
+        }
+        if (arquivos.length > cabem) {
+            problema = `O anúncio aceita até ${MAX_FOTOS} fotos: as que passaram disso ficaram de fora.`;
+        }
+        setFotos(atuais => atuais.concat(novas).slice(0, MAX_FOTOS));
+        setErroFoto(problema);
+        setLendoFoto(false);
+        // Limpa o campo para a mesma foto poder ser escolhida de novo depois
+        // de removida.
+        if (entradaDeFoto.current) entradaDeFoto.current.value = '';
+    };
+
+    const removerFoto = (indice) => {
+        setErroFoto('');
+        setFotos(atuais => atuais.filter((_, i) => i !== indice));
+    };
+
     // Preenche o endereço a partir do CEP, como já acontece no cadastro.
     const buscarCep = async (valor) => {
         const digitos = (valor || '').replace(/\D/g, '');
@@ -73,7 +158,7 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
 
     // "Quem faz o transporte?" (decisão do João, 30/11/2026): uma escolha
     // ÚNICA por janela, no lugar das três modalidades soltas. Continua por
-    // janela (RF20, modalidade de entrega por janela) e vira, no envio, a
+    // janela (RF12, modalidade de entrega por janela) e vira, no envio, a
     // lista `tiposLogistica` que a janela sempre gravou — os três modos e as
     // listas de cada um estão em common.jsx (TIPOS_DO_MODO, INFO_DO_MODO).
     const rotuloDoModo = (modo) => (INFO_DO_MODO[modo] ? INFO_DO_MODO[modo].rotulo : 'Não escolhido');
@@ -223,6 +308,8 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         if (etapa === 1) {
             if (selectedMaterials.size === 0) { setError('Selecione pelo menos um tipo de material.'); return false; }
             if (!quantidade) { setError('Informe a quantidade aproximada.'); return false; }
+            if (lendoFoto) { setError('Espere a foto terminar de carregar.'); return false; }
+            if (fotos.length === 0) { setError('Adicione ao menos uma foto do resíduo: é por ela que o comprador confere o material.'); return false; }
             if (!endereco) { setError('Informe o endereço.'); return false; }
         }
         if (etapa === 2) {
@@ -260,8 +347,22 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
 
     const handleSubmit = async () => {
         if (!validarEtapa()) return;
+        // A foto é conferida na etapa 1, mas a publicação confere de novo: é
+        // aqui que o anúncio sai, e sem foto o servidor recusaria de qualquer
+        // jeito — melhor dizer onde resolver.
+        if (fotos.length === 0) {
+            setError('Adicione ao menos uma foto do resíduo. Volte à etapa Informações.');
+            return;
+        }
         setIsLoading(true);
         setError('');
+
+        // As fotos vão no primeiro material: a regra do servidor é ao menos uma
+        // foto no ANÚNCIO, e quem lê (o mapa, o app) procura em todos. Ficam
+        // fora de `montarMateriais` porque aquela lista também vai para a
+        // sugestão de frete, que não precisa de imagem nenhuma.
+        const materiais = montarMateriais();
+        if (materiais.length > 0) materiais[0] = { ...materiais[0], fotos: fotos.slice() };
 
         try {
             const body = {
@@ -284,7 +385,7 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                 quantidadeEstimada: quantidade,
                 observacoes: observacoes || null,
                 formasPagamento: Array.from(formasPagamento),
-                materiais: montarMateriais(),
+                materiais: materiais,
                 // O modo vira a lista exata da regra: transportadora =
                 // ['terceirizada']; comprador = ['retirada', 'terceirizada'];
                 // vendedor = ['entrega_gerador'].
@@ -318,6 +419,8 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                 longitude: data.lngOrigem,
                 materiais: Array.from(selectedMaterials),
                 quantidade: quantidade,
+                // A mesma miniatura que `getColetas` monta com `fotoDoResiduo`.
+                foto_residuo: fotos[0] || null,
                 empresa: user.full_name
             });
         } catch (err) {
@@ -397,6 +500,39 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                     <div>
                         <label className="block text-base font-medium text-j-fg mb-2">Quantidade Aproximada *</label>
                         <input type="text" className="w-full px-4 py-3 border rounded-xl" placeholder="Ex: Aprox. 50kg, 2 sacolas" value={quantidade} onChange={e => setQuantidade(e.target.value)} />
+                    </div>
+                    <div>
+                        <label className="block text-base font-medium text-j-fg mb-1" htmlFor="fotos-residuo">Fotos do resíduo *</label>
+                        <p className="text-xs text-j-fg2 mb-2">
+                            Ao menos uma, até {MAX_FOTOS}. É por ela que o comprador confere o material; a
+                            primeira aparece no mapa.
+                        </p>
+                        {fotos.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mb-2">
+                                {fotos.map((foto, indice) => (
+                                    <div key={indice} className="relative">
+                                        <img src={foto} alt={`Foto ${indice + 1} do resíduo`}
+                                            className="w-24 h-24 object-cover rounded-xl border border-j-sep" />
+                                        {indice === 0 && (
+                                            <span className="absolute bottom-1 left-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-j-tint text-j-tint-ink">Capa</span>
+                                        )}
+                                        <button type="button" onClick={() => removerFoto(indice)}
+                                            aria-label={`Remover a foto ${indice + 1}`}
+                                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-j-bad text-white text-xs font-bold shadow">
+                                            ✕
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <input id="fotos-residuo" ref={entradaDeFoto} type="file" accept="image/jpeg,image/png,image/webp,image/*"
+                            multiple className="hidden" onChange={e => adicionarFotos(e.target.files)} />
+                        <button type="button" onClick={() => entradaDeFoto.current && entradaDeFoto.current.click()}
+                            disabled={lendoFoto || fotos.length >= MAX_FOTOS}
+                            className="w-full py-3 border-2 border-dashed border-j-sep rounded-xl text-j-fg2 hover:border-j-tint hover:text-j-tint transition-colors disabled:opacity-40">
+                            {lendoFoto ? 'Preparando a foto...' : fotos.length === 0 ? '+ Adicionar fotos' : fotos.length >= MAX_FOTOS ? `Limite de ${MAX_FOTOS} fotos` : '+ Adicionar outra foto'}
+                        </button>
+                        {erroFoto && <p className="text-xs text-j-bad mt-2">{erroFoto}</p>}
                     </div>
                     <div>
                         <label className="block text-base font-medium text-j-fg mb-2">Endereço *</label>
@@ -639,6 +775,15 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                     <div className="bg-j-fill rounded-xl p-4 space-y-2 text-sm">
                         <p><strong>Materiais:</strong> {Array.from(selectedMaterials).join(', ')}</p>
                         <p><strong>Quantidade:</strong> {quantidade}</p>
+                        <div>
+                            <strong>Fotos:</strong> {fotos.length}
+                            <div className="flex flex-wrap gap-2 mt-1">
+                                {fotos.map((foto, indice) => (
+                                    <img key={indice} src={foto} alt={`Foto ${indice + 1} do resíduo`}
+                                        className="w-14 h-14 object-cover rounded-lg border border-j-sep" />
+                                ))}
+                            </div>
+                        </div>
                         <p><strong>Endereço:</strong> {endereco}, {numero}</p>
                         {observacoes && <p><strong>Observações:</strong> {observacoes}</p>}
                         <p><strong>Preço:</strong> {modeloPreco === 'fixo' ? `R$ ${precoSugerido} (fixo)` : modeloPreco === 'fixo_negociavel' ? `R$ ${precoSugerido} (aceita propostas)` : 'Apenas propostas'}</p>

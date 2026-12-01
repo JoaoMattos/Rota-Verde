@@ -142,7 +142,7 @@ class _MinhasComprasScreenState extends State<MinhasComprasScreen> {
     if (enviou && mounted) await _c!.carregarPropostas();
   }
 
-  /// A negociação de uma proposta (RF29). Aceitar a contraproposta leva à
+  /// A negociação de uma proposta (RF23). Aceitar a contraproposta leva à
   /// etapa seguinte, como quando o vendedor aceita uma proposta: a lista de
   /// compras volta e a escolha da data abre sozinha.
   Future<void> _abrirNegociacao(Proposta p) async {
@@ -517,7 +517,7 @@ class _CartaoDeCompra extends StatelessWidget {
 }
 
 /// O card de uma proposta enviada (tela 5.3). Com a contraproposta do vendedor
-/// (RF29), mostra o valor dele e, se ainda espera a pessoa, o botão de
+/// (RF23), mostra o valor dele e, se ainda espera a pessoa, o botão de
 /// responder; tocar no card abre a negociação, com o histórico das rodadas.
 class _CartaoDeProposta extends StatelessWidget {
   const _CartaoDeProposta(

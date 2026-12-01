@@ -137,7 +137,7 @@ const AdminSaude = ({ user }) => {
                 <div className="adm-p">
                     <div className="adm-ph">Armazenamento <small>risco conhecido</small></div>
                     <div className="adm-pad" style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--j-fg)' }}>
-                        Fotos de entrega e anexos do chat ficam em <b style={{ color: 'var(--j-warn)' }}>base64 dentro do banco</b> (até
+                        Fotos de entrega, fotos dos anúncios e anexos do chat ficam em <b style={{ color: 'var(--j-warn)' }}>base64 dentro do banco</b> (até
                         2 MB cada). O dump, baixado à mão pelo phpMyAdmin, é o primeiro limite a ser atingido.
                         <div className="adm-bar" style={{ height: 10, margin: '12px 0 6px' }}>
                             <i className="w" style={{ width: `${Math.min(100, participacaoBase64)}%` }}></i>

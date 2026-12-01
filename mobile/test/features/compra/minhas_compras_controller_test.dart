@@ -267,7 +267,7 @@ void main() {
       expect(c.erroPropostas, 'Sem acesso.');
     });
 
-    group('a contraproposta do vendedor (RF29)', () {
+    group('a contraproposta do vendedor (RF23)', () {
       Map<String, dynamic> comContra(
         int id, {
         String status = 'pendente',

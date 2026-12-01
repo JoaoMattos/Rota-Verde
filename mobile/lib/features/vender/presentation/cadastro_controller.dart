@@ -6,6 +6,7 @@ import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/endpoints/coletas_api.dart';
 import '../../../core/api/endpoints/frete_api.dart';
 import '../../../core/cep/cep_service.dart';
+import '../../../core/device/seletor_de_foto.dart';
 import '../../../core/format/datas.dart';
 import '../../../core/format/quantidade.dart' as qtd;
 import '../../../core/ui/material_visual.dart';
@@ -35,14 +36,20 @@ enum EtapaDoCadastro {
 /// **O app não calcula dinheiro nem frete**: o preço do lote e o do frete são o
 /// que a pessoa digitou (em centavos inteiros), a sugestão de frete é a do
 /// servidor, e o valor por quilo é só uma estimativa de leitura ao lado do
-/// preço do lote. A foto do local fica de fora enquanto o servidor não tiver
-/// onde guardar arquivos (issue #3): gravar a imagem dentro de cada anúncio
-/// engordaria a lista do mapa.
+/// preço do lote.
+///
+/// **A foto do resíduo é obrigatória** (RF09): ao menos uma, até
+/// [maximoDeFotos]. Vai como *data URL* dentro de `materiais[].fotos` — o mesmo
+/// formato da foto do recebimento, já que o servidor ainda não tem onde guardar
+/// arquivos (issue #3) —, todas no primeiro material, porque a regra do
+/// servidor é do anúncio inteiro. A lista do mapa não engorda com isso: o
+/// servidor devolve só a primeira foto de cada anúncio na lista.
 class CadastroDeResiduoController extends ChangeNotifier {
   CadastroDeResiduoController({
     required this._coletas,
     required this._frete,
     required this._cepService,
+    required this._seletor,
     DateTime Function()? agora,
     String? cepInicial,
     String? enderecoInicial,
@@ -60,9 +67,17 @@ class CadastroDeResiduoController extends ChangeNotifier {
     }
   }
 
+  /// O servidor aceita até cinco fotos por anúncio.
+  static const maximoDeFotos = 5;
+
+  /// E recusa imagem acima de 2 MB (contados no texto do data URL, como na
+  /// foto do recebimento).
+  static const limiteDaFoto = 2 * 1024 * 1024;
+
   final ColetasApi _coletas;
   final FreteApi _frete;
   final CepService _cepService;
+  final SeletorDeFoto _seletor;
   final DateTime Function() _agora;
 
   EtapaDoCadastro _etapa = EtapaDoCadastro.informacoes;
@@ -87,6 +102,14 @@ class CadastroDeResiduoController extends ChangeNotifier {
   double? _latitude;
   double? _longitude;
   bool _localAjustado = false;
+
+  // Fotos do resíduo (RF09)
+  final List<FotoEscolhida> _fotos = [];
+  bool _lendoFoto = false;
+  String? _erroDaFoto;
+
+  /// O texto do erro que veio de uma permissão negada (câmera ou galeria).
+  String? _erroDePermissao;
 
   // Etapa 2
   ModeloPreco _modelo = ModeloPreco.fixo;
@@ -133,6 +156,21 @@ class CadastroDeResiduoController extends ChangeNotifier {
   /// A pessoa moveu o pino no mapa: a posição dela vale mais que a do CEP.
   bool get localAjustado => _localAjustado;
 
+  /// As fotos do resíduo, já reduzidas na origem; a primeira é a capa.
+  List<FotoEscolhida> get fotos => List.unmodifiable(_fotos);
+  bool get lendoFoto => _lendoFoto;
+
+  /// Ainda cabe mais uma foto.
+  bool get cabeFoto => _fotos.length < maximoDeFotos;
+
+  /// Por que a última foto não entrou (permissão, tamanho), ou `null`.
+  String? get erroDaFoto => _erroDaFoto;
+
+  /// O erro da foto é a permissão negada: só a pessoa a liga de novo, nos
+  /// ajustes do aparelho.
+  bool get precisaDosAjustes =>
+      _erroDaFoto != null && _erroDaFoto == _erroDePermissao;
+
   ModeloPreco get modelo => _modelo;
   int? get precoCentavos => _precoCentavos;
   int? get freteCentavos => _freteCentavos;
@@ -152,6 +190,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
   /// A pessoa já mexeu em algo: sair pede confirmação.
   bool get temAlteracao =>
       _materiais.isNotEmpty ||
+      _fotos.isNotEmpty ||
       _quantidade.isNotEmpty ||
       _observacoes.isNotEmpty ||
       _precoCentavos != null ||
@@ -214,6 +253,49 @@ class CadastroDeResiduoController extends ChangeNotifier {
 
   void definirObservacoes(String texto) {
     _observacoes = texto;
+  }
+
+  /// Tira ou escolhe uma foto do resíduo. O seletor já a reduz na origem
+  /// (lado maior de 1280 px, qualidade 80), como na foto do recebimento.
+  Future<void> escolherFoto(OrigemDaFoto origem) async {
+    if (_lendoFoto || _publicando) return;
+    if (!cabeFoto) {
+      _erroDaFoto =
+          'O anúncio aceita até $maximoDeFotos fotos. Remova uma para trocar.';
+      _avisar();
+      return;
+    }
+    _lendoFoto = true;
+    _erroDaFoto = null;
+    _avisar();
+    try {
+      final f = await _seletor.escolher(origem);
+      if (f != null) {
+        if (f.dataUrl.length > limiteDaFoto) {
+          _erroDaFoto =
+              'A imagem passa de 2 MB. Tire a foto de novo, de mais longe, ou '
+              'escolha outra.';
+        } else {
+          _fotos.add(f);
+          _limparErro();
+        }
+      }
+    } on FotoIndisponivel catch (e) {
+      _erroDaFoto = e.mensagem;
+      _erroDePermissao = e.permissaoNegada ? e.mensagem : null;
+    } on Object {
+      _erroDaFoto = 'Não foi possível pegar a foto. Tente de novo.';
+    } finally {
+      _lendoFoto = false;
+    }
+    _avisar();
+  }
+
+  void removerFoto(int i) {
+    if (i < 0 || i >= _fotos.length) return;
+    _fotos.removeAt(i);
+    _erroDaFoto = null;
+    _avisar();
   }
 
   void definirEndereco(String texto) {
@@ -351,7 +433,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
 
   /// O modo de transporte escolhido por último (ao adicionar ou trocar um
   /// horário): o horário novo começa com ele. A escolha continua por janela
-  /// (RF20), mas quase sempre se repete, e refazer a cada horário seria só
+  /// (RF12), mas quase sempre se repete, e refazer a cada horário seria só
   /// trabalho. `null` antes do primeiro horário: aí a pessoa escolhe.
   ModoDeTransporte? get modoParaNovaJanela => _ultimoModo;
 
@@ -424,6 +506,11 @@ class CadastroDeResiduoController extends ChangeNotifier {
         }
         if (_quantidade.trim().isEmpty) {
           return 'Informe a quantidade aproximada.';
+        }
+        // Na ordem da tela: as fotos ficam entre a quantidade e o endereço.
+        if (_fotos.isEmpty) {
+          return 'Adicione ao menos uma foto do resíduo: é por ela que o '
+              'comprador confere o material.';
         }
         if (CepService.normalizar(_cep) == null) {
           return 'Informe o CEP do local, com os 8 dígitos.';
@@ -516,6 +603,20 @@ class CadastroDeResiduoController extends ChangeNotifier {
     ];
   }
 
+  /// Os materiais do anúncio com as fotos no primeiro. A regra do servidor é
+  /// ao menos uma foto no anúncio inteiro, e quem lê (o mapa, a web) procura
+  /// em todos os materiais. Fora de [_materiaisParaEnvio] porque aquela lista
+  /// também vai para a sugestão de frete, que não precisa de imagem.
+  List<Map<String, Object>> _materiaisComFotos() {
+    final materiais = _materiaisParaEnvio(comDescricao: true);
+    if (materiais.isEmpty || _fotos.isEmpty) return materiais;
+    materiais[0] = {
+      ...materiais[0],
+      'fotos': [for (final f in _fotos) f.dataUrl],
+    };
+    return materiais;
+  }
+
   /// O corpo de `POST /coletas`. Os valores vão em **centavos inteiros**: o
   /// cliente da API os converte para reais na saída.
   Map<String, Object?> corpo() {
@@ -535,7 +636,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
         for (final f in FormaDePagamento.values)
           if (_formas.contains(f)) f.codigo,
       ],
-      'materiais': _materiaisParaEnvio(comDescricao: true),
+      'materiais': _materiaisComFotos(),
       'disponibilidades': [for (final j in _janelas) j.paraEnvio()],
     };
   }
@@ -577,6 +678,8 @@ class CadastroDeResiduoController extends ChangeNotifier {
     _erro = null;
     _materiais.clear();
     _pesos.clear();
+    _fotos.clear();
+    _erroDaFoto = null;
     _quantidade = '';
     _observacoes = '';
     _modelo = ModeloPreco.fixo;

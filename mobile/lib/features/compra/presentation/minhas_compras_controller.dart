@@ -23,7 +23,7 @@ enum EstadoDaLista { carregando, pronto, erro }
 /// as compras na etapa de pagamento têm a cobrança consultada à parte. Sem
 /// resposta, a compra continua pedindo o pagamento: é o lado seguro.
 ///
-/// As propostas trazem a contraproposta do vendedor (RF29): o comprador aceita,
+/// As propostas trazem a contraproposta do vendedor (RF23): o comprador aceita,
 /// recusa ou responde com outro valor, e aceitar o leva à escolha da data,
 /// como quando o vendedor aceita uma proposta.
 class MinhasComprasController extends ChangeNotifier {

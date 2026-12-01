@@ -7,12 +7,14 @@ import 'package:http/testing.dart';
 import 'package:rota_verde/core/api/models/user.dart';
 import 'package:rota_verde/core/app_scope.dart';
 import 'package:rota_verde/core/cep/cep_service.dart';
+import 'package:rota_verde/core/device/seletor_de_foto.dart';
 import 'package:rota_verde/core/fila/armazenamento_da_fila.dart';
 import 'package:rota_verde/features/shell/models/modos.dart';
 import 'package:rota_verde/features/shell/widgets/navegacao_do_shell.dart';
 import 'package:rota_verde/features/vender/presentation/vender_screen.dart';
 
 import 'app_harness.dart';
+import 'dispositivos.dart';
 import 'fila_de_mentira.dart';
 import 'ofertas.dart';
 import 'servidor_de_mentira.dart';
@@ -185,6 +187,7 @@ Future<void> abrirVender(
   void Function(AbaId aba, int quantidade)? definirSelo,
   CepService? cep,
   ArmazenamentoDaFila? armazenamento,
+  SeletorDeFoto? seletor,
 }) async {
   if (coletas != null) servidor.json('GET coletas', {'data': coletas});
   if (propostas != null) {
@@ -211,6 +214,9 @@ Future<void> abrirVender(
         cep: cep ?? cepDeMentira(),
         // A fila nunca grava no disco de verdade nos testes.
         armazenamentoDaFila: armazenamento ?? ArmazenamentoEmMemoria(),
+        // A foto do resíduo (RF09) sai de uma câmera de mentira, que devolve
+        // um PNG de 1 × 1: o seletor do aparelho chamaria o plugin de verdade.
+        seletorDeFoto: seletor ?? fotoDeMentira(),
       ),
     ),
   );

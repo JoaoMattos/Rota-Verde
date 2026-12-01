@@ -6,7 +6,7 @@ import '../../../core/ui/nav.dart';
 import '../../../core/ui/tiles.dart';
 import '../data/negociacao.dart';
 
-/// O histórico de uma negociação (RF29), em ordem de rodada: o número, quem
+/// O histórico de uma negociação (RF23), em ordem de rodada: o número, quem
 /// propôs, o valor e a situação de cada uma. Lido de
 /// `GET /compras/negociacao/:id/rodadas`, e usado pelos dois lados (o
 /// comprador em Comprar, o vendedor em Vender).

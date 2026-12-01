@@ -18,13 +18,15 @@ import 'botao_de_compartilhar.dart';
 import 'folha_de_periodo.dart';
 import 'graficos_do_relatorio.dart';
 import 'historico_screen.dart';
-import 'impacto_screen.dart';
 import 'relatorios_controller.dart';
 
 /// Relatórios (tela 9.1): o resumo do mês com os três números da web (recolhido,
 /// realizadas, pendentes), as semanas em colunas e o volume por material. Daqui
-/// se chega ao histórico de recolhas (9.2) e ao impacto (9.4), e a barra
-/// compartilha o relatório (9.5).
+/// se chega ao histórico de recolhas (9.2), e a barra compartilha o relatório
+/// (9.5).
+///
+/// A tela de impacto ambiental (9.4) saiu: o cálculo saiu dos requisitos
+/// (decisão do João, 30/11/2026), e a tela só dizia que ele ainda não existia.
 ///
 /// Sem rota de relatório no servidor, tudo sai de `GET /coletas` (ver
 /// [RelatoriosController]). Só entram as recolhas de que a pessoa participa.
@@ -200,12 +202,6 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
               onTap: () => _abrir(
                 HistoricoScreen(controller: c, usuarioId: widget.usuario.id),
               ),
-            ),
-            JRow(
-              title: 'Impacto ambiental',
-              trailing: const JPill('PREVISTO', tone: JTone.warn),
-              chevron: true,
-              onTap: () => _abrir(ImpactoScreen(controller: c)),
             ),
           ],
         ),
