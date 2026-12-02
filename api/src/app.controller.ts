@@ -1,8 +1,10 @@
 import { Controller, Get, Param } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { AppService } from './app.service';
 import { PrismaService } from './prisma/prisma.service';
 import { GeocodingService } from './geocoding/geocoding.service';
 
+@ApiTags('Sistema')
 @Controller()
 export class AppController {
   constructor(

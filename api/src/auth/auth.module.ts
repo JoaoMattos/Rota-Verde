@@ -8,7 +8,10 @@ import { JwtStrategy } from './jwt.strategy';
 import { UsersModule } from '../users/users.module';
 import { lerSegredoDoJwt } from './segredo-jwt';
 import { LimiteDeTentativasService } from './limite-de-tentativas.service';
-import { LimiteDeTentativasGuard } from './limite-de-tentativas.guard';
+import {
+  LimiteDaTrocaDeSenhaGuard,
+  LimiteDeTentativasGuard,
+} from './limite-de-tentativas.guard';
 
 /**
  * As opções do `JwtModule`. Sem valor padrão para o segredo (RNF10): sem
@@ -37,6 +40,7 @@ export const opcoesDoJwt = (configService: Pick<ConfigService, 'get'>) => ({
     JwtStrategy,
     LimiteDeTentativasService,
     LimiteDeTentativasGuard,
+    LimiteDaTrocaDeSenhaGuard,
   ],
   exports: [AuthService, JwtModule],
 })

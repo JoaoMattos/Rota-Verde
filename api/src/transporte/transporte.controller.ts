@@ -13,7 +13,10 @@ import { TransporteService } from './transporte.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/roles';
 import type { Request } from 'express';
+import { ApiBearerAuth, ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Transporte')
+@ApiBearerAuth()
 @Controller('transporte')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class TransporteController {
@@ -47,7 +50,12 @@ export class TransporteController {
   // ============================================================
   // TRANSPORTADORA: Enviar proposta de preço (modelo negociável)
   // ============================================================
+  //
+  // A negociação do preço do frete (esta rota e as duas de resposta do
+  // comprador, abaixo) ficou fora do escopo do produto: as rotas continuam no
+  // código, mas não aparecem na documentação da API.
 
+  @ApiExcludeEndpoint()
   @Roles('transportadora')
   @Post(':propostaId/proposta-preco')
   async enviarPropostaPreco(
@@ -63,6 +71,7 @@ export class TransporteController {
   // COMPRADOR: Aceitar/Recusar proposta de frete
   // ============================================================
 
+  @ApiExcludeEndpoint()
   @Patch(':propostaId/aceitar-proposta')
   async aceitarProposta(
     @Param('propostaId', ParseIntPipe) propostaId: number,
@@ -72,6 +81,7 @@ export class TransporteController {
     return this.transporteService.responderPropostaFrete(propostaId, user.id, 'aceitar');
   }
 
+  @ApiExcludeEndpoint()
   @Patch(':propostaId/recusar-proposta')
   async recusarProposta(
     @Param('propostaId', ParseIntPipe) propostaId: number,

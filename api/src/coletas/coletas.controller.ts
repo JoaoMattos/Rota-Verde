@@ -10,11 +10,13 @@ import {
   Req,
   ParseIntPipe,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ColetasService } from './coletas.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateColetaDto } from './dto/create-coleta.dto';
 import type { Request } from 'express';
 
+@ApiTags('Coletas')
 @Controller('coletas')
 export class ColetasController {
   constructor(private readonly coletasService: ColetasService) {}
@@ -34,6 +36,7 @@ export class ColetasController {
     });
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Post()
   async create(@Req() req: Request, @Body() data: CreateColetaDto) {
@@ -46,6 +49,7 @@ export class ColetasController {
     return this.coletasService.findById(id);
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Patch(':id/status')
   async updateStatus(
@@ -71,6 +75,7 @@ export class ColetasController {
     return this.coletasService.listarDisponibilidades(id);
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Post(':id/disponibilidades')
   async cadastrarDisponibilidades(

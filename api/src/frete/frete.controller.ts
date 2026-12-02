@@ -6,10 +6,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { FreteService } from './frete.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { SugestaoFreteDto } from './dto/sugestao-frete.dto';
 
+@ApiTags('Frete')
 @Controller('frete')
 export class FreteController {
   constructor(private readonly freteService: FreteService) {}
@@ -25,6 +27,7 @@ export class FreteController {
    * fórmula é regra de negócio da plataforma; deixá-la aberta entregaria a
    * tabela de parâmetros inteira a qualquer um que chamasse a rota em sequência.
    */
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   @Post('sugestao')

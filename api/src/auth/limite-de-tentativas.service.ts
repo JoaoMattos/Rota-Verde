@@ -5,7 +5,7 @@ import { Injectable } from '@nestjs/common';
  *
  * Sem isto, `POST /auth/login` respondia a quantas senhas alguém quisesse
  * testar, e `POST /auth/verify-code` a quantos códigos de seis dígitos — um
- * milhão de combinações é pouco para um script. Três contadores, todos numa
+ * milhão de combinações é pouco para um script. Quatro contadores, todos numa
  * janela deslizante de 15 minutos:
  *
  * 1. FALHAS POR E-MAIL E IP — 5. É o caso comum: alguém (ou um script) errando
@@ -13,17 +13,28 @@ import { Injectable } from '@nestjs/common';
  *    429 com o tempo de espera, e só a falha conta: quem acerta a senha zera o
  *    seu contador.
  *
- * 2. FALHAS POR E-MAIL, DE QUALQUER IP — 20. O IP vem de `X-Forwarded-For`
- *    (`origemDaRequisicao`, o mesmo da trilha de auditoria), e esse cabeçalho
- *    quem manda é o cliente: um script pode inventar um IP por tentativa e
- *    fugir do contador 1. Este segundo teto segura a conta mesmo assim. O
- *    preço, aceito de propósito, é que um ataque desses também barra o dono da
- *    conta por até 15 minutos — melhor que deixar a senha dele à prova.
+ * 2. FALHAS POR E-MAIL, DE QUALQUER IP — 20. O IP é o `req.ip` que o Express
+ *    resolve atrás do proxy da Render (`origemDaRequisicao` e
+ *    `proxy-confiavel.ts`): o cliente já não escolhe o próprio IP pelo
+ *    `X-Forwarded-For`, como escolhia antes. Mas quem tem muitas conexões de
+ *    verdade (uma rede de máquinas, um punhado de proxies alugados) ainda
+ *    troca de IP a cada tentativa e foge do contador 1. Este segundo teto
+ *    segura a conta mesmo assim. O preço, aceito de propósito, é que um ataque
+ *    desses também barra o dono da conta por até 15 minutos — melhor que
+ *    deixar a senha dele à prova.
  *
  * 3. REQUISIÇÕES POR IP — 100, somando todas as rotas de /auth e contando as
  *    que dão certo. É o teto grosso contra quem martela cadastro, login e
  *    códigos de uma conexão só. Cem é folgado de propósito: uma turma inteira
  *    entrando pela rede da faculdade sai pelo mesmo IP.
+ *
+ * 4. SENHA ATUAL ERRADA NA TROCA DE SENHA, POR USUÁRIO — 5. `PATCH
+ *    /auth/senha` confere a senha atual antes de trocar; sem teto, quem tem
+ *    só o token de alguém (um celular destravado, um token vazado) testava
+ *    senhas à vontade até achar a atual — e aí trocava a senha e expulsava o
+ *    dono da conta. A conta é pelo id do usuário, que vem do token, e não pelo
+ *    IP: o token é o mesmo de qualquer conexão. Trocar a senha com sucesso
+ *    zera o contador.
  *
  * GUARDADO NA MEMÓRIA DO PROCESSO, sem banco e sem dependência nova. Basta
  * porque a API roda numa instância só (Render); se um dia forem várias, cada
@@ -35,13 +46,14 @@ export const JANELA_TENTATIVAS_MS = 15 * 60 * 1000;
 export const MAXIMO_FALHAS_POR_EMAIL_E_IP = 5;
 export const MAXIMO_FALHAS_POR_EMAIL = 20;
 export const MAXIMO_REQUISICOES_POR_IP = 100;
+export const MAXIMO_FALHAS_NA_TROCA_DE_SENHA = 5;
 
 /** Que falha está sendo contada: senha no login, ou código de recuperação. */
 export type TipoDeFalha = 'login' | 'codigo';
 
 export interface Bloqueio {
-  /** Qual dos três tetos barrou. */
-  motivo: 'ip' | 'email_e_ip' | 'email';
+  /** Qual dos quatro tetos barrou. */
+  motivo: 'ip' | 'email_e_ip' | 'email' | 'usuario';
   /** Quanto falta para a próxima tentativa ser aceita, em milissegundos. */
   esperaMs: number;
   /** O texto que a tela mostra. */
@@ -142,6 +154,10 @@ export class LimiteDeTentativasService {
     MAXIMO_FALHAS_POR_EMAIL,
     JANELA_TENTATIVAS_MS,
   );
+  private readonly falhasNaTrocaDeSenha = new JanelaDeslizante(
+    MAXIMO_FALHAS_NA_TROCA_DE_SENHA,
+    JANELA_TENTATIVAS_MS,
+  );
 
   /**
    * Conta uma requisição do IP numa rota de /auth. Devolve o bloqueio quando
@@ -215,5 +231,34 @@ export class LimiteDeTentativasService {
     const conta = chaveDoEmail(email);
     if (!conta) return;
     this.falhasPorEmailEIp.limpar(`${tipo}|${conta}|${ip}`);
+  }
+
+  /**
+   * A troca de senha deste usuário está barrada? Só consulta. O id é o do
+   * token (`req.user`), nunca um que venha no corpo.
+   */
+  bloqueioDaTrocaDeSenha(
+    usuarioId: number,
+    agora = Date.now(),
+  ): Bloqueio | null {
+    const espera = this.falhasNaTrocaDeSenha.espera(String(usuarioId), agora);
+    if (espera === 0) return null;
+    return {
+      motivo: 'usuario',
+      esperaMs: espera,
+      mensagem:
+        'Muitas tentativas de trocar a senha sem acertar a senha atual. ' +
+        `Por segurança, a troca ficou bloqueada: tente de novo em ${emMinutos(espera)}.`,
+    };
+  }
+
+  /** Uma senha atual errada na troca de senha deste usuário. */
+  registrarFalhaNaTrocaDeSenha(usuarioId: number, agora = Date.now()): void {
+    this.falhasNaTrocaDeSenha.registrar(String(usuarioId), agora);
+  }
+
+  /** A senha foi trocada: as tentativas erradas de antes deixam de contar. */
+  limparFalhasNaTrocaDeSenha(usuarioId: number): void {
+    this.falhasNaTrocaDeSenha.limpar(String(usuarioId));
   }
 }

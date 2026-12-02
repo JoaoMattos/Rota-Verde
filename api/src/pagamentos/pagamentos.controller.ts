@@ -9,6 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PagamentosService } from './pagamentos.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ConfirmarSimuladoDto, CriarPagamentoDto } from './dto/criar-pagamento.dto';
@@ -27,6 +28,7 @@ import type { Request } from 'express';
  * Quem pode o quê está dentro do serviço, que é onde mora a informação de quem
  * é comprador, vendedor ou transportadora daquela coleta.
  */
+@ApiTags('Pagamentos')
 @Controller('pagamentos')
 export class PagamentosController {
   constructor(private readonly pagamentosService: PagamentosService) {}
@@ -49,6 +51,7 @@ export class PagamentosController {
   // ABRIR COBRANÇA — só o comprador
   // ============================================================
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Post(':coletaId')
   async criar(
@@ -64,6 +67,7 @@ export class PagamentosController {
   // CONSULTA — comprador, vendedor e transportadora da coleta
   // ============================================================
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get(':coletaId')
   async consultar(
@@ -78,6 +82,7 @@ export class PagamentosController {
   // CONFIRMAÇÃO DO PIX SIMULADO — só o comprador
   // ============================================================
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Post(':pagamentoId/confirmar-simulado')
   async confirmarSimulado(
@@ -97,6 +102,7 @@ export class PagamentosController {
   // CANCELAMENTO — só o comprador, só cobrança aguardando
   // ============================================================
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Patch(':pagamentoId/cancelar')
   async cancelar(

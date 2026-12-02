@@ -14,6 +14,7 @@ import {
   origemDaRequisicao,
 } from '../auditoria/auditoria.service';
 import {
+  Bloqueio,
   LimiteDeTentativasService,
   TipoDeFalha,
 } from './limite-de-tentativas.service';
@@ -81,16 +82,54 @@ export class LimiteDeTentativasGuard implements CanActivate {
       });
     }
 
-    const segundos = Math.ceil(bloqueio.esperaMs / 1000);
-    http.getResponse<Response>().setHeader('Retry-After', String(segundos));
-    throw new HttpException(
-      {
-        statusCode: HttpStatus.TOO_MANY_REQUESTS,
-        error: 'Too Many Requests',
-        message: bloqueio.mensagem,
-        tenteDeNovoEmSegundos: segundos,
-      },
-      HttpStatus.TOO_MANY_REQUESTS,
-    );
+    recusarPorBloqueio(http.getResponse<Response>(), bloqueio);
+  }
+}
+
+/**
+ * A resposta de todo bloqueio, a mesma nas rotas de acesso e na troca de
+ * senha: 429, `Retry-After` em segundos e o mesmo número no corpo.
+ */
+function recusarPorBloqueio(res: Response, bloqueio: Bloqueio): never {
+  const segundos = Math.ceil(bloqueio.esperaMs / 1000);
+  res.setHeader('Retry-After', String(segundos));
+  throw new HttpException(
+    {
+      statusCode: HttpStatus.TOO_MANY_REQUESTS,
+      error: 'Too Many Requests',
+      message: bloqueio.mensagem,
+      tenteDeNovoEmSegundos: segundos,
+    },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+}
+
+/**
+ * A porta da troca de senha do usuário logado (`PATCH /auth/senha`): cinco
+ * senhas atuais erradas do mesmo usuário em 15 minutos, e a próxima tentativa
+ * volta 429 antes de o serviço gastar um bcrypt com ela.
+ *
+ * Não cabe no `LimiteDeTentativasGuard`, que é da classe e roda ANTES do
+ * `JwtAuthGuard` da rota — ali ainda não se sabe quem é o usuário. Este vai na
+ * própria rota, DEPOIS do `JwtAuthGuard`: `@UseGuards(JwtAuthGuard,
+ * LimiteDaTrocaDeSenhaGuard)`, nessa ordem. Como o outro, só lê o contador;
+ * quem conta a senha errada é o controller.
+ */
+@Injectable()
+export class LimiteDaTrocaDeSenhaGuard implements CanActivate {
+  constructor(private readonly limites: LimiteDeTentativasService) {}
+
+  canActivate(contexto: ExecutionContext): boolean {
+    const http = contexto.switchToHttp();
+    const usuario = http.getRequest<Request>().user as
+      | { id?: unknown }
+      | undefined;
+    const usuarioId = usuario?.id;
+    // Sem usuário o JwtAuthGuard já teria recusado; não há o que contar.
+    if (typeof usuarioId !== 'number') return true;
+
+    const bloqueio = this.limites.bloqueioDaTrocaDeSenha(usuarioId);
+    if (!bloqueio) return true;
+    recusarPorBloqueio(http.getResponse<Response>(), bloqueio);
   }
 }

@@ -82,19 +82,23 @@ export function mascararEmail(email: string | null | undefined): string {
 /**
  * Lê IP e navegador de uma requisição Express.
  *
- * Atrás do proxy da Render o `req.ip` é o do proxy, e o do visitante vem em
- * `X-Forwarded-For` (o primeiro endereço da lista). Aceita qualquer objeto no
- * formato mínimo para poder ser chamado de teste sem montar uma requisição.
+ * O IP é o `req.ip`, que o Express já resolveu atrás do proxy da Render com o
+ * `trust proxy` de `main.ts` (ver `proxy-confiavel.ts`). O `X-Forwarded-For`
+ * NÃO é lido aqui: o começo dele quem escreve é o cliente, e era por ali que
+ * um script inventava um IP por tentativa e fugia do limite de login. Este é o
+ * único lugar que lê o IP — limite de tentativas, trilha de auditoria,
+ * registro de requisições e cota do registro do navegador passam todos por
+ * aqui.
+ *
+ * Aceita qualquer objeto no formato mínimo para poder ser chamado de teste sem
+ * montar uma requisição.
  */
 export function origemDaRequisicao(req: {
   headers?: Record<string, string | string[] | undefined>;
   ip?: string;
   socket?: { remoteAddress?: string };
 }): OrigemRequisicao {
-  const encaminhado = req.headers?.['x-forwarded-for'];
-  const bruto = Array.isArray(encaminhado) ? encaminhado[0] : encaminhado;
-  const ip =
-    bruto?.split(',')[0]?.trim() || req.ip || req.socket?.remoteAddress || null;
+  const ip = req.ip || req.socket?.remoteAddress || null;
 
   const ua = req.headers?.['user-agent'];
   const userAgent = (Array.isArray(ua) ? ua[0] : ua) || null;

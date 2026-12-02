@@ -8,6 +8,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { DocumentosService } from './documentos.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { Request, Response } from 'express';
@@ -27,6 +28,7 @@ import type { Request, Response } from 'express';
  * Quem pode ver o quê fica dentro do serviço, que é onde mora a informação de
  * quem é comprador, vendedor ou transportadora daquela coleta.
  */
+@ApiTags('Documentos')
 @Controller('documentos')
 export class DocumentosController {
   constructor(private readonly documentosService: DocumentosService) {}
@@ -51,6 +53,7 @@ export class DocumentosController {
   // DOCUMENTOS DE UMA COMPRA — participantes da coleta
   // ============================================================
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get(':coletaId')
   async listar(
@@ -78,6 +81,7 @@ export class DocumentosController {
    * embrulhado junto com `simulado` e `aviso`, e é a tela que decide como
    * oferecer o arquivo — dizendo, ao lado, que ele não vale.
    */
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('item/:documentoId')
   async conteudo(
@@ -100,6 +104,7 @@ export class DocumentosController {
    * Declarada depois de `item/:documentoId` porque é mais específica; o Nest
    * casa na ordem, e as duas não colidem.
    */
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('item/:documentoId/pdf')
   async pdf(
@@ -126,6 +131,7 @@ export class DocumentosController {
   // REEMISSÃO — só comprador ou vendedor
   // ============================================================
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Post(':coletaId/reemitir')
   async reemitir(
