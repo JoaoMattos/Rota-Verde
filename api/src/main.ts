@@ -7,6 +7,10 @@ import { RegistroRequisicoesService } from './metricas/registro-requisicoes.serv
 import { PedidosService } from './pedidos/pedidos.service';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { aplicarLimiteDoCorpo } from './comum/limite-do-corpo';
+import {
+  CacheDaListaDeAnuncios,
+  criarMiddlewareDaLista,
+} from './coletas/cache-da-lista';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -57,6 +61,11 @@ async function bootstrap() {
       app.get(PedidosService),
     ),
   );
+
+  // Toda escrita que pode mexer num anúncio apaga o cache de GET /coletas ao
+  // começar e ao terminar — é o que impede a lista de mostrar a quem acabou
+  // de comprar ou publicar o estado de antes (ver `cache-da-lista.ts`).
+  app.use(criarMiddlewareDaLista(app.get(CacheDaListaDeAnuncios)));
 
   app.setGlobalPrefix('api');
   const port = process.env.PORT ?? 3000;

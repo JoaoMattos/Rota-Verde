@@ -261,6 +261,51 @@ describe('CreateColetaDto — a foto do resíduo (RF09)', () => {
 });
 
 /**
+ * A miniatura de cada foto, que a lista do mapa mostra no lugar da foto
+ * inteira. Opcional e alinhada pelo índice com as fotos.
+ */
+describe('CreateColetaDto — a miniatura de cada foto', () => {
+  const MINIATURA = 'data:image/jpeg;base64,/9j/4AAQ';
+
+  it('aceita o corpo sem miniatura nenhuma (cliente antigo)', () => {
+    expect(erros(base())).toHaveLength(0);
+  });
+
+  it('aceita uma miniatura por foto, e null onde a tela não conseguiu gerar', () => {
+    const corpo: any = base();
+    corpo.materiais[0].fotos = [FOTO, FOTO];
+    corpo.materiais[0].miniaturas = [MINIATURA, null];
+    expect(erros(corpo)).toHaveLength(0);
+  });
+
+  it('recusa mais miniaturas que fotos no material', () => {
+    const corpo: any = base();
+    corpo.materiais[0].miniaturas = [MINIATURA, MINIATURA];
+    expect(erros(corpo).join(' ')).toMatch(/mais miniaturas que fotos/);
+  });
+
+  it('recusa miniatura que não é imagem', () => {
+    const corpo: any = base();
+    corpo.materiais[0].miniaturas = ['data:text/html;base64,PGgxPg=='];
+    expect(erros(corpo).join(' ')).toMatch(/JPEG, PNG ou WebP de até 60 KB/);
+  });
+
+  it('recusa miniatura acima de 60 KB já no DTO', () => {
+    const corpo: any = base();
+    corpo.materiais[0].miniaturas = ['data:image/jpeg;base64,' + 'A'.repeat(90_000)];
+    expect(erros(corpo).join(' ')).toMatch(/60 KB/);
+  });
+
+  it('a miniatura passa pelo whitelist (está declarada no DTO)', () => {
+    const corpo: any = base();
+    corpo.materiais[0].miniaturas = [MINIATURA];
+    const dto = plainToInstance(CreateColetaDto, corpo);
+    expect(validateSync(dto, { whitelist: true })).toHaveLength(0);
+    expect(dto.materiais[0].miniaturas).toEqual([MINIATURA]);
+  });
+});
+
+/**
  * `ativo` e `compradorId` saíram do corpo: o anúncio nasce ativo e sem
  * comprador. Com o `whitelist` do ValidationPipe, campo não declarado é
  * descartado — e é isso que impede publicar um anúncio já "vendido".

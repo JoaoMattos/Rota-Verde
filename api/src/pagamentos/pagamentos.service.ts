@@ -155,6 +155,9 @@ export class PagamentosService {
 
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      // A cobrança não usa a prova de recebimento (base64 de até 2 MB por
+      // foto): ela fica no banco.
+      omit: { fotos: true },
     });
 
     if (!coleta || !coleta.ativo) {
@@ -477,7 +480,7 @@ export class PagamentosService {
     // compra pode ter expirado e voltado ao mercado.
     const pagamento = await this.prisma.pagamento.findUnique({
       where: { id: pagamentoId },
-      include: { coleta: true },
+      include: { coleta: { omit: { fotos: true } } },
     });
 
     if (!pagamento) {

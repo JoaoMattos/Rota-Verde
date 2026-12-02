@@ -109,6 +109,9 @@ export class MensagensService {
   private async coletaDoParticipante(coletaId: number, usuarioId: number) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      // Esta conferência roda a cada ciclo do chat (5 a 30 s): sem o `omit`,
+      // cada ciclo trazia a prova de recebimento inteira do banco.
+      omit: { fotos: true },
     });
 
     if (!coleta) {

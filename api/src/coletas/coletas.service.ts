@@ -4,7 +4,9 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeocodingService } from '../geocoding/geocoding.service';
 import { FreteService } from '../frete/frete.service';
@@ -15,11 +17,23 @@ import type { MensagemEvento } from '@prisma/client';
 import { TIPOS_LOGISTICA } from './dto/create-coleta.dto';
 import {
   AVISO_FOTOS_DEMAIS,
+  AVISO_MINIATURAS_DEMAIS,
   AVISO_SEM_FOTO,
   MAXIMO_FOTOS_POR_ANUNCIO,
+  decodificarFoto,
+  fotosDaLeitura,
+  fotosDaLista,
+  lerFotosDoMaterial,
   problemaDaFoto,
-  resumirFotosParaLista,
+  problemaDaMiniatura,
+  resumirFotosGravadas,
+  type FotoGravada,
+  type ResumoDasFotos,
 } from './fotos-do-anuncio';
+import { lerFotoNoBanco, lerResumosNoBanco } from './fotos-no-banco';
+import { CacheDaListaDeAnuncios } from './cache-da-lista';
+import { extrairRoles } from '../auth/roles';
+import { PAPEL_ADMIN } from '../admin/papel-admin';
 import { modosDasJanelas } from '../comum/modo-transporte';
 import {
   calcularFechamento,
@@ -31,9 +45,31 @@ import type { ColetaStatus } from '@prisma/client';
 /** A mesma lista do DTO, como `string[]`, para comparar com valor vindo do banco. */
 const MODALIDADES: readonly string[] = TIPOS_LOGISTICA;
 
+/** Quem lê o card, quando há login (`req.user`); `null` para visitante. */
+export interface LeitorDoCard {
+  id: number;
+  roles?: unknown;
+}
+
+/** Quanto tempo a leitura de fotos pelo próprio banco fica desligada depois de falhar. */
+const PAUSA_DO_JSON_NO_BANCO_MS = 10 * 60_000;
+
+/**
+ * Tira a prova de recebimento (`coleta.fotos`) de uma linha. A consulta já não
+ * a pede (`omit`); tirar de novo aqui é o que garante que ela não sai nem se a
+ * consulta mudar.
+ */
+function semProvaDeEntrega<T extends object>(linha: T): Omit<T, 'fotos'> {
+  const { fotos: _prova, ...resto } = linha as T & { fotos?: unknown };
+  return resto;
+}
+
 @Injectable()
 export class ColetasService {
   private readonly logger = new Logger(ColetasService.name);
+
+  /** Até quando as fotos são lidas pelo Prisma, depois de a leitura pelo banco falhar. */
+  private jsonNoBancoDesligadoAte = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -51,6 +87,10 @@ export class ColetasService {
     // SEM forwardRef, pelo mesmo critério já escrito no cabeçalho deste
     // módulo: MensagensModule não importa módulo nenhum, então não há ciclo.
     private readonly mensagensSistema: MensagensSistemaService,
+    // Opcional só para os testes que montam o serviço sem ele; na API ele
+    // vem do CacheDaListaModule, global. É o cache de `GET /coletas`, que a
+    // compra vencida na leitura do card precisa apagar.
+    @Optional() private readonly cacheDaLista?: CacheDaListaDeAnuncios,
   ) {}
 
   /**
@@ -134,6 +174,10 @@ export class ColetasService {
     const [coletas, total] = await Promise.all([
       this.prisma.coleta.findMany({
         where,
+        // A prova de recebimento (`fotos` da COLETA) nem sai do banco: ver o
+        // bloco abaixo. Antes ela vinha inteira em toda página da lista só
+        // para ser jogada fora aqui.
+        omit: { fotos: true },
         include: {
           gerador: {
             select: {
@@ -144,7 +188,11 @@ export class ColetasService {
               estado: true,
             },
           },
-          materiais: true,
+          // As fotos do anúncio também não saem inteiras: a capa (a miniatura
+          // da primeira foto) é recortada no próprio banco, em
+          // `resumosDasFotos`. Em ordem de id, que é a ordem do cadastro e a
+          // ordem em que o índice das fotos conta.
+          materiais: { omit: { fotos: true }, orderBy: { id: 'asc' } },
           // Só os tipos: a lista não precisa das janelas em si, precisa da união
           // delas para dizer ao comprador o que o card aceita.
           disponibilidades: {
@@ -161,6 +209,11 @@ export class ColetasService {
       this.prisma.coleta.count({ where }),
     ]);
 
+    const resumos = await this.resumosDasFotos(
+      coletas.map((c) => c.id),
+      1,
+    );
+
     // As janelas saem da resposta depois de somadas: entraram só para calcular a
     // união, e devolvê-las pela metade (sem dia nem hora) confundiria quem lê.
     //
@@ -171,27 +224,28 @@ export class ColetasService {
     // autenticado justamente para não distribuir. O valor continua onde
     // interessa: na leitura do card e na resposta da criação, para o dono.
     //
-    // `fotos` da COLETA sai pelos dois motivos de uma vez. É a prova de
+    // `fotos` da COLETA não sai pelos dois motivos de uma vez. É a prova de
     // recebimento que o comprador anexa ao concluir — foto de dentro da casa
     // ou do galpão de alguém, numa rota que qualquer um lê sem login — e são
     // até 2 MB por imagem que nenhuma tela lê desta lista (a web e o app
     // tiram a miniatura de `materiais[].fotos`, nunca daqui).
     //
-    // E as fotos do ANÚNCIO, as dos materiais, chegam resumidas: só a primeira
-    // do anúncio, com o total ao lado (ver `resumirFotosParaLista`). As outras
-    // vêm na leitura do card.
-    const data = coletas.map(
-      ({ disponibilidades, freteSugerido, fotos, materiais, ...coleta }) => {
-        const resumo = resumirFotosParaLista(materiais);
-        return {
-          ...coleta,
-          materiais: resumo.materiais,
-          totalDeFotos: resumo.totalDeFotos,
-          modalidadesEntrega: this.unirModalidades(disponibilidades),
-          ...this.transporteDoCard(coleta, disponibilidades),
-        };
-      },
-    );
+    // E as fotos do ANÚNCIO, as dos materiais, chegam como capa: só a
+    // MINIATURA da primeira do anúncio, com o total ao lado (ver
+    // `fotosDaLista`). As fotos inteiras saem uma a uma, por
+    // `GET /coletas/:id/fotos/:indice`.
+    const data = coletas.map((linha) => {
+      const { disponibilidades, freteSugerido, materiais, ...coleta } =
+        semProvaDeEntrega(linha);
+      const capa = fotosDaLista(materiais, resumos);
+      return {
+        ...coleta,
+        materiais: capa.materiais,
+        totalDeFotos: capa.totalDeFotos,
+        modalidadesEntrega: this.unirModalidades(disponibilidades),
+        ...this.transporteDoCard(coleta, disponibilidades),
+      };
+    });
 
     return {
       data,
@@ -204,9 +258,25 @@ export class ColetasService {
     };
   }
 
-  async findById(id: number) {
+  /**
+   * A leitura do card.
+   *
+   * `leitor` é quem pede, quando há login (a rota aceita o token sem exigir,
+   * ver `JwtOpcionalGuard`). Ele decide uma coisa só: a prova de recebimento
+   * (`fotos` da COLETA, a foto que o comprador tira ao receber o material)
+   * sai apenas para quem participa da operação — vendedor, comprador,
+   * transportadora — e para a administração. A rota é pública, e até
+   * 02/12/2026 entregava essa foto a qualquer um que soubesse o número do card.
+   *
+   * As fotos do ANÚNCIO saem como miniatura mais o endereço da foto inteira
+   * (`fotosDaLeitura`), e não mais em base64 dentro da resposta.
+   */
+  async findById(id: number, leitor?: LeitorDoCard | null) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id },
+      // A prova de recebimento só é lida do banco para quem pode vê-la, logo
+      // abaixo; as fotos do anúncio, nunca inteiras (`resumosDasFotos`).
+      omit: { fotos: true },
       include: {
         gerador: {
           select: {
@@ -235,7 +305,7 @@ export class ColetasService {
             avatarUrl: true,
           },
         },
-        materiais: true,
+        materiais: { omit: { fotos: true }, orderBy: { id: 'asc' } },
         disponibilidades: true,
         negociacoes: {
           orderBy: { criadoEm: 'desc' },
@@ -264,14 +334,167 @@ export class ColetasService {
     const noPrazoDoComprador = ['negociando', 'agendada'].includes(coleta.status);
     if (coleta.expiraEm && new Date() > coleta.expiraEm && noPrazoDoComprador) {
       const expirou = await this.compras.verificarExpiracao(id);
-      if (expirou) return this.findById(id);
+      if (expirou) {
+        // A compra vencida devolve o card ao mapa SEM escrita HTTP nenhuma — é
+        // a única mudança de anúncio que o middleware do cache não vê. Sem
+        // isto a lista seguiria mostrando o card como reservado por até 20 s.
+        this.cacheDaLista?.invalidar();
+        return this.findById(id, leitor);
+      }
     }
 
+    const { materiais, ...resto } = semProvaDeEntrega(coleta);
+    const resumos = await this.resumosDasFotos([id], MAXIMO_FOTOS_POR_ANUNCIO);
+    const fotos = fotosDaLeitura(id, materiais, resumos);
+
+    const prova = this.podeVerProvaDeEntrega(coleta, leitor)
+      ? await this.provaDeEntrega(id)
+      : undefined;
+
     return {
-      ...coleta,
+      ...resto,
+      ...(prova !== undefined ? { fotos: prova } : {}),
+      materiais: fotos.materiais,
+      totalDeFotos: fotos.totalDeFotos,
       modalidadesEntrega: this.unirModalidades(coleta.disponibilidades),
       ...this.transporteDoCard(coleta, coleta.disponibilidades),
     };
+  }
+
+  /**
+   * A prova de recebimento é da operação: vendedor, comprador e transportadora
+   * da coleta, e a administração (que apura reclamação de entrega).
+   */
+  private podeVerProvaDeEntrega(
+    coleta: {
+      geradorId: number;
+      compradorId: number | null;
+      transportadoraId: number | null;
+    },
+    leitor?: LeitorDoCard | null,
+  ): boolean {
+    if (!leitor || typeof leitor.id !== 'number') return false;
+    const participantes = [
+      coleta.geradorId,
+      coleta.compradorId,
+      coleta.transportadoraId,
+    ];
+    if (participantes.includes(leitor.id)) return true;
+    return extrairRoles(leitor.roles).includes(PAPEL_ADMIN);
+  }
+
+  /** A prova de recebimento, lida só quando vai ser mostrada. */
+  private async provaDeEntrega(coletaId: number): Promise<unknown> {
+    const linha = await this.prisma.coleta.findUnique({
+      where: { id: coletaId },
+      select: { fotos: true },
+    });
+    return linha?.fotos ?? [];
+  }
+
+  /**
+   * Quantas fotos cada material das coletas tem e a miniatura das primeiras
+   * `posicoes`, indexado pelo id do material.
+   *
+   * Pelo próprio banco (`lerResumosNoBanco`), que recorta o JSON e não manda
+   * foto inteira nenhuma pela rede. Se o banco recusar as funções de JSON, a
+   * leitura cai para a coluna inteira pelo Prisma — devagar, mas certa — e só
+   * tenta o banco de novo depois de dez minutos, para não pagar a falha a
+   * cada pedido.
+   */
+  private async resumosDasFotos(
+    coletaIds: number[],
+    posicoes: number,
+  ): Promise<Map<number, ResumoDasFotos>> {
+    if (coletaIds.length === 0) return new Map();
+
+    if (Date.now() >= this.jsonNoBancoDesligadoAte) {
+      try {
+        return await lerResumosNoBanco(this.prisma, coletaIds, posicoes);
+      } catch (erro: any) {
+        this.jsonNoBancoDesligadoAte = Date.now() + PAUSA_DO_JSON_NO_BANCO_MS;
+        this.logger.warn(
+          `Leitura das fotos pelo banco falhou; lendo a coluna inteira por 10 min: ${erro?.message ?? erro}`,
+        );
+      }
+    }
+
+    const linhas = await this.prisma.material.findMany({
+      where: { coletaId: { in: coletaIds } },
+      select: { id: true, fotos: true },
+    });
+    return new Map(linhas.map((m) => [m.id, resumirFotosGravadas(m.fotos)]));
+  }
+
+  /**
+   * Uma foto inteira do anúncio, para `GET /coletas/:id/fotos/:indice`.
+   *
+   * O índice conta as fotos do anúncio todo, material a material em ordem de
+   * id — o mesmo que `fotosDaLeitura` usa para montar os endereços. Só a foto
+   * pedida sai do banco. Card inexistente ou fora do ar, índice fora da faixa
+   * ou foto que não é imagem embutida: 404, sem dizer qual dos três.
+   *
+   * O ETag é o resumo do conteúdo. A foto não muda depois de publicada (não
+   * há edição de anúncio), então o navegador guarda por uma semana e, ao
+   * conferir, recebe 304 sem a imagem.
+   */
+  async fotoDoAnuncio(
+    coletaId: number,
+    indice: number,
+  ): Promise<{ tipo: string; bytes: Buffer; etag: string }> {
+    const naoAchou = () => new NotFoundException('Foto não encontrada');
+    if (!Number.isInteger(indice) || indice < 0) throw naoAchou();
+
+    const coleta = await this.prisma.coleta.findUnique({
+      where: { id: coletaId },
+      select: { id: true, ativo: true },
+    });
+    if (!coleta || !coleta.ativo) throw naoAchou();
+
+    const foto = await this.lerFotoDoAnuncio(coletaId, indice);
+    const imagem = decodificarFoto(foto?.foto);
+    if (!imagem) throw naoAchou();
+
+    const resumo = createHash('sha1').update(imagem.base64).digest('base64url');
+    return { tipo: imagem.tipo, bytes: imagem.bytes, etag: `"${resumo}"` };
+  }
+
+  /** A foto da posição `indice` do anúncio, pelo banco ou, na falha, pela coluna inteira. */
+  private async lerFotoDoAnuncio(
+    coletaId: number,
+    indice: number,
+  ): Promise<FotoGravada | null> {
+    if (Date.now() >= this.jsonNoBancoDesligadoAte) {
+      try {
+        const resumos = await lerResumosNoBanco(this.prisma, [coletaId], 0);
+        // Mesma ordem de `fotosDaLeitura`: por id do material.
+        const ids = [...resumos.keys()].sort((a, b) => a - b);
+        let falta = indice;
+        for (const id of ids) {
+          const resumo = resumos.get(id)!;
+          if (falta < resumo.total) {
+            return resumo.fotos
+              ? (resumo.fotos[falta] ?? null)
+              : await lerFotoNoBanco(this.prisma, id, falta);
+          }
+          falta -= resumo.total;
+        }
+        return null;
+      } catch (erro: any) {
+        this.jsonNoBancoDesligadoAte = Date.now() + PAUSA_DO_JSON_NO_BANCO_MS;
+        this.logger.warn(
+          `Leitura da foto pelo banco falhou; lendo a coluna inteira por 10 min: ${erro?.message ?? erro}`,
+        );
+      }
+    }
+
+    const materiais = await this.prisma.material.findMany({
+      where: { coletaId },
+      select: { id: true, fotos: true },
+      orderBy: { id: 'asc' },
+    });
+    const todas = materiais.flatMap((m) => lerFotosDoMaterial(m.fotos));
+    return todas[indice] ?? null;
   }
 
   /**
@@ -365,14 +588,21 @@ export class ColetasService {
    * caminho que chame `create`. A regra é do anúncio inteiro (somando os
    * materiais), e cada foto passa pela conferência exata de tipo e tamanho.
    *
-   * Devolve as fotos de cada material já aparadas, na ordem em que vieram,
-   * para a gravação não repetir a leitura.
+   * As miniaturas (`materiais[].miniaturas`, alinhadas pelo índice com as
+   * fotos) são opcionais — cliente antigo não as manda, e a tela que não
+   * conseguiu gerar uma manda `null` naquela posição. A que vier passa pela
+   * mesma conferência, com o teto de 60 KB.
+   *
+   * Devolve as fotos de cada material já no formato gravado (`{ foto,
+   * miniatura }`), na ordem em que vieram, para a gravação não repetir a
+   * leitura.
    */
-  private validarFotos(materiais: any[] | undefined): string[][] {
-    const porMaterial = (Array.isArray(materiais) ? materiais : []).map((m) =>
-      Array.isArray(m?.fotos) ? (m.fotos as unknown[]) : [],
-    );
-    const todas = porMaterial.flat();
+  private validarFotos(materiais: any[] | undefined): FotoGravada[][] {
+    const porMaterial = (Array.isArray(materiais) ? materiais : []).map((m) => ({
+      fotos: Array.isArray(m?.fotos) ? (m.fotos as unknown[]) : [],
+      miniaturas: Array.isArray(m?.miniaturas) ? (m.miniaturas as unknown[]) : [],
+    }));
+    const todas = porMaterial.flatMap((m) => m.fotos);
 
     if (todas.length === 0) throw new BadRequestException(AVISO_SEM_FOTO);
     if (todas.length > MAXIMO_FOTOS_POR_ANUNCIO) {
@@ -384,7 +614,26 @@ export class ColetasService {
       if (problema) throw new BadRequestException(problema);
     }
 
-    return porMaterial.map((fotos) => fotos.map((f) => String(f).trim()));
+    for (const { fotos, miniaturas } of porMaterial) {
+      if (miniaturas.length > fotos.length) {
+        throw new BadRequestException(AVISO_MINIATURAS_DEMAIS);
+      }
+      for (const miniatura of miniaturas) {
+        if (miniatura === null || miniatura === undefined) continue;
+        const problema = problemaDaMiniatura(miniatura);
+        if (problema) throw new BadRequestException(problema);
+      }
+    }
+
+    return porMaterial.map(({ fotos, miniaturas }) =>
+      fotos.map((f, i) => {
+        const miniatura = miniaturas[i];
+        return {
+          foto: String(f).trim(),
+          miniatura: typeof miniatura === 'string' ? miniatura.trim() : null,
+        };
+      }),
+    );
   }
 
   /**
@@ -554,9 +803,10 @@ export class ColetasService {
         formasPagamento: coletaData.formasPagamento || undefined,
         materiais: materiais?.length
           ? {
-              // As fotos vão como LISTA. Antes ia o texto `'[]'`, que a coluna
-              // JSON guardava como string — é por isso que quem lê ainda
-              // aceita os dois formatos.
+              // As fotos vão como LISTA de `{ foto, miniatura }`. Antes ia o
+              // texto `'[]'`, que a coluna JSON guardava como string, e de
+              // 30/11 a 02/12 o texto de cada foto, sem miniatura — é por isso
+              // que quem lê ainda aceita os três formatos.
               create: materiais.map((m: any, i: number) => ({
                 categoria: m.categoria,
                 descricao: m.descricao,
@@ -579,8 +829,11 @@ export class ColetasService {
           })),
         },
       },
+      // As fotos não voltam do banco: quem publicou acabou de mandá-las, e
+      // devolver até 10 MB de base64 na resposta era só peso na volta.
+      omit: { fotos: true },
       include: {
-        materiais: true,
+        materiais: { omit: { fotos: true }, orderBy: { id: 'asc' } },
         disponibilidades: true,
         gerador: {
           select: {
@@ -593,9 +846,26 @@ export class ColetasService {
     });
 
     // A resposta da criação já sai no mesmo formato da leitura, para a tela não
-    // precisar recarregar o card só para descobrir as modalidades.
+    // precisar recarregar o card só para descobrir as modalidades — e com as
+    // fotos como na leitura (miniatura e endereço), montadas do que acabou de
+    // ser gravado: os materiais voltam na ordem do cadastro.
+    const { materiais: criados, ...resto } = semProvaDeEntrega(coleta);
+    const listaDeCriados = Array.isArray(criados) ? criados : [];
+    const resumos = new Map<number, ResumoDasFotos>(
+      listaDeCriados.map((m, i) => {
+        const fotos = fotosPorMaterial[i] ?? [];
+        return [
+          m.id,
+          { total: fotos.length, miniaturas: fotos.map((f) => f.miniatura), fotos },
+        ];
+      }),
+    );
+    const fotos = fotosDaLeitura(coleta.id, listaDeCriados, resumos);
+
     return {
-      ...coleta,
+      ...resto,
+      materiais: fotos.materiais,
+      totalDeFotos: fotos.totalDeFotos,
       modalidadesEntrega: this.unirModalidades(coleta.disponibilidades),
       ...this.transporteDoCard(coleta, coleta.disponibilidades),
     };
@@ -637,6 +907,8 @@ export class ColetasService {
   ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id },
+      // A prova de recebimento não é assunto da troca de status.
+      omit: { fotos: true },
     });
 
     if (!coleta || !coleta.ativo) {
@@ -759,8 +1031,11 @@ export class ColetasService {
     const updated = await this.prisma.coleta.update({
       where: { id },
       data: updateData,
+      // A resposta da troca de status não leva foto nenhuma: nenhuma tela as
+      // lê daqui, e o `update` do Prisma devolveria as colunas inteiras.
+      omit: { fotos: true },
       include: {
-        materiais: true,
+        materiais: { omit: { fotos: true } },
         gerador: {
           select: { id: true, nomeCompleto: true },
         },
@@ -816,6 +1091,7 @@ export class ColetasService {
   async listarDisponibilidades(coletaId: number) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      select: { id: true, ativo: true, geradorId: true },
     });
 
     if (!coleta || !coleta.ativo) {
@@ -845,6 +1121,7 @@ export class ColetasService {
   ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      select: { id: true, ativo: true, geradorId: true },
     });
 
     if (!coleta || !coleta.ativo) {

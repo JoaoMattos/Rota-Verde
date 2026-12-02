@@ -21,6 +21,8 @@ import {
 import { LIMITE_ANEXO_CARACTERES } from '../../mensagens/dto/enviar-mensagem.dto';
 import {
   AVISO_FOTO_GRANDE,
+  AVISO_MINIATURAS_DEMAIS,
+  LIMITE_MINIATURA_CARACTERES,
   MAXIMO_FOTOS_POR_ANUNCIO,
   PREFIXO_FOTO,
   contarFotosDoAnuncio,
@@ -98,6 +100,62 @@ export class MaterialDto {
   })
   @MaxLength(LIMITE_ANEXO_CARACTERES, { each: true, message: AVISO_FOTO_GRANDE })
   fotos?: string[];
+
+  /**
+   * A miniatura de cada foto (lado maior de uns 320 px, alvo de 30 KB), na
+   * MESMA posição da foto em `fotos`. É ela que a lista do mapa mostra — a
+   * foto inteira sai à parte, por `GET /coletas/:id/fotos/:indice`.
+   *
+   * Opcional, e cada posição pode ser `null`: cliente antigo não a manda, e a
+   * tela que não conseguiu gerar uma não deve deixar de publicar por isso. Sem
+   * miniatura, o card aparece na lista com o ícone do material.
+   */
+  @IsOptional()
+  @IsArray({ message: 'miniaturas deve ser uma lista de imagens' })
+  @ArrayMaxSize(MAXIMO_FOTOS_POR_ANUNCIO, {
+    message: `envie no máximo ${MAXIMO_FOTOS_POR_ANUNCIO} miniaturas`,
+  })
+  @MiniaturasAlinhadas()
+  miniaturas?: Array<string | null>;
+}
+
+/**
+ * Cada miniatura é `null` ou uma imagem em data URL de até 60 KB, e não há
+ * mais miniaturas que fotos no material. A conta exata dos bytes é a do
+ * serviço (`problemaDaMiniatura`); aqui é a peneira do comprimento.
+ */
+function MiniaturasAlinhadas(opcoes?: ValidationOptions): PropertyDecorator {
+  const itemValido = (item: unknown) =>
+    item === null ||
+    (typeof item === 'string' &&
+      PREFIXO_FOTO.test(item.trim()) &&
+      item.length <= LIMITE_MINIATURA_CARACTERES);
+
+  const quantasFotos = (objeto: unknown) => {
+    const fotos = (objeto as { fotos?: unknown } | undefined)?.fotos;
+    return Array.isArray(fotos) ? fotos.length : 0;
+  };
+
+  return ValidateBy(
+    {
+      name: 'miniaturasAlinhadas',
+      validator: {
+        validate: (miniaturas: unknown, args) => {
+          if (!Array.isArray(miniaturas)) return true;
+          return (
+            miniaturas.length <= quantasFotos(args?.object) &&
+            miniaturas.every(itemValido)
+          );
+        },
+        defaultMessage: (args) =>
+          Array.isArray(args?.value) &&
+          args.value.length > quantasFotos(args?.object)
+            ? AVISO_MINIATURAS_DEMAIS
+            : 'cada miniatura do resíduo deve ser uma imagem JPEG, PNG ou WebP de até 60 KB',
+      },
+    },
+    opcoes,
+  );
 }
 
 /**

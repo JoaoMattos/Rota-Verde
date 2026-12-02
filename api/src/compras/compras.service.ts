@@ -77,6 +77,23 @@ const RECUSA_DO_MODO: Record<ModoTransporte, string> = {
     'entrega desta compra é "O vendedor entrega".',
 };
 
+/**
+ * AS FOTOS FICAM NO BANCO NAS LEITURAS DO FLUXO DE COMPRA.
+ *
+ * `coleta.fotos` (a prova de recebimento) e `material.fotos` (as fotos do
+ * anúncio) são imagens em base64 de até 2 MB cada. Nenhum passo da compra lê
+ * uma delas — a confirmação de entrega GRAVA a prova, não a lê —, mas toda
+ * leitura sem recorte trazia as duas colunas inteiras do MySQL a cada clique
+ * de aceitar, agendar ou pagar. Desde 02/12/2026 elas não vêm: `omit` nas
+ * leituras e nas respostas das escritas, e `select: { id: true }` nas escritas
+ * cujo resultado ninguém usa (o `update` do Prisma devolve a linha inteira).
+ *
+ * Quem precisa delas lê à parte: a leitura do card (para os participantes) e o
+ * painel de administração, que conta as fotos de entrega no próprio banco.
+ */
+const SEM_FOTOS = { fotos: true } as const;
+const MATERIAIS_SEM_FOTOS = { omit: SEM_FOTOS } as const;
+
 /** "R$ 1.234,50": para os textos das notificações novas. */
 function emReais(valor: unknown): string {
   const n = Number(valor);
@@ -168,6 +185,7 @@ export class ComprasService {
 
     const updated = await this.prisma.coleta.update({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
       data: {
         compradorId,
         status: 'negociando',
@@ -176,7 +194,7 @@ export class ComprasService {
       },
       include: {
         gerador: { select: { id: true, nomeCompleto: true } },
-        materiais: true,
+        materiais: MATERIAIS_SEM_FOTOS,
       },
     });
 
@@ -226,6 +244,7 @@ export class ComprasService {
   ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
     });
 
     if (!coleta || !coleta.ativo) {
@@ -376,6 +395,7 @@ export class ComprasService {
     if (coleta.status === 'disponivel') {
       await this.prisma.coleta.update({
         where: { id: coletaId },
+        select: { id: true },
         data: { status: 'negociando' },
       });
     }
@@ -460,7 +480,7 @@ export class ComprasService {
     const negociacao = await this.prisma.negociacao.findUnique({
       where: { id: negociacaoId },
       include: {
-        coleta: true,
+        coleta: { omit: SEM_FOTOS },
         proponente: { select: { id: true, nomeCompleto: true } },
         negociacaoPai: { select: { id: true, proponenteId: true } },
       },
@@ -532,13 +552,14 @@ export class ComprasService {
     // coleta para o próprio dono.
     const coleta = await this.prisma.coleta.update({
       where: { id: negociacao.coletaId },
+      omit: SEM_FOTOS,
       data: {
         compradorId,
         precoFinal: negociacao.valorProposto,
         expiraEm,
       },
       include: {
-        materiais: true,
+        materiais: MATERIAIS_SEM_FOTOS,
         gerador: { select: { id: true, nomeCompleto: true } },
       },
     });
@@ -680,6 +701,7 @@ export class ComprasService {
     if (outrasPendentes === 0 && coletaAgora && !coletaAgora.compradorId) {
       await this.prisma.coleta.update({
         where: { id: negociacao.coletaId },
+        select: { id: true },
         data: {
           status: 'disponivel',
           compradorId: null,
@@ -1001,6 +1023,7 @@ export class ComprasService {
   ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
     });
 
     if (!coleta || !coleta.ativo) {
@@ -1127,6 +1150,7 @@ export class ComprasService {
 
     const updated = await this.prisma.coleta.update({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
       data: {
         agendadaPara,
         expiraEm,
@@ -1135,7 +1159,7 @@ export class ComprasService {
           : {}),
       },
       include: {
-        materiais: true,
+        materiais: MATERIAIS_SEM_FOTOS,
         gerador: { select: { id: true, nomeCompleto: true } },
         comprador: { select: { id: true, nomeCompleto: true } },
       },
@@ -1266,6 +1290,7 @@ export class ComprasService {
 
       return tx.coleta.update({
         where: { id: coletaId },
+        omit: SEM_FOTOS,
         data: {
           status: 'disponivel',
           compradorId: null,
@@ -1289,6 +1314,7 @@ export class ComprasService {
   async desistirCompra(coletaId: number, compradorId: number) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
     });
 
     if (!coleta || !coleta.ativo) {
@@ -1329,6 +1355,7 @@ export class ComprasService {
   ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
     });
 
     if (!coleta || !coleta.ativo) {
@@ -1395,11 +1422,12 @@ export class ComprasService {
     // relógio herdado de outra etapa.
     const atualizada = await this.prisma.coleta.update({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
       data: { status: 'agendada', expiraEm: null },
       include: {
         gerador: { select: { id: true, nomeCompleto: true } },
         comprador: { select: { id: true, nomeCompleto: true } },
-        materiais: true,
+        materiais: MATERIAIS_SEM_FOTOS,
       },
     });
 
@@ -1465,6 +1493,7 @@ export class ComprasService {
   ) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
       include: { disponibilidades: { where: { reservadoPor: compradorId } } },
     });
 
@@ -1601,9 +1630,10 @@ export class ComprasService {
 
     const updated = await this.prisma.coleta.update({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
       data: updateData,
       include: {
-        materiais: true,
+        materiais: MATERIAIS_SEM_FOTOS,
         gerador: { select: { id: true, nomeCompleto: true } },
         comprador: { select: { id: true, nomeCompleto: true } },
       },
@@ -1639,6 +1669,7 @@ export class ComprasService {
   async criarCardTransporte(coletaId: number, solicitanteId: number) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
     });
 
     if (!coleta) {
@@ -1705,7 +1736,8 @@ export class ComprasService {
     // card do vendedor, e quem apura a comissão é o pagamento.
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
-      include: { materiais: true },
+      omit: SEM_FOTOS,
+      include: { materiais: MATERIAIS_SEM_FOTOS },
     });
 
     if (!coleta || !coleta.ativo) {
@@ -1777,6 +1809,7 @@ export class ComprasService {
     // Finalizar coleta
     const updated = await this.prisma.coleta.update({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
       data: {
         status: 'finalizada',
         finalizadaEm: new Date(),
@@ -1784,7 +1817,7 @@ export class ComprasService {
         ...(fotos.length > 0 ? { fotos } : {}),
       },
       include: {
-        materiais: true,
+        materiais: MATERIAIS_SEM_FOTOS,
         gerador: { select: { id: true, nomeCompleto: true } },
         comprador: { select: { id: true, nomeCompleto: true } },
         transportadora: { select: { id: true, nomeCompleto: true } },
@@ -1866,6 +1899,7 @@ export class ComprasService {
   }) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: params.coletaId },
+      omit: SEM_FOTOS,
     });
 
     if (!coleta) {
@@ -2015,6 +2049,7 @@ export class ComprasService {
   async verificarExpiracao(coletaId: number): Promise<boolean> {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      omit: SEM_FOTOS,
     });
 
     if (!coleta || !coleta.expiraEm) return false;
@@ -2090,7 +2125,8 @@ export class ComprasService {
   private async getColetaValidaParaCompra(coletaId: number, compradorId: number) {
     const coleta = await this.prisma.coleta.findUnique({
       where: { id: coletaId },
-      include: { materiais: true },
+      omit: SEM_FOTOS,
+      include: { materiais: MATERIAIS_SEM_FOTOS },
     });
 
     if (!coleta || !coleta.ativo) {

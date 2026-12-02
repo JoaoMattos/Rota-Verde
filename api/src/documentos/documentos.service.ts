@@ -821,8 +821,11 @@ export class DocumentosService {
 
     return this.prisma.coleta.findUnique({
       where: { id: coletaId },
+      // Nota e manifesto não levam foto: a prova de recebimento e as fotos do
+      // anúncio (base64 de até 2 MB cada) ficam no banco.
+      omit: { fotos: true },
       include: {
-        materiais: true,
+        materiais: { omit: { fotos: true } },
         gerador: { include: { empresa: true } },
         comprador: { include: { empresa: true } },
         transportadora: { include: { empresa: true } },

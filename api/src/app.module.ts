@@ -7,6 +7,7 @@ import { GeocodingModule } from './geocoding/geocoding.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { ColetasModule } from './coletas/coletas.module';
+import { CacheDaListaModule } from './coletas/cache-da-lista.module';
 import { NotificacoesModule } from './notificacoes/notificacoes.module';
 import { MensagensModule } from './mensagens/mensagens.module';
 import { MateriaisModule } from './materiais/materiais.module';
@@ -34,6 +35,9 @@ import { RotaModule } from './rota/rota.module';
     MetricasModule,
     // Global: o middleware de requisições alimenta os pedidos (ver o módulo).
     PedidosModule,
+    // Global: o cache de GET /coletas, que o middleware de escritas apaga
+    // (ver cache-da-lista.ts).
+    CacheDaListaModule,
     GeocodingModule,
     AuthModule,
     UsersModule,
