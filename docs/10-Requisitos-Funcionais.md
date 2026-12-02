@@ -59,7 +59,7 @@ A numeração segue a ordem dos módulos. A especificação original (`2-Requisi
 |---|---|---|---|---|---|
 | **RF07** | Permitir que o gerador publique uma oferta de resíduo | A01 | ✅ | `REQ` |  |
 | **RF08** | Permitir que o gerador consulte as próprias ofertas publicadas | A01 | ✅ | `REQ` | Na web e no aplicativo |
-| **RF09** | Exigir e armazenar ao menos uma foto do resíduo na publicação | A01 | ✅ | `VEN` | Até 5 fotos de até 2 MB, reduzidas no aparelho e guardadas com o material da oferta; sem foto, a publicação é recusada |
+| **RF09** | Exigir e armazenar ao menos uma foto do resíduo na publicação | A01 | ✅ | `VEN` | Até 5 fotos de até 2 MB, reduzidas no aparelho e guardadas com o material da oferta, cada uma com uma miniatura; a lista mostra a miniatura e a foto inteira abre no detalhe; sem foto, a publicação é recusada |
 | **RF10** | Permitir escolher entre preço fixo, fixo com propostas, ou somente propostas | A01 | ✅ | `VEN` | Fixo, fixo com proposta e somente proposta |
 | **RF11** | Permitir publicar janelas de data e hora disponíveis para a coleta | A01 | ✅ | `VEN` |  |
 | **RF12** | Permitir definir, por janela, se há retirada, entrega ou transporte terceirizado | A01 | ✅ | `VEN` | Em cada janela, quem faz o transporte: transportadora (terceiro), o comprador ou o vendedor |

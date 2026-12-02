@@ -26,6 +26,8 @@ describe('ColetasService — quem faz o transporte e a prévia do total', () => 
         count: jest.fn(async () => coletas.length),
         findUnique: jest.fn(async () => coletas[0]),
       },
+      // As fotos são lidas à parte (ver coletas-fotos.spec.ts); aqui, nenhuma.
+      $queryRaw: jest.fn(async () => []),
     };
     return new ColetasService(
       prisma,

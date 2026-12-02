@@ -36,7 +36,7 @@ Orientadora: Cleia Marcia Gomes Amaral.
 | Homologação | https://qas.rottaverde.com | `QAS` |
 | Produção | https://rottaverde.com | `main` |
 
-A API está publicada na Render: https://rota-verde-api.onrender.com/api.
+A API está publicada na Render: https://rota-verde-api.onrender.com/api, com a documentação interativa em https://rota-verde-api.onrender.com/api/docs.
 
 ## Documentação
 

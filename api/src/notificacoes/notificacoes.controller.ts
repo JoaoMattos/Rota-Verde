@@ -5,10 +5,13 @@ import {
   UseGuards,
   Req,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { NotificacoesService } from './notificacoes.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { Request } from 'express';
 
+@ApiTags('Notificações')
+@ApiBearerAuth()
 @Controller('notificacoes')
 @UseGuards(JwtAuthGuard)
 export class NotificacoesController {

@@ -9,11 +9,14 @@ import {
   Req,
   ParseIntPipe,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ComprasService } from './compras.service';
 import { DefinirLogisticaDto } from './dto/definir-logistica.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { Request } from 'express';
 
+@ApiTags('Compras')
+@ApiBearerAuth()
 @Controller('compras')
 @UseGuards(JwtAuthGuard)
 export class ComprasController {

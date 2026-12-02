@@ -1,4 +1,5 @@
 import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RotaService } from './rota.service';
@@ -8,6 +9,8 @@ import { RotaService } from './rota.service';
  * comprador que retira e vendedor que entrega têm paradas — o serviço decide
  * quais são de quem.
  */
+@ApiTags('Minha rota')
+@ApiBearerAuth()
 @Controller('rota')
 @UseGuards(JwtAuthGuard)
 export class RotaController {

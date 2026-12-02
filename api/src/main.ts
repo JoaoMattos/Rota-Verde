@@ -7,9 +7,21 @@ import { RegistroRequisicoesService } from './metricas/registro-requisicoes.serv
 import { PedidosService } from './pedidos/pedidos.service';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { aplicarLimiteDoCorpo } from './comum/limite-do-corpo';
+import {
+  CacheDaListaDeAnuncios,
+  criarMiddlewareDaLista,
+} from './coletas/cache-da-lista';
+import { confiarNoProxyDaRender } from './comum/proxy-confiavel';
+import { publicarDocumentacao } from './comum/documentacao-da-api';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Um salto de proxy (o da Render): o `req.ip` passa a ser o endereço que
+  // ele viu, e não o que o cliente escreve no X-Forwarded-For. É o IP que o
+  // limite de tentativas, a trilha e os registros leem (ver
+  // `proxy-confiavel.ts`).
+  confiarNoProxyDaRender(app);
 
   // Antes de tudo o que lê o corpo: sem isto vale o teto padrão de 100 KB do
   // Express, e foto nenhuma chega à validação (ver `limite-do-corpo.ts`).
@@ -58,7 +70,18 @@ async function bootstrap() {
     ),
   );
 
+  // Toda escrita que pode mexer num anúncio apaga o cache de GET /coletas ao
+  // começar e ao terminar — é o que impede a lista de mostrar a quem acabou
+  // de comprar ou publicar o estado de antes (ver `cache-da-lista.ts`).
+  app.use(criarMiddlewareDaLista(app.get(CacheDaListaDeAnuncios)));
+
   app.setGlobalPrefix('api');
+
+  // Documentação interativa em /api/docs (JSON em /api/docs-json). Depois do
+  // prefixo, para as rotas saírem no documento com o `/api` na frente (ver
+  // `documentacao-da-api.ts`).
+  publicarDocumentacao(app);
+
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
   console.log(`API rodando na porta ${port}`);

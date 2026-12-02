@@ -31,6 +31,8 @@ Future<bool> mostrarCadastroDeResiduo(
     cepService: s.cep,
     // A mesma câmera e galeria da foto do recebimento (RF09).
     seletor: s.seletorDeFoto,
+    // A miniatura de cada foto, que é o que a lista do mapa mostra.
+    miniaturas: s.geradorDeMiniatura,
     cepInicial: usuario.cep,
     enderecoInicial: usuario.endereco,
     numeroInicial: usuario.numero,

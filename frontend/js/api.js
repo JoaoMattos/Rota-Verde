@@ -1,7 +1,23 @@
 // =============================================================
 // API REAL - Conexão com o backend NestJS no Render
 // =============================================================
-const API_BASE_URL = 'https://rota-verde-api.onrender.com/api';
+// A API de cada ambiente, escolhida pelo endereço do site. Os três sites
+// (dev, qas e produção) recebem o mesmo pacote; é o endereço aberto no
+// navegador que decide com qual serviço e banco ele conversa.
+//
+// Enquanto a homologação e a produção não tiverem o seu próprio serviço na
+// Render (ver "Plano dos 7 requisitos", passo F5), os três usam a API da
+// branch Dev. Quando os serviços novos existirem, troca-se só o endereço da
+// linha do ambiente aqui (e o mapa `_enderecoDaApi` do aplicativo, em
+// mobile/lib/core/config/env.dart).
+const API_DA_DEV = 'https://rota-verde-api.onrender.com/api';
+const API_POR_SITE = {
+    'dev.rottaverde.com': API_DA_DEV,
+    'qas.rottaverde.com': API_DA_DEV,
+    'rottaverde.com': API_DA_DEV,
+    'www.rottaverde.com': API_DA_DEV,
+};
+const API_BASE_URL = (typeof location !== 'undefined' && API_POR_SITE[location.hostname]) || API_DA_DEV;
 
 const getAuthHeaders = () => {
     const token = localStorage.getItem('authToken');
@@ -31,8 +47,11 @@ const handleResponse = async (response) => {
 // (`data:image/`) — qualquer outra coisa vira nulo, e a tela mostra o icone
 // do material no lugar.
 //
-// Na LISTA (`GET /coletas`) o servidor manda so a primeira foto do anuncio e
-// o total em `totalDeFotos`; as outras vem na leitura do card.
+// Na LISTA (`GET /coletas`) o servidor manda so a MINIATURA da primeira foto
+// do anuncio (desde 02/12/2026; uns 30 KB) e o total em `totalDeFotos`. A
+// foto inteira nunca vem na lista: sai pela rota da foto (`urlDaFotoDoResiduo`).
+// Na leitura do card cada foto vem como `{ miniatura, url }`, com o endereco
+// relativo a API — aqui a miniatura vale como capa.
 function fotoDoResiduo(materiais) {
     for (const material of (materiais || [])) {
         let fotos = material && material.fotos;
@@ -41,13 +60,32 @@ function fotoDoResiduo(materiais) {
         }
         if (!Array.isArray(fotos)) continue;
         for (const item of fotos) {
-            const endereco = typeof item === 'string' ? item : (item && (item.url || item.src));
+            let endereco = typeof item === 'string' ? item : (item && (item.miniatura || item.url || item.src));
+            if (typeof endereco === 'string' && endereco.indexOf('/coletas/') === 0) {
+                endereco = API_BASE_URL + endereco;
+            }
             if (typeof endereco === 'string' && /^(https?:\/\/|data:image\/)/i.test(endereco)) {
                 return endereco;
             }
         }
     }
     return null;
+}
+
+// O endereco da foto INTEIRA de um anuncio, pela ordem (0 e a capa). E uma
+// imagem de verdade, com cache de uma semana no navegador: serve direto no
+// `src` de um <img>, sem passar pelo fetch nem pelo token.
+function urlDaFotoDoResiduo(coletaId, indice) {
+    return `${API_BASE_URL}/coletas/${coletaId}/fotos/${indice}`;
+}
+
+// Os enderecos das fotos inteiras de um anuncio, a partir do total que a
+// lista manda ao lado da miniatura. Servidor antigo nao manda o total: lista
+// vazia, e a tela fica so com a miniatura, como era.
+function fotosDoResiduoInteiras(coletaId, totalDeFotos) {
+    const total = Number(totalDeFotos) || 0;
+    if (!coletaId || total <= 0) return [];
+    return Array.from({ length: total }, (_, i) => urlDaFotoDoResiduo(coletaId, i));
 }
 
 // Os papéis do usuário como LISTA, venha o campo como vier.
@@ -202,6 +240,11 @@ const fakeApi = {
             // mostra-la como foto do anuncio seria exibir a entrega de
             // alguem como vitrine.
             foto_residuo: fotoDoResiduo(c.materiais),
+            // As fotos inteiras, uma por endereco, para o painel da oferta.
+            // A capa acima e so a miniatura: serve ao mapa e as listas, nao a
+            // quem quer conferir o material.
+            total_de_fotos: Number(c.totalDeFotos) || 0,
+            fotos_residuo: fotosDoResiduoInteiras(c.id, c.totalDeFotos),
             materiais: (c.materiais || []).map(m => m.descricao),
             quantidade: c.quantidadeEstimada || '',
             observacoes: c.observacoes,

@@ -98,6 +98,8 @@ class Oferta {
     this.observacoes,
     this.fotos = const [],
     this.totalDeFotos,
+    this.miniaturas = const [],
+    this.caminhosDasFotos = const [],
     this.modalidades = const [],
     this.modosTransporte = const [],
     this.previaFechamento,
@@ -136,10 +138,37 @@ class Oferta {
   final List<String> fotos;
 
   /// Quantas fotos o anúncio tem de verdade. A lista do servidor
-  /// (`GET /coletas`) traz só a primeira foto e o total em `totalDeFotos`; a
-  /// leitura do card traz todas. Sem o campo (leitura do card, servidor
-  /// antigo), vale o que veio em [fotos].
+  /// (`GET /coletas`) traz só a miniatura da primeira foto e o total em
+  /// `totalDeFotos`; a leitura do card traz a miniatura e o endereço de cada
+  /// uma, e o total também. Sem o campo (servidor antigo), vale o que veio.
   final int? totalDeFotos;
+
+  /// A capa leve de cada foto, POR POSIÇÃO (a 0 é a capa do anúncio): a
+  /// miniatura que o servidor manda desde 02/12/2026, ou a foto embutida dos
+  /// servidores de antes. `null` onde o app não tem capa para aquela foto.
+  final List<String?> miniaturas;
+
+  /// O caminho da foto inteira de cada posição, como a leitura do card o
+  /// manda (`/coletas/7/fotos/0`), relativo ao endereço da API. A lista não o
+  /// manda: [caminhoDaFoto] o monta pela posição, que é a mesma regra.
+  final List<String?> caminhosDasFotos;
+
+  /// Quantas fotos o anúncio tem, pelo melhor que o app sabe.
+  int get quantasFotos => totalDeFotos ?? miniaturas.length;
+
+  /// O caminho da foto INTEIRA da posição [indice] na API (junta-se ao
+  /// endereço da API, como qualquer outra rota). É uma imagem, com cache: a
+  /// lista nunca traz a foto inteira, só a miniatura.
+  String caminhoDaFoto(int indice) {
+    final dado = indice < caminhosDasFotos.length
+        ? caminhosDasFotos[indice]
+        : null;
+    return dado ?? '/coletas/$id/fotos/$indice';
+  }
+
+  /// A capa leve da posição [indice], quando o app a tem.
+  String? miniaturaDa(int indice) =>
+      indice < miniaturas.length ? miniaturas[indice] : null;
   final List<OfertaMaterial> materiais;
   final List<Modalidade> modalidades;
 
@@ -265,6 +294,7 @@ class Oferta {
     final gerador = (json['gerador'] as Map?)?.cast<String, dynamic>();
     final precoFinal = json['precoFinal'] as int?;
     final precoSugerido = json['precoSugerido'] as int?;
+    final entradas = _entradasDasFotos(json['materiais']);
     return Oferta(
       id: json['id'] as int,
       status: (json['status'] as String?) ?? 'disponivel',
@@ -276,8 +306,13 @@ class Oferta {
       longitude: _numero(json['lngOrigem']) ?? 0,
       quantidade: json['quantidadeEstimada'] as String?,
       observacoes: json['observacoes'] as String?,
-      fotos: fotosDosMateriais(json['materiais']),
+      fotos: [
+        for (final e in entradas)
+          if (e.capa case final capa?) capa,
+      ],
       totalDeFotos: json['totalDeFotos'] as int?,
+      miniaturas: [for (final e in entradas) e.capa],
+      caminhosDasFotos: [for (final e in entradas) e.caminho],
       materiais: [
         for (final m in (json['materiais'] as List?) ?? const [])
           OfertaMaterial.fromJson((m as Map).cast<String, dynamic>()),
@@ -338,16 +373,35 @@ Map<Modalidade, ResumoFinanceiro>? _previa(Object? bruto) {
   return previa.isEmpty ? null : previa;
 }
 
-/// As fotos de um anúncio: as de `materiais[].fotos`, como a web as lê.
+/// Uma foto do anúncio como o servidor a descreveu: a capa leve que dá para
+/// mostrar já (miniatura, foto embutida ou endereço `http(s)`) e o caminho da
+/// foto inteira na API, quando veio.
+typedef _EntradaDeFoto = ({String? capa, String? caminho});
+
+final _imagemMostravel = RegExp(
+  r'^(https?://|data:image/)',
+  caseSensitive: false,
+);
+
+String? _seMostravel(Object? valor) =>
+    valor is String && _imagemMostravel.hasMatch(valor) ? valor : null;
+
+/// As fotos de um anúncio, na ordem: as de `materiais[].fotos`, como a web as
+/// lê.
 ///
 /// **Não** vêm de `coleta.fotos`: esse campo guarda a prova de recebimento que o
 /// comprador anexa ao concluir a compra, não a foto do anúncio. Cada coluna é
-/// JSON e volta como lista ou como texto com a lista; cada item é o endereço ou
-/// um objeto com `url`/`src`. Só entra endereço `http(s)` ou imagem embutida
-/// (`data:image/`): o resto é ignorado e o card mostra o ícone do material.
-List<String> fotosDosMateriais(Object? materiais) {
-  final fotos = <String>[];
-  if (materiais is! List) return fotos;
+/// JSON e volta como lista ou como texto com a lista. Cada item é:
+///   - o texto da imagem (a miniatura, na lista; a foto inteira, nos
+///     servidores de antes de 02/12/2026);
+///   - `{miniatura, url}`, como a leitura do card manda desde 02/12/2026 — a
+///     `url` é o caminho da foto inteira, relativo ao endereço da API;
+///   - um objeto com `url`/`src` absolutos.
+/// Só vale como capa endereço `http(s)` ou imagem embutida (`data:image/`); o
+/// item sem capa nem caminho é ignorado, e o card mostra o ícone do material.
+List<_EntradaDeFoto> _entradasDasFotos(Object? materiais) {
+  final entradas = <_EntradaDeFoto>[];
+  if (materiais is! List) return entradas;
   for (final material in materiais) {
     if (material is! Map) continue;
     var itens = material['fotos'];
@@ -360,22 +414,33 @@ List<String> fotosDosMateriais(Object? materiais) {
     }
     if (itens is! List) continue;
     for (final item in itens) {
-      final endereco = switch (item) {
-        final String s => s,
-        final Map m => (m['url'] ?? m['src']),
-        _ => null,
-      };
-      if (endereco is String &&
-          RegExp(
-            r'^(https?://|data:image/)',
-            caseSensitive: false,
-          ).hasMatch(endereco)) {
-        fotos.add(endereco);
+      switch (item) {
+        case final String texto:
+          if (_seMostravel(texto) case final capa?) {
+            entradas.add((capa: capa, caminho: null));
+          }
+        case final Map objeto:
+          final endereco = objeto['url'] ?? objeto['src'];
+          final caminho = endereco is String && endereco.startsWith('/')
+              ? endereco
+              : null;
+          final capa =
+              _seMostravel(objeto['miniatura']) ?? _seMostravel(endereco);
+          if (capa != null || caminho != null) {
+            entradas.add((capa: capa, caminho: caminho));
+          }
       }
     }
   }
-  return fotos;
+  return entradas;
 }
+
+/// As capas que dá para mostrar já, na ordem e sem as posições vazias (ver
+/// [_entradasDasFotos]).
+List<String> fotosDosMateriais(Object? materiais) => [
+  for (final e in _entradasDasFotos(materiais))
+    if (e.capa case final capa?) capa,
+];
 
 double? _numero(Object? valor) {
   if (valor is num) return valor.toDouble();

@@ -614,6 +614,9 @@ void main() {
         'quantidadeEstimadaKg': 1200,
         // A foto vai como data URL, dentro do material (RF09).
         'fotos': [FotoEscolhida(bytes: pngMinimo, mime: 'image/png').dataUrl],
+        // E a miniatura dela, feita no aparelho, na mesma posição: é o que a
+        // lista do mapa mostra.
+        'miniaturas': [startsWith('data:image/jpeg;base64,')],
       });
       final janela = (corpo['disponibilidades'] as List).single as Map;
       expect(janela['horaInicio'], '09:00');

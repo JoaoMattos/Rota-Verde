@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/api/models/user.dart';
+import '../../../core/app_scope.dart';
 import '../../../core/format/brl.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/j_palette.dart';
@@ -119,15 +120,7 @@ class OfertaCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FotoDaOferta(
-                      fonte: oferta.fotos.isEmpty ? null : oferta.fotos.first,
-                      indice: oferta.fotos.isEmpty ? null : 1,
-                      // A lista traz só a primeira foto; o total é o do
-                      // anúncio, que o servidor manda ao lado.
-                      total: oferta.fotos.isEmpty
-                          ? null
-                          : (oferta.totalDeFotos ?? oferta.fotos.length),
-                    ),
+                    FotosDoAnuncio(oferta: oferta),
                     const SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,6 +286,42 @@ class OfertaCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// As fotos do anúncio no card: as INTEIRAS, de deslizar, pela rota da foto
+/// (`GET /coletas/:id/fotos/:indice`), com a miniatura da lista por baixo
+/// enquanto cada uma chega.
+///
+/// A lista do mapa traz só a miniatura da capa e o total; a foto inteira é
+/// baixada aqui, uma de cada vez, quando a pessoa abre a oferta. Sem o
+/// endereço da API (fora do app) ou sem foto nenhuma, fica como era: a capa
+/// que veio, ou o desenho.
+class FotosDoAnuncio extends StatelessWidget {
+  const FotosDoAnuncio({super.key, required this.oferta});
+
+  final Oferta oferta;
+
+  @override
+  Widget build(BuildContext context) {
+    final api = AppScope.maybeOf(context)?.client.baseUrl;
+    final total = oferta.quantasFotos;
+    if (api == null || total <= 0) {
+      return FotoDaOferta(
+        fonte: oferta.fotos.isEmpty ? null : oferta.fotos.first,
+        indice: oferta.fotos.isEmpty ? null : 1,
+        total: oferta.fotos.isEmpty ? null : total,
+      );
+    }
+    return GaleriaDaOferta(
+      fotos: [
+        for (var i = 0; i < total; i++)
+          (
+            inteira: '$api${oferta.caminhoDaFoto(i)}',
+            miniatura: oferta.miniaturaDa(i),
+          ),
+      ],
     );
   }
 }

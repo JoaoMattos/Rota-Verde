@@ -153,6 +153,8 @@ export class RotaService {
           },
         ],
       },
+      // A prova de recebimento não entra na rota do dia.
+      omit: { fotos: true },
       include: {
         materiais: { select: { descricao: true } },
         disponibilidades: {

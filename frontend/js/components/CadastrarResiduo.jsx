@@ -35,19 +35,63 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
     // Fotos do resíduo (RF09): obrigatória ao menos uma. Cada uma já fica aqui
     // reduzida, como data URL — é assim que o servidor as guarda, dentro do
     // material, no mesmo formato da foto de entrega e do anexo do chat.
+    //
+    // Cada item é `{ foto, miniatura }`: desde 02/12/2026 a tela gera também
+    // a MINIATURA, que é o que a lista do mapa mostra (a foto inteira só sai
+    // quando alguém abre a oferta). `miniatura` é nula quando não deu para
+    // gerá-la — a foto vai do mesmo jeito, e o card aparece com o ícone.
     const [fotos, setFotos] = useState([]);
     const [lendoFoto, setLendoFoto] = useState(false);
     const [erroFoto, setErroFoto] = useState('');
     const entradaDeFoto = useRef(null);
 
     // Lado maior de 1024 px em JPEG 0,75: uma foto de celular de vários MB
-    // vira algo perto de 100 a 200 KB, que a lista do mapa e o banco aguentam.
+    // vira algo perto de 100 a 200 KB, que o banco aguenta.
     // O servidor recusa acima de 2 MB e mais de cinco fotos por anúncio.
     const LADO_MAX_FOTO = 1024;
     const QUALIDADE_FOTO = 0.75;
     const MAX_FOTOS = 5;
     // 2 MB de imagem em base64, mais o prefixo: o mesmo teto do servidor.
     const LIMITE_FOTO_CARACTERES = 4 * Math.ceil((2 * 1024 * 1024) / 3) + 64;
+
+    // A miniatura: lado maior de 320 px em JPEG 0,6, mirando 30 KB. Se passar
+    // do alvo (foto muito detalhada), tenta de novo com qualidade menor; acima
+    // de 60 KB o servidor recusa, e aí a foto segue sem miniatura.
+    const LADO_MINIATURA = 320;
+    const QUALIDADES_MINIATURA = [0.6, 0.45, 0.3];
+    const ALVO_MINIATURA_CARACTERES = 4 * Math.ceil((30 * 1024) / 3) + 64;
+    const LIMITE_MINIATURA_CARACTERES = 4 * Math.ceil((60 * 1024) / 3) + 64;
+
+    // Desenha a imagem com o lado maior em `lado` px, sobre fundo branco.
+    const desenhar = (img, lado) => {
+        const escala = Math.min(1, lado / Math.max(img.width, img.height));
+        const tela = document.createElement('canvas');
+        tela.width = Math.max(1, Math.round(img.width * escala));
+        tela.height = Math.max(1, Math.round(img.height * escala));
+        const contexto = tela.getContext('2d');
+        // JPEG não tem transparência: sem o fundo branco, a parte
+        // transparente de um PNG sairia preta.
+        contexto.fillStyle = '#ffffff';
+        contexto.fillRect(0, 0, tela.width, tela.height);
+        contexto.drawImage(img, 0, 0, tela.width, tela.height);
+        return tela;
+    };
+
+    const gerarMiniatura = (img) => {
+        try {
+            const tela = desenhar(img, LADO_MINIATURA);
+            let melhor = null;
+            for (const qualidade of QUALIDADES_MINIATURA) {
+                melhor = tela.toDataURL('image/jpeg', qualidade);
+                if (melhor.length <= ALVO_MINIATURA_CARACTERES) break;
+            }
+            return melhor && melhor.length <= LIMITE_MINIATURA_CARACTERES ? melhor : null;
+        } catch (e) {
+            // Canvas recusado (memória, navegador antigo): sem miniatura, a
+            // foto continua valendo.
+            return null;
+        }
+    };
 
     const comprimirFoto = (arquivo) => new Promise((resolve, reject) => {
         if (!arquivo || !arquivo.type || arquivo.type.indexOf('image/') !== 0) {
@@ -58,17 +102,8 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         leitor.onload = () => {
             const img = new Image();
             img.onload = () => {
-                const escala = Math.min(1, LADO_MAX_FOTO / Math.max(img.width, img.height));
-                const tela = document.createElement('canvas');
-                tela.width = Math.max(1, Math.round(img.width * escala));
-                tela.height = Math.max(1, Math.round(img.height * escala));
-                const contexto = tela.getContext('2d');
-                // JPEG não tem transparência: sem o fundo branco, a parte
-                // transparente de um PNG sairia preta.
-                contexto.fillStyle = '#ffffff';
-                contexto.fillRect(0, 0, tela.width, tela.height);
-                contexto.drawImage(img, 0, 0, tela.width, tela.height);
-                resolve(tela.toDataURL('image/jpeg', QUALIDADE_FOTO));
+                const foto = desenhar(img, LADO_MAX_FOTO).toDataURL('image/jpeg', QUALIDADE_FOTO);
+                resolve({ foto, miniatura: gerarMiniatura(img) });
             };
             img.onerror = () => reject(new Error('Não foi possível ler a imagem. Escolha outra.'));
             img.src = leitor.result;
@@ -91,11 +126,11 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         let problema = '';
         for (const arquivo of arquivos.slice(0, cabem)) {
             try {
-                const dataUrl = await comprimirFoto(arquivo);
-                if (dataUrl.length > LIMITE_FOTO_CARACTERES) {
+                const reduzida = await comprimirFoto(arquivo);
+                if (reduzida.foto.length > LIMITE_FOTO_CARACTERES) {
                     problema = 'Uma das fotos passa de 2 MB mesmo reduzida. Escolha outra.';
                 } else {
-                    novas.push(dataUrl);
+                    novas.push(reduzida);
                 }
             } catch (e) {
                 problema = e.message;
@@ -360,9 +395,16 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
         // As fotos vão no primeiro material: a regra do servidor é ao menos uma
         // foto no ANÚNCIO, e quem lê (o mapa, o app) procura em todos. Ficam
         // fora de `montarMateriais` porque aquela lista também vai para a
-        // sugestão de frete, que não precisa de imagem nenhuma.
+        // sugestão de frete, que não precisa de imagem nenhuma. As miniaturas
+        // vão ao lado, na mesma ordem (nula onde não deu para gerar).
         const materiais = montarMateriais();
-        if (materiais.length > 0) materiais[0] = { ...materiais[0], fotos: fotos.slice() };
+        if (materiais.length > 0) {
+            materiais[0] = {
+                ...materiais[0],
+                fotos: fotos.map(f => f.foto),
+                miniaturas: fotos.map(f => f.miniatura || null)
+            };
+        }
 
         try {
             const body = {
@@ -419,8 +461,11 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                 longitude: data.lngOrigem,
                 materiais: Array.from(selectedMaterials),
                 quantidade: quantidade,
-                // A mesma miniatura que `getColetas` monta com `fotoDoResiduo`.
-                foto_residuo: fotos[0] || null,
+                // A mesma capa que `getColetas` monta com `fotoDoResiduo`: a
+                // miniatura (sem ela, o ícone do material, como na lista).
+                foto_residuo: (fotos[0] && fotos[0].miniatura) || null,
+                total_de_fotos: fotos.length,
+                fotos_residuo: fotosDoResiduoInteiras(data.id, fotos.length),
                 empresa: user.full_name
             });
         } catch (err) {
@@ -511,7 +556,7 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                             <div className="flex flex-wrap gap-2 mb-2">
                                 {fotos.map((foto, indice) => (
                                     <div key={indice} className="relative">
-                                        <img src={foto} alt={`Foto ${indice + 1} do resíduo`}
+                                        <img src={foto.miniatura || foto.foto} alt={`Foto ${indice + 1} do resíduo`}
                                             className="w-24 h-24 object-cover rounded-xl border border-j-sep" />
                                         {indice === 0 && (
                                             <span className="absolute bottom-1 left-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-j-tint text-j-tint-ink">Capa</span>
@@ -779,7 +824,7 @@ const CadastrarResiduo = ({ user, onColetaCriada }) => {
                             <strong>Fotos:</strong> {fotos.length}
                             <div className="flex flex-wrap gap-2 mt-1">
                                 {fotos.map((foto, indice) => (
-                                    <img key={indice} src={foto} alt={`Foto ${indice + 1} do resíduo`}
+                                    <img key={indice} src={foto.miniatura || foto.foto} alt={`Foto ${indice + 1} do resíduo`}
                                         className="w-14 h-14 object-cover rounded-lg border border-j-sep" />
                                 ))}
                             </div>

@@ -1,4 +1,5 @@
 import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { origemDaRequisicao } from '../auditoria/auditoria.service';
@@ -20,6 +21,7 @@ import { RegistroNavegadorService } from '../metricas/registro-navegador.service
  * envio inteiro por um campo torto, e aqui vale aproveitar o que der.
  * `RegistroNavegadorService.normalizar` faz a triagem item por item.
  */
+@ApiTags('Registro do navegador')
 @Controller('logs')
 export class LogsNavegadorController {
   constructor(

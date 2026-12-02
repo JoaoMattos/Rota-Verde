@@ -215,7 +215,10 @@ describe('criarMiddlewareMetricas com registro', () => {
     const req: any = {
       originalUrl: opcoes.url,
       method: opcoes.metodo ?? 'POST',
-      headers: { 'user-agent': 'Chrome', 'x-forwarded-for': '177.1.2.3' },
+      // `ip` é o que o Express resolveu atrás do proxy (`trust proxy`); o
+      // cabeçalho inventado pelo cliente não entra no registro.
+      ip: '177.1.2.3',
+      headers: { 'user-agent': 'Chrome', 'x-forwarded-for': '6.6.6.6' },
     };
     middleware(req, res, jest.fn());
     // O guard roda depois do middleware e carimba o usuário no mesmo objeto.

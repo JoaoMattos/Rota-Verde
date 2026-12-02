@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Patch, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PreferenciasService } from './preferencias.service';
 import { AtualizarPreferenciasDto } from './dto/atualizar-preferencias.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -16,6 +17,8 @@ import type { Request } from 'express';
  * existe nem pode vir a existir rota pública: a decisão fica tomada de
  * antemão para a próxima rota que alguém acrescentar.
  */
+@ApiTags('Preferências')
+@ApiBearerAuth()
 @Controller('preferencias')
 @UseGuards(JwtAuthGuard)
 export class PreferenciasController {

@@ -139,6 +139,9 @@ export class TransporteService {
     await this.prisma.coleta.update({
       where: { id: proposta.coletaId },
       data: { transportadoraId },
+      // Só a escrita importa: sem isto o Prisma devolveria a linha inteira,
+      // com a prova de recebimento junto.
+      select: { id: true },
     });
 
     await this.carimbarTransportadoraNaTransacao(proposta.coletaId, transportadoraId);
@@ -239,7 +242,7 @@ export class TransporteService {
     const proposta = await this.prisma.propostaTransporte.findUnique({
       where: { id: propostaId },
       include: {
-        coleta: true,
+        coleta: { omit: { fotos: true } },
         transportadora: { select: { id: true, nomeCompleto: true } },
       },
     });
@@ -281,6 +284,7 @@ export class TransporteService {
     await this.prisma.coleta.update({
       where: { id: proposta.coletaId },
       data: { transportadoraId: proposta.transportadoraId },
+      select: { id: true },
     });
 
     await this.carimbarTransportadoraNaTransacao(

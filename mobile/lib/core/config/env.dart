@@ -13,10 +13,11 @@
 /// ## HOJE EXISTE UMA API SÓ, E ISSO É DE PROPÓSITO
 ///
 /// Os três ambientes apontam para o MESMO endereço, e isso não é desleixo: é
-/// o estado real do sistema. O `frontend/js/api.js` da web tem `API_BASE_URL`
-/// fixo em `rota-verde-api.onrender.com/api` em TODAS as branches — dev, qas
-/// e prd conversam com o mesmo backend e o mesmo banco. Reconfirmado em
-/// 18/09/2026 e registrado na nota `Branches e Ambientes`.
+/// o estado real do sistema. A web (`frontend/js/api.js`) escolhe a API pelo
+/// endereço do site desde 02/12/2026, com um mapa igual a este, mas hoje os
+/// três sites ainda apontam para `rota-verde-api.onrender.com/api` — dev, qas
+/// e prd conversam com o mesmo backend e o mesmo banco até a homologação e a
+/// produção ganharem o seu serviço na Render.
 ///
 /// Separar de verdade exige três coisas que ainda não existem: um serviço por
 /// ambiente na Render, uma `DATABASE_URL` por serviço, e o endereço deixando

@@ -26,6 +26,7 @@ import 'device/ajustes_do_aparelho.dart';
 import 'device/compartilhador.dart';
 import 'device/gerente_de_posicao.dart';
 import 'device/localizacao.dart';
+import 'device/miniatura_da_foto.dart';
 import 'device/seletor_de_foto.dart';
 import 'fila/armazenamento_da_fila.dart';
 import 'fila/fila_de_acoes.dart';
@@ -47,7 +48,10 @@ class AppServices {
     ArmazenamentoDaFila? armazenamentoDaFila,
     AbridorDeLinks? abridorDeLinks,
     AjustesDoAparelho? ajustes,
+    GeradorDeMiniatura? geradorDeMiniatura,
   }) : seletorDeFoto = seletorDeFoto ?? SeletorDeFotoDoAparelho(),
+       geradorDeMiniatura =
+           geradorDeMiniatura ?? const GeradorDeMiniaturaNoAparelho(),
        compartilhador = compartilhador ?? const CompartilhadorDoSistema(),
        cep = cep ?? CepService(),
        localizacao = localizacao ?? const LocalizacaoDoAparelho(),
@@ -78,6 +82,10 @@ class AppServices {
 
   /// Câmera e galeria (foto do recebimento).
   final SeletorDeFoto seletorDeFoto;
+
+  /// A miniatura de cada foto do anúncio, feita no aparelho antes de publicar
+  /// (é ela que a lista do mapa mostra).
+  final GeradorDeMiniatura geradorDeMiniatura;
 
   /// Folha de compartilhamento do sistema (PDF e arquivos dos documentos).
   final Compartilhador compartilhador;
@@ -145,6 +153,12 @@ class AppScope extends InheritedWidget {
     assert(escopo != null, 'AppScope ausente acima desta tela.');
     return escopo!.services;
   }
+
+  /// Os serviços, ou `null` fora do app (um widget mostrado sozinho, num
+  /// teste). Para o widget que funciona com menos sem eles: a foto do anúncio
+  /// sem o endereço da API fica na miniatura.
+  static AppServices? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()?.services;
 
   @override
   bool updateShouldNotify(AppScope oldWidget) => oldWidget.services != services;
