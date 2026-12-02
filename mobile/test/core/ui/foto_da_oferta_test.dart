@@ -80,4 +80,97 @@ void main() {
     await mostrar(tester, const FotoDaOferta(indice: 2));
     expect(find.text('2 / 3'), findsNothing);
   });
+
+  group('a foto inteira pela rede, com a miniatura por baixo', () {
+    final miniatura = 'data:image/png;base64,${base64Encode(pngMinimo)}';
+
+    Finder daMemoria() =>
+        find.byWidgetPredicate((w) => w is Image && w.image is MemoryImage);
+    Finder daRede() =>
+        find.byWidgetPredicate((w) => w is Image && w.image is NetworkImage);
+
+    testWidgets('enquanto a foto não chega, a miniatura segura o lugar', (
+      tester,
+    ) async {
+      await mostrar(
+        tester,
+        FotoDaOferta(
+          fonte: 'https://exemplo.invalid/coletas/1/fotos/0',
+          miniatura: miniatura,
+        ),
+      );
+      expect(daRede(), findsOneWidget);
+      expect(daMemoria(), findsOneWidget);
+    });
+
+    testWidgets('se a foto não vier, fica a miniatura, sem erro', (
+      tester,
+    ) async {
+      await mostrar(
+        tester,
+        FotoDaOferta(
+          fonte: 'https://exemplo.invalid/coletas/1/fotos/0',
+          miniatura: miniatura,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+      expect(daMemoria(), findsOneWidget);
+    });
+
+    testWidgets('a galeria mostra uma foto por vez e desliza para a próxima', (
+      tester,
+    ) async {
+      final semantica = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              child: GaleriaDaOferta(
+                fotos: [
+                  (
+                    inteira: 'https://exemplo.invalid/f/0',
+                    miniatura: miniatura,
+                  ),
+                  (inteira: 'https://exemplo.invalid/f/1', miniatura: null),
+                  (inteira: 'https://exemplo.invalid/f/2', miniatura: null),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('1 / 3'), findsOneWidget);
+      // Só a foto que aparece vai à rede.
+      expect(daRede(), findsOneWidget);
+      expect(find.bySemanticsLabel('Foto 1 de 3 do resíduo'), findsOneWidget);
+
+      await tester.drag(find.byType(PageView), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('2 / 3'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      semantica.dispose();
+    });
+
+    testWidgets('com uma foto só, não há o que deslizar', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: GaleriaDaOferta(
+              fotos: [
+                (inteira: 'https://exemplo.invalid/f/0', miniatura: null),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(PageView), findsNothing);
+      expect(find.text('1 / 1'), findsOneWidget);
+    });
+  });
 }

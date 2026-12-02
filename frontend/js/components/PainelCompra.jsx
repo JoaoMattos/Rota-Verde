@@ -4,7 +4,49 @@
 // Visual igual ao QAS: fonte grande, espaçamento limpo, link de perfil
 // Ao clicar ação → expande para o lado com animação
 // ===================================================================
-const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir, onFechar, onUpdate }) => {
+
+// As fotos INTEIRAS do resíduo, no painel da oferta.
+//
+// A capa do mapa e das listas é só a miniatura (uns 30 KB, desde 02/12/2026).
+// Aqui é onde o comprador confere o material, então cada foto vem inteira,
+// pela rota da foto (`urlDaFotoDoResiduo`, com cache de uma semana no
+// navegador), e só quando o painel abre: `loading="lazy"` não baixa a que
+// está fora da faixa visível. Enquanto a primeira carrega, a miniatura fica
+// por baixo dela. Foto que falhar some da faixa em vez de mostrar o quadrado
+// de imagem quebrada; clicar abre a foto em tamanho real numa aba nova.
+const FotosInteirasDaOferta = ({ coleta }) => {
+    const [falharam, setFalharam] = useState({});
+    const enderecos = coleta.fotos_residuo || [];
+    const visiveis = enderecos.filter(e => !falharam[e]);
+    if (visiveis.length === 0) return null;
+    return (
+        <div className="px-4 pt-3">
+            <div className="flex gap-2 overflow-x-auto pb-1" role="list" aria-label="Fotos do resíduo">
+                {visiveis.map((endereco) => {
+                    const posicao = enderecos.indexOf(endereco);
+                    const capa = posicao === 0 && coleta.foto_residuo;
+                    return (
+                        <a key={endereco} href={endereco} target="_blank" rel="noopener noreferrer" role="listitem"
+                            className="shrink-0 block rounded-xl overflow-hidden border border-j-sep bg-j-fill"
+                            style={{
+                                width: visiveis.length === 1 ? '100%' : '11rem',
+                                height: '8.5rem',
+                                backgroundImage: capa ? `url("${capa}")` : undefined,
+                                backgroundSize: 'cover',
+                                backgroundPosition: 'center'
+                            }}>
+                            <img src={endereco} alt={`Foto ${posicao + 1} de ${enderecos.length} do resíduo`} loading="lazy"
+                                onError={() => setFalharam(f => ({ ...f, [endereco]: true }))}
+                                className="w-full h-full object-cover" />
+                        </a>
+                    );
+                })}
+            </div>
+        </div>
+    );
+};
+
+const CardFlutuanteCompra =({ coleta, user, fluxoEtapa, isExpanded, onExpandir, onFechar, onUpdate }) => {
     const [notificacoes, setNotificacoes] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
@@ -205,6 +247,8 @@ const CardFlutuanteCompra = ({ coleta, user, fluxoEtapa, isExpanded, onExpandir,
                                 <p className="j-title-md" style={{ overflowWrap: 'anywhere' }}>{coleta.materiais ? coleta.materiais.join(', ') : 'Resíduo'}</p>
                             </div>
                         </div>
+
+                        <FotosInteirasDaOferta coleta={coleta} />
 
                         <div className="p-4">
                             {/* Nome + link perfil + fechar */}

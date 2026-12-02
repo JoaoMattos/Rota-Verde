@@ -70,10 +70,77 @@ void main() {
         final o = Oferta.fromJson(json);
         expect(o.fotos, ['data:image/jpeg;base64,AAAA']);
         expect(o.totalDeFotos, 3);
-        // Na leitura do card o campo não vem: vale o que chegou.
+        // Servidor que não manda o campo: vale o que chegou.
         expect(Oferta.fromJson(ofertaJson()).totalDeFotos, isNull);
       },
     );
+
+    test('da lista: a miniatura é a capa da posição 0, e o caminho da foto '
+        'inteira sai pela posição', () {
+      final json = ofertaJson()..['totalDeFotos'] = 3;
+      (json['materiais'] as List)[0]['fotos'] = ['data:image/jpeg;base64,MINI'];
+
+      final o = Oferta.fromJson(json);
+      expect(o.quantasFotos, 3);
+      expect(o.miniaturaDa(0), 'data:image/jpeg;base64,MINI');
+      expect(o.miniaturaDa(1), isNull);
+      expect(o.caminhoDaFoto(0), '/coletas/1/fotos/0');
+      expect(o.caminhoDaFoto(2), '/coletas/1/fotos/2');
+    });
+
+    test(
+      'da leitura do card: {miniatura, url} por foto, alinhados pela posição',
+      () {
+        final json = ofertaJson()..['totalDeFotos'] = 3;
+        (json['materiais'] as List)
+          ..[0]['fotos'] = [
+            {
+              'miniatura': 'data:image/jpeg;base64,UM',
+              'url': '/coletas/1/fotos/0',
+            },
+            {'miniatura': null, 'url': '/coletas/1/fotos/1'},
+          ]
+          ..add({
+            'categoria': 'papel',
+            'descricao': 'Papel',
+            'fotos': [
+              {
+                'miniatura': 'data:image/jpeg;base64,TRES',
+                'url': '/coletas/1/fotos/2',
+              },
+            ],
+          });
+
+        final o = Oferta.fromJson(json);
+        // As capas que dá para mostrar já, sem a posição vazia.
+        expect(o.fotos, [
+          'data:image/jpeg;base64,UM',
+          'data:image/jpeg;base64,TRES',
+        ]);
+        // Por posição, com o vazio no lugar dele.
+        expect(o.miniaturas, [
+          'data:image/jpeg;base64,UM',
+          null,
+          'data:image/jpeg;base64,TRES',
+        ]);
+        expect(o.caminhoDaFoto(1), '/coletas/1/fotos/1');
+        expect(o.quantasFotos, 3);
+        // O caminho relativo não vira capa: não dá para mostrá-lo sem a API.
+        expect(o.fotos.any((f) => f.startsWith('/')), isFalse);
+      },
+    );
+
+    test('sem o total do servidor, conta as fotos que vieram', () {
+      final json = ofertaJson();
+      (json['materiais'] as List)[0]['fotos'] = [
+        {'miniatura': null, 'url': '/coletas/1/fotos/0'},
+        {'miniatura': null, 'url': '/coletas/1/fotos/1'},
+      ];
+
+      final o = Oferta.fromJson(json);
+      expect(o.fotos, isEmpty);
+      expect(o.quantasFotos, 2);
+    });
 
     test('só proposta não tem preço', () {
       final o = oferta(modelo: 'negociavel', preco: null);

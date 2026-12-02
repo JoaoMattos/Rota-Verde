@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:rota_verde/core/api/endpoints/coletas_api.dart';
 import 'package:rota_verde/core/api/endpoints/frete_api.dart';
 import 'package:rota_verde/core/cep/cep_service.dart';
+import 'package:rota_verde/core/device/miniatura_da_foto.dart';
 import 'package:rota_verde/core/device/seletor_de_foto.dart';
 import 'package:rota_verde/core/ui/material_visual.dart';
 import 'package:rota_verde/features/mapa/data/modo_de_transporte.dart';
@@ -66,6 +67,7 @@ void main() {
     String? numeroInicial,
     http.Response Function(http.Request)? cep,
     SeletorDeFoto? seletor,
+    GeradorDeMiniatura? miniaturas,
   }) {
     final cliente = servidor.cliente();
     addTearDown(cliente.close);
@@ -88,6 +90,7 @@ void main() {
         }),
       ),
       seletor: seletor ?? fotoDeMentira(),
+      miniaturas: miniaturas,
       agora: () => hoje,
       cepInicial: cepInicial,
       enderecoInicial: enderecoInicial,
@@ -694,6 +697,8 @@ void main() {
               'descricao': 'Plástico',
               'quantidadeEstimadaKg': 1200,
               'fotos': [fotoPng],
+              // A miniatura feita no aparelho, na mesma posição da foto.
+              'miniaturas': [startsWith('data:image/jpeg;base64,')],
             },
           ],
           'disponibilidades': [
@@ -912,6 +917,79 @@ void main() {
       c.recomecar();
 
       expect(c.fotos, isEmpty);
+      expect(c.miniaturas, isEmpty);
     });
   });
+
+  group('a miniatura de cada foto (a capa leve da lista do mapa)', () {
+    test('cada foto vai com a sua miniatura, na mesma ordem', () async {
+      final gerador = MiniaturasDeMentira(['data:image/jpeg;base64,UM', null]);
+      final c = criar(miniaturas: gerador);
+      await preencher(c);
+      await c.escolherFoto(OrigemDaFoto.galeria);
+
+      final material = (c.corpo()['materiais']! as List)[0] as Map;
+      expect(material['fotos'], [fotoPng, fotoPng]);
+      // A segunda não saiu: a foto vai do mesmo jeito, com nulo no lugar.
+      expect(material['miniaturas'], ['data:image/jpeg;base64,UM', null]);
+      expect(gerador.pedidas, 2);
+    });
+
+    test('remover uma foto tira a miniatura dela junto', () async {
+      final c = criar(
+        miniaturas: MiniaturasDeMentira([
+          'data:image/jpeg;base64,UM',
+          'data:image/jpeg;base64,DOIS',
+        ]),
+      );
+      await c.escolherFoto(OrigemDaFoto.galeria);
+      await c.escolherFoto(OrigemDaFoto.galeria);
+      c.removerFoto(0);
+
+      expect(c.fotos, hasLength(1));
+      expect(c.miniaturas, ['data:image/jpeg;base64,DOIS']);
+    });
+
+    test('a foto recusada (acima de 2 MB) nem pede miniatura', () async {
+      final gerador = MiniaturasDeMentira(['data:image/jpeg;base64,UM']);
+      final c = criar(
+        seletor: SeletorDeMentira(
+          foto: FotoEscolhida(
+            bytes: Uint8List(CadastroDeResiduoController.limiteDaFoto),
+          ),
+        ),
+        miniaturas: gerador,
+      );
+      await c.escolherFoto(OrigemDaFoto.camera);
+
+      expect(gerador.pedidas, 0);
+      expect(c.miniaturas, isEmpty);
+    });
+
+    test(
+      'sem gerador de mentira, a miniatura sai do próprio aparelho',
+      () async {
+        final c = criar();
+        await c.escolherFoto(OrigemDaFoto.galeria);
+
+        expect(c.miniaturas.single, startsWith('data:image/jpeg;base64,'));
+      },
+    );
+  });
+}
+
+/// O gerador de miniatura de mentira: devolve as [respostas] na ordem e conta
+/// quantas vezes foi chamado.
+class MiniaturasDeMentira implements GeradorDeMiniatura {
+  MiniaturasDeMentira(this.respostas);
+
+  final List<String?> respostas;
+  int pedidas = 0;
+
+  @override
+  Future<String?> miniaturaDe(FotoEscolhida foto) async {
+    final resposta = pedidas < respostas.length ? respostas[pedidas] : null;
+    pedidas += 1;
+    return resposta;
+  }
 }

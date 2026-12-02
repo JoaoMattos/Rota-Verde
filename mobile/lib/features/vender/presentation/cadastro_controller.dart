@@ -6,6 +6,7 @@ import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/endpoints/coletas_api.dart';
 import '../../../core/api/endpoints/frete_api.dart';
 import '../../../core/cep/cep_service.dart';
+import '../../../core/device/miniatura_da_foto.dart';
 import '../../../core/device/seletor_de_foto.dart';
 import '../../../core/format/datas.dart';
 import '../../../core/format/quantidade.dart' as qtd;
@@ -42,19 +43,23 @@ enum EtapaDoCadastro {
 /// [maximoDeFotos]. Vai como *data URL* dentro de `materiais[].fotos` — o mesmo
 /// formato da foto do recebimento, já que o servidor ainda não tem onde guardar
 /// arquivos (issue #3) —, todas no primeiro material, porque a regra do
-/// servidor é do anúncio inteiro. A lista do mapa não engorda com isso: o
-/// servidor devolve só a primeira foto de cada anúncio na lista.
+/// servidor é do anúncio inteiro. A lista do mapa não engorda com isso: cada
+/// foto vai com a sua MINIATURA (`materiais[].miniaturas`, na mesma ordem),
+/// feita aqui no aparelho, e a lista do servidor leva só a miniatura da
+/// primeira.
 class CadastroDeResiduoController extends ChangeNotifier {
   CadastroDeResiduoController({
     required this._coletas,
     required this._frete,
     required this._cepService,
     required this._seletor,
+    GeradorDeMiniatura? miniaturas,
     DateTime Function()? agora,
     String? cepInicial,
     String? enderecoInicial,
     String? numeroInicial,
   }) : _agora = agora ?? DateTime.now,
+       _gerador = miniaturas ?? const GeradorDeMiniaturaNoAparelho(),
        _cep = CepService.formatar(cepInicial ?? ''),
        _endereco = enderecoInicial ?? '',
        _numero = numeroInicial ?? '' {
@@ -78,6 +83,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
   final FreteApi _frete;
   final CepService _cepService;
   final SeletorDeFoto _seletor;
+  final GeradorDeMiniatura _gerador;
   final DateTime Function() _agora;
 
   EtapaDoCadastro _etapa = EtapaDoCadastro.informacoes;
@@ -105,6 +111,10 @@ class CadastroDeResiduoController extends ChangeNotifier {
 
   // Fotos do resíduo (RF09)
   final List<FotoEscolhida> _fotos = [];
+
+  /// A miniatura de cada foto, na mesma posição; `null` onde não deu para
+  /// fazê-la (a foto vai do mesmo jeito).
+  final List<String?> _miniaturas = [];
   bool _lendoFoto = false;
   String? _erroDaFoto;
 
@@ -158,6 +168,9 @@ class CadastroDeResiduoController extends ChangeNotifier {
 
   /// As fotos do resíduo, já reduzidas na origem; a primeira é a capa.
   List<FotoEscolhida> get fotos => List.unmodifiable(_fotos);
+
+  /// A miniatura de cada foto de [fotos], na mesma ordem.
+  List<String?> get miniaturas => List.unmodifiable(_miniaturas);
   bool get lendoFoto => _lendoFoto;
 
   /// Ainda cabe mais uma foto.
@@ -276,7 +289,11 @@ class CadastroDeResiduoController extends ChangeNotifier {
               'A imagem passa de 2 MB. Tire a foto de novo, de mais longe, ou '
               'escolha outra.';
         } else {
+          // A miniatura é feita enquanto a tela ainda diz "lendo a foto", e
+          // falhar nela não recusa a foto.
+          final miniatura = await _gerador.miniaturaDe(f);
           _fotos.add(f);
+          _miniaturas.add(miniatura);
           _limparErro();
         }
       }
@@ -294,6 +311,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
   void removerFoto(int i) {
     if (i < 0 || i >= _fotos.length) return;
     _fotos.removeAt(i);
+    if (i < _miniaturas.length) _miniaturas.removeAt(i);
     _erroDaFoto = null;
     _avisar();
   }
@@ -613,6 +631,11 @@ class CadastroDeResiduoController extends ChangeNotifier {
     materiais[0] = {
       ...materiais[0],
       'fotos': [for (final f in _fotos) f.dataUrl],
+      // Na mesma ordem das fotos; `null` onde a miniatura não saiu.
+      'miniaturas': [
+        for (var i = 0; i < _fotos.length; i++)
+          i < _miniaturas.length ? _miniaturas[i] : null,
+      ],
     };
     return materiais;
   }
@@ -679,6 +702,7 @@ class CadastroDeResiduoController extends ChangeNotifier {
     _materiais.clear();
     _pesos.clear();
     _fotos.clear();
+    _miniaturas.clear();
     _erroDaFoto = null;
     _quantidade = '';
     _observacoes = '';
