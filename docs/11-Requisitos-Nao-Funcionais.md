@@ -60,7 +60,7 @@ Prioridade: **A**lta, **M**édia, **B**aixa.
 
 | ID | Requisito | Prio. | Situação | Observação |
 |---|---|---|---|---|
-| **RNF22** | Cobertura de testes automatizados sobre as regras de negócio | M | ✅ | Medidos em 30/11/2026 sobre o código final: 1.065 testes na API (59 suítes; 82,2% das instruções e 66,9% dos desvios condicionais) e 1.661 no aplicativo (95,6% das linhas). Também houve testes manuais dos cenários de uso e o teste de usabilidade com seis participantes (`15-Teste-de-Usabilidade.md`) |
+| **RNF22** | Cobertura de testes automatizados sobre as regras de negócio | M | ✅ | Medidos em 02/12/2026: 1.190 testes na API (66 suítes; 83,4% das instruções e 68,6% dos desvios condicionais) e 1.684 no aplicativo (95,6% das linhas). Também houve testes manuais dos cenários de uso e o teste de usabilidade com seis participantes (`15-Teste-de-Usabilidade.md`) |
 | **RNF23** | Integração contínua do aplicativo e entrega contínua da API a partir do repositório | M | ✅ | Workflows do GitHub Actions analisam e testam o aplicativo a cada mudança, e outro o compila para iOS; a Render publica a API a cada envio à branch `Dev` |
 | **RNF24** | Monitoramento de erros da web e das chamadas à API em painel administrativo | M | ✅ | Painel de Logs: chamadas à API e erros do navegador |
 
