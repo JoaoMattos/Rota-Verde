@@ -12,6 +12,7 @@ import {
   Res,
   ParseIntPipe,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ColetasService } from './coletas.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { JwtOpcionalGuard } from '../auth/jwt-opcional.guard';
@@ -23,6 +24,7 @@ import type { Request, Response } from 'express';
 /** Uma semana: a foto do anúncio não muda depois de publicada. */
 const CACHE_DA_FOTO = 'public, max-age=604800';
 
+@ApiTags('Coletas')
 @Controller('coletas')
 export class ColetasController {
   constructor(
@@ -57,6 +59,7 @@ export class ColetasController {
     );
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Post()
   async create(@Req() req: Request, @Body() data: CreateColetaDto) {
@@ -111,6 +114,7 @@ export class ColetasController {
     res.send(foto.bytes);
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Patch(':id/status')
   async updateStatus(
@@ -136,6 +140,7 @@ export class ColetasController {
     return this.coletasService.listarDisponibilidades(id);
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Post(':id/disponibilidades')
   async cadastrarDisponibilidades(

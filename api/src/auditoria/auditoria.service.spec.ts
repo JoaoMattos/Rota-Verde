@@ -61,15 +61,24 @@ describe('mascararEmail', () => {
 });
 
 describe('origemDaRequisicao', () => {
-  it('prefere o primeiro IP de X-Forwarded-For (atrás do proxy da Render)', () => {
+  it('usa o req.ip que o Express resolveu, e não o X-Forwarded-For que o cliente escreve', () => {
+    // Atrás da Render, com `trust proxy` = 1, o `req.ip` já é o endereço que
+    // o proxy viu. O começo do cabeçalho é do cliente: lido, deixava um
+    // script inventar um IP por tentativa e fugir do limite de login.
     const o = origemDaRequisicao({
       headers: {
-        'x-forwarded-for': '177.1.2.3, 10.0.0.1',
+        'x-forwarded-for': '6.6.6.6, 177.1.2.3',
         'user-agent': 'Chrome',
       },
-      ip: '10.0.0.1',
+      ip: '177.1.2.3',
     });
     expect(o).toEqual({ ip: '177.1.2.3', userAgent: 'Chrome' });
+  });
+
+  it('só o cabeçalho, sem req.ip, não vira IP', () => {
+    expect(
+      origemDaRequisicao({ headers: { 'x-forwarded-for': '6.6.6.6' } }).ip,
+    ).toBeNull();
   });
 
   it('cai no ip da conexão quando não há proxy', () => {
@@ -84,10 +93,8 @@ describe('origemDaRequisicao', () => {
 
   it('corta valores acima do tamanho das colunas', () => {
     const o = origemDaRequisicao({
-      headers: {
-        'x-forwarded-for': 'x'.repeat(100),
-        'user-agent': 'u'.repeat(900),
-      },
+      headers: { 'user-agent': 'u'.repeat(900) },
+      ip: 'x'.repeat(100),
     });
     expect(o.ip).toHaveLength(45);
     expect(o.userAgent).toHaveLength(500);

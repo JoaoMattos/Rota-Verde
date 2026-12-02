@@ -9,6 +9,7 @@ import {
   Req,
   ParseIntPipe,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { MensagensService } from './mensagens.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { EnviarMensagemDto } from './dto/enviar-mensagem.dto';
@@ -18,6 +19,8 @@ import {
 } from './dto/consultar-mensagens.dto';
 import type { Request } from 'express';
 
+@ApiTags('Mensagens')
+@ApiBearerAuth()
 @Controller('mensagens')
 @UseGuards(JwtAuthGuard)
 export class MensagensController {

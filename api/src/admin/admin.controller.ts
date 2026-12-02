@@ -11,6 +11,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/roles';
@@ -69,6 +70,8 @@ const quem = (req: Request) => req.user as UsuarioDaRequisicao;
  * nas outras), senão o Nest casaria "exportar" com `:id` e o ParseIntPipe
  * responderia 400.
  */
+@ApiTags('Administração')
+@ApiBearerAuth()
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin')

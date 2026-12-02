@@ -20,9 +20,11 @@ import {
 } from './limite-de-tentativas.service';
 import {
   ContaFalhasDe,
+  LimiteDaTrocaDeSenhaGuard,
   LimiteDeTentativasGuard,
 } from './limite-de-tentativas.guard';
 import type { Request } from 'express';
+import { ApiBearerAuth, ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 
 /**
  * Todas as rotas de /auth passam pelo limite de tentativas (RNF12): o teto
@@ -31,6 +33,7 @@ import type { Request } from 'express';
  * quem conta a falha é cada rota, aqui, porque só ela sabe se a senha ou o
  * código estavam errados.
  */
+@ApiTags('Acesso')
 @Controller('auth')
 @UseGuards(LimiteDeTentativasGuard)
 export class AuthController {
@@ -83,6 +86,12 @@ export class AuthController {
     return this.authService.register(dto);
   }
 
+  /**
+   * A recuperação de senha por código (`forgot-password`, `verify-code` e
+   * `reset-password`) ficou fora do escopo do produto: as rotas continuam no
+   * código, com o limite de tentativas, mas não aparecem na documentação.
+   */
+  @ApiExcludeEndpoint()
   @Post('forgot-password')
   async forgotPassword(@Body('email') email: string) {
     return this.authService.forgotPassword(email);
@@ -93,6 +102,7 @@ export class AuthController {
    * combinações. Acertar aqui NÃO zera o contador — o código ainda vai ser
    * usado na redefinição, e é ela que encerra a recuperação.
    */
+  @ApiExcludeEndpoint()
   @Post('verify-code')
   @ContaFalhasDe('codigo')
   async verifyCode(
@@ -110,6 +120,7 @@ export class AuthController {
     );
   }
 
+  @ApiExcludeEndpoint()
   @Post('reset-password')
   @ContaFalhasDe('codigo')
   async resetPassword(
@@ -134,11 +145,29 @@ export class AuthController {
    * O DTO tem decorators em todos os campos porque o ValidationPipe global
    * roda com `whitelist: true`: campo sem decorator é descartado EM SILÊNCIO,
    * e um `novaSenha` descartado chegaria ao serviço como `undefined`.
+   *
+   * Cinco senhas atuais erradas do mesmo usuário em 15 minutos, e a próxima
+   * volta 429 (`LimiteDaTrocaDeSenhaGuard`, que vem DEPOIS do JwtAuthGuard
+   * porque precisa saber quem é o usuário). A senha atual errada é a única
+   * recusa 401 que chega até aqui — conta inativa o JwtAuthGuard já barrou —,
+   * e é ela que conta; trocar com sucesso zera o contador. Os outros erros
+   * (nova igual à atual, banco fora do ar) não são tentativa de adivinhar
+   * nada, e passam sem contar.
    */
-  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, LimiteDaTrocaDeSenhaGuard)
   @Patch('senha')
   async alterarSenha(@Req() req: Request, @Body() dto: AlterarSenhaDto) {
     const user = req.user as any;
-    return this.authService.alterarSenha(user.id, dto);
+    try {
+      const resposta = await this.authService.alterarSenha(user.id, dto);
+      this.limites.limparFalhasNaTrocaDeSenha(user.id);
+      return resposta;
+    } catch (erro) {
+      if (erro instanceof UnauthorizedException) {
+        this.limites.registrarFalhaNaTrocaDeSenha(user.id);
+      }
+      throw erro;
+    }
   }
 }

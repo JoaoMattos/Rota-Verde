@@ -149,8 +149,11 @@ describe('LogsNavegadorController', () => {
     const c = new LogsNavegadorController(registro as any, { verify } as any);
     return { c, registro };
   };
+  // `ip` é o que o Express resolveu atrás do proxy; o cabeçalho inventado
+  // está aqui para provar que ninguém o lê.
   const req = (authorization?: string): any => ({
-    headers: { 'user-agent': 'Chrome', 'x-forwarded-for': '177.1.2.3', ...(authorization ? { authorization } : {}) },
+    ip: '177.1.2.3',
+    headers: { 'user-agent': 'Chrome', 'x-forwarded-for': '6.6.6.6', ...(authorization ? { authorization } : {}) },
   });
 
   it('sem login, grava sem usuário', async () => {
