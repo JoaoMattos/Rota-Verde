@@ -11,7 +11,8 @@ controllers, os DTOs, os guards e o `main.ts`. Quando o código mudar, este arqu
 | Endereço base (local) | `http://localhost:3000/api` (porta da variável `PORT`, padrão 3000) |
 | Prefixo global | `api`, definido em `main.ts` com `app.setGlobalPrefix('api')` |
 | Formato | JSON na entrada e na saída. Exceções: PDF (`application/pdf`) e CSV (`text/csv`), indicadas em cada rota |
-| Tamanho do corpo | Até cerca de 14 MB por requisição, o bastante para um anúncio com o máximo de fotos (`api/src/comum/limite-do-corpo.ts`) |
+| Tamanho do corpo | Até cerca de 15 MB por requisição, o bastante para um anúncio com o máximo de fotos e miniaturas (`api/src/comum/limite-do-corpo.ts`) |
+| Documentação interativa | `https://rota-verde-api.onrender.com/api/docs` (Swagger), gerada do código; o JSON fica em `/api/docs-json` |
 | CORS | Aceita qualquer origem (`origin: true`), com `credentials: true`, e expõe o cabeçalho `Content-Disposition` para o navegador ler o nome dos arquivos baixados |
 
 As rotas das tabelas vêm **depois** do endereço base: `POST /auth/login` quer dizer
@@ -115,7 +116,7 @@ O cliente deve tratar `message` como texto **ou** lista de textos.
 |---|---|---|---|
 | POST | `/auth/login` | público | Entra e devolve `access_token` e `user`. Todo login, certo ou errado, vai para a trilha de auditoria. Depois de 5 tentativas erradas do mesmo e-mail e IP em 15 minutos, responde 429 com o tempo de espera no cabeçalho `Retry-After` |
 | POST | `/auth/register` | público | Cria a conta (e a empresa, quando é pessoa jurídica com CNPJ) e já devolve `access_token` e `user` |
-| PATCH | `/auth/senha` | login | Troca a senha de quem está logado, exigindo a senha atual |
+| PATCH | `/auth/senha` | login | Troca a senha de quem está logado, exigindo a senha atual. Depois de 5 senhas atuais erradas do mesmo usuário em 15 minutos, responde 429 com o tempo de espera |
 
 **Corpo de `POST /auth/login`**
 
@@ -176,7 +177,8 @@ A coleta é o anúncio (card) de venda de resíduo publicado pelo vendedor (gera
 |---|---|---|---|
 | GET | `/coletas` | público | Lista as coletas ativas, **paginada**, da mais nova para a mais antiga |
 | POST | `/coletas` | login | Publica uma coleta; quem chama vira o vendedor. Grava também o frete sugerido |
-| GET | `/coletas/:id` | público | Detalhe de uma coleta |
+| GET | `/coletas/:id` | público | Detalhe de uma coleta. As fotos de entrega do comprador só aparecem para o vendedor, o comprador, a transportadora da coleta ou um administrador |
+| GET | `/coletas/:id/fotos/:indice` | público | A foto inteira do resíduo, como imagem (`image/jpeg`, `png` ou `webp`), com cache de 7 dias e `ETag`; o índice conta as fotos de todos os materiais, em ordem |
 | PATCH | `/coletas/:id/status` | login (vendedor, comprador ou transportadora da coleta) | Move o status por uma ação |
 | GET | `/coletas/:id/disponibilidades` | público | Janelas de data e hora da coleta |
 | POST | `/coletas/:id/disponibilidades` | login (vendedor da coleta) | Acrescenta janelas |
@@ -186,12 +188,15 @@ A coleta é o anúncio (card) de venda de resíduo publicado pelo vendedor (gera
 | Parâmetro | Padrão | Observação |
 |---|---|---|
 | `page` | 1 | |
-| `limit` | 20 | |
+| `limit` | 20 | Máximo de 100 |
 | `status` | todos | `disponivel`, `negociando`, `agendada`, `em_transito`, `finalizada`, `cancelada` |
 | `gerador_id` | todos | Coletas de um vendedor |
 
 Resposta: `{ "data": [...], "meta": { "total", "page", "limit", "totalPages" } }`. Cada item traz
-`modalidadesEntrega` (a união das modalidades das janelas); o frete sugerido não sai nesta lista.
+`modalidadesEntrega` (a união das modalidades das janelas) e `totalDeFotos`; o frete sugerido não sai nesta lista. A lista leva só a
+miniatura da primeira foto (em `materiais[].fotos`), nunca a foto inteira, e é guardada em cache por 20 segundos, apagado a cada
+gravação. No detalhe, cada foto vem como `{ "miniatura", "url" }`, com a `url` relativa ao endereço base, por exemplo
+`/coletas/12/fotos/0`.
 
 **Corpo de `POST /coletas`**
 
@@ -212,6 +217,7 @@ Resposta: `{ "data": [...], "meta": { "total", "page", "limit", "totalPages" } }
 | `materiais[].quantidadeEstimadaKg` | número > 0 | não | Usado na sugestão de frete |
 | `materiais[].precoPorKg` | número ≥ 0 | não | |
 | `materiais[].fotos` | lista de textos (`data:image/jpeg`, `png` ou `webp` em base64) | sim | O anúncio precisa de ao menos 1 foto e aceita até 5, cada uma de até 2 MB |
+| `materiais[].miniaturas` | lista de textos ou `null`, na mesma ordem das fotos | não | Miniatura de cada foto, de até 60 KB; a web e o aplicativo geram com cerca de 320 px |
 | `disponibilidades` | lista, ao menos 1 | sim | Itens abaixo |
 | `disponibilidades[].dia` | texto `AAAA-MM-DD` | sim | |
 | `disponibilidades[].horaInicio`, `horaFim` | texto `HH:MM` | sim | |
@@ -528,7 +534,7 @@ suspensa não recebe `admin` (400).
 | Autenticação (`/auth`) | 3 |
 | Usuários (`/users`) | 3 |
 | Materiais (`/materiais`) | 1 |
-| Coletas (`/coletas`) | 6 |
+| Coletas (`/coletas`) | 7 |
 | Frete (`/frete`) | 1 |
 | Compras e negociação (`/compras`) | 13 |
 | Pagamentos (`/pagamentos`) | 5 |
@@ -540,7 +546,7 @@ suspensa não recebe `admin` (400).
 | Preferências (`/preferencias`) | 2 |
 | Logs do navegador (`/logs`) | 1 |
 | Administração (`/admin`) | 27 |
-| **Total** | **82** |
+| **Total** | **83** |
 
 **Como manter.** Este arquivo é atualizado sempre que um `*.controller.ts`, um DTO, um guard ou o `main.ts` da pasta
 `api/src` muda: rota nova, rota removida, regra de acesso, campo de corpo ou parâmetro de consulta. Confira também a
